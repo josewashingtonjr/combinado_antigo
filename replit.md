@@ -63,3 +63,14 @@ The system is designed to integrate with messaging platforms for order link dist
 - **ProxyFix**: Werkzeug middleware for handling reverse proxy headers in production deployments
 
 The application is structured to support future integrations with blockchain technology for smart contract functionality and payment processing systems, as indicated in the product requirements document.
+
+# Recent Changes
+
+## Agosto 2025 - Versão 0.3 (Melhorias Substanciais)
+- **Interface Modernizada**: CSS customizado com animações, responsividade mobile e design profissional
+- **Funcionalidades JavaScript**: Validação em tempo real, formatação automática de telefone e moeda, animações suaves
+- **Sistema de Notificações**: Email automático para clientes e prestadores em cada etapa do processo
+- **Segurança Aprimorada**: Validação de dados, sanitização de input, rate limiting básico e headers de segurança
+- **Templates Completos**: Todas as páginas em português com interface intuitiva para usuários não-técnicos
+- **Experiência do Usuário**: Navegação específica por tipo de usuário, feedback visual e mensagens claras
+- **Migração para PostgreSQL**: Sistema atualizado para usar PostgreSQL em vez de MySQL para melhor compatibilidade

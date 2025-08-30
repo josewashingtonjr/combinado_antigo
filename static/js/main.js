@@ -68,6 +68,16 @@
 
             input.addEventListener('input', function() {
                 clearFieldError(input);
+                
+                // Format phone numbers on input
+                if (input.type === 'tel' || input.name === 'phone' || input.name === 'cliente_phone') {
+                    formatPhone(input);
+                }
+                
+                // Format currency values
+                if (input.name === 'valor' && input.type === 'number') {
+                    formatCurrency(input);
+                }
             });
         });
     }
@@ -620,7 +630,36 @@
         }
     }
 
-    function formatCurrency(value) {
+    // === FORMATTING FUNCTIONS ===
+    function formatPhone(input) {
+        let value = input.value.replace(/\D/g, '');
+        
+        if (value.length >= 11) {
+            value = value.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+        } else if (value.length >= 7) {
+            value = value.replace(/(\d{2})(\d{4})(\d+)/, '($1) $2-$3');
+        } else if (value.length >= 3) {
+            value = value.replace(/(\d{2})(\d+)/, '($1) $2');
+        }
+        
+        input.value = value;
+    }
+    
+    function formatCurrency(input) {
+        let value = input.value.replace(/[^\d.,]/g, '');
+        
+        if (value) {
+            // Ensure we have at most 2 decimal places
+            const parts = value.split('.');
+            if (parts[1] && parts[1].length > 2) {
+                parts[1] = parts[1].substring(0, 2);
+                value = parts.join('.');
+            }
+            input.value = value;
+        }
+    }
+    
+    function formatCurrencyDisplay(value) {
         return new Intl.NumberFormat('pt-BR', {
             style: 'currency',
             currency: 'BRL'
