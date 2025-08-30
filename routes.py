@@ -1,13 +1,48 @@
 import logging
+import uuid
 from flask import render_template, request, redirect, url_for, session, flash, jsonify
 from datetime import datetime
-from app import app
-from database import (
-    get_user_by_email, create_user, get_admin_by_email, create_ordem_servico,
-    get_ordem_by_link, get_orders_by_prestador, get_orders_by_cliente, 
-    update_ordem_status, create_transacao, get_configuracao, update_configuracao,
-    get_all_users, get_all_admin_users, get_user_by_id
-)
+from werkzeug.security import generate_password_hash
+from app import app, db
+from models import User, AdminUser, OrdemServico, Transacao, Configuracao
+
+# Initialize default data
+def init_default_data():
+    # Check if admin exists
+    admin_exists = AdminUser.query.filter_by(email='admin@combinado.com').first()
+    if not admin_exists:
+        admin = AdminUser(
+            email='admin@combinado.com',
+            papel='admin'
+        )
+        admin.set_password('admin123')
+        db.session.add(admin)
+    
+    # Default configurations
+    configs = [
+        ('taxa_transacao', '3.5', 'Taxa de transacao em percentual'),
+        ('taxa_penalidade_desistencia', '10.0', 'Taxa de penalidade por desistencia em percentual'),
+        ('taxa_contestacao', '15.0', 'Taxa de contestacao em percentual'),
+        ('carteira_plataforma', 'wallet_address_placeholder', 'Endereco da carteira da plataforma'),
+        ('mensagem_cliente', 'Bem-vindo ao Combinado! Sua transacao esta protegida.', 'Mensagem padrao para clientes')
+    ]
+    
+    for chave, valor, descricao in configs:
+        existing = Configuracao.query.filter_by(chave=chave).first()
+        if not existing:
+            config = Configuracao(chave=chave, valor=valor, descricao=descricao)
+            db.session.add(config)
+    
+    try:
+        db.session.commit()
+        logging.info("Default data initialized")
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Error initializing default data: {e}")
+
+# Initialize default data when the module is imported
+with app.app_context():
+    init_default_data()
 
 @app.route('/')
 def index():
@@ -20,7 +55,7 @@ def login():
         password = request.form.get('password')
         
         # Try regular user login first
-        user = get_user_by_email(email)
+        user = User.query.filter_by(email=email, active=True).first()
         if user and user.check_password(password):
             session['user_id'] = user.id
             session['user_type'] = user.user_type
@@ -43,7 +78,7 @@ def admin_login():
         email = request.form.get('email')
         password = request.form.get('password')
         
-        admin = get_admin_by_email(email)
+        admin = AdminUser.query.filter_by(email=email, active=True).first()
         if admin and admin.check_password(password):
             session['admin_id'] = admin.id
             session['admin_email'] = admin.email
@@ -65,14 +100,24 @@ def register():
         user_type = request.form.get('user_type', 'cliente')
         
         # Check if user exists
-        existing_user = get_user_by_email(email)
+        existing_user = User.query.filter_by(email=email).first()
         if existing_user:
             flash('Email já cadastrado', 'error')
             return render_template('register.html')
         
         # Create user
-        user = create_user(email, password, phone, user_type, nome)
-        if user:
+        user = User(
+            email=email,
+            phone=phone,
+            user_type=user_type,
+            nome=nome
+        )
+        user.set_password(password)
+        
+        try:
+            db.session.add(user)
+            db.session.commit()
+            
             session['user_id'] = user.id
             session['user_type'] = user.user_type
             session['user_name'] = user.nome
@@ -83,8 +128,10 @@ def register():
                 return redirect(url_for('prestador'))
             else:
                 return redirect(url_for('cliente'))
-        else:
+        except Exception as e:
+            db.session.rollback()
             flash('Erro ao criar conta', 'error')
+            logging.error(f"Error creating user: {e}")
     
     return render_template('register.html')
 
@@ -112,7 +159,7 @@ def prestador():
         return redirect(url_for('login'))
     
     user_id = session['user_id']
-    orders = get_orders_by_prestador(user_id)
+    orders = OrdemServico.query.filter_by(prestador_id=user_id).order_by(OrdemServico.created_at.desc()).all()
     
     return render_template('prestador.html', orders=orders)
 
@@ -122,7 +169,7 @@ def cliente():
         return redirect(url_for('login'))
     
     user_id = session['user_id']
-    orders = get_orders_by_cliente(user_id)
+    orders = OrdemServico.query.filter_by(cliente_id=user_id).order_by(OrdemServico.created_at.desc()).all()
     
     return render_template('cliente.html', orders=orders)
 
@@ -143,37 +190,47 @@ def criar_os():
             # Convert datetime string to datetime object
             data_agendada_obj = datetime.strptime(data_agendada, '%Y-%m-%dT%H:%M')
             
-            ordem = create_ordem_servico(
-                prestador_id, cliente_phone, descricao, 
-                float(valor), data_agendada_obj, plataforma_envio
+            ordem = OrdemServico(
+                prestador_id=prestador_id,
+                cliente_phone=cliente_phone,
+                descricao=descricao,
+                valor=float(valor),
+                data_agendada=data_agendada_obj,
+                plataforma_envio=plataforma_envio,
+                link_id=str(uuid.uuid4())
             )
             
-            if ordem:
-                # Generate link for client
-                client_link = url_for('visualizar_os', link_id=ordem.link_id, _external=True)
-                flash(f'Ordem de Serviço criada! Link: {client_link}', 'success')
-                return redirect(url_for('prestador'))
-            else:
-                flash('Erro ao criar ordem de serviço', 'error')
-        
-        except ValueError as e:
-            flash('Dados inválidos fornecidos', 'error')
+            db.session.add(ordem)
+            db.session.commit()
+            
+            # Generate link for client
+            client_link = url_for('visualizar_os', link_id=ordem.link_id, _external=True)
+            flash(f'Ordem de Serviço criada! Link: {client_link}', 'success')
+            return redirect(url_for('prestador'))
+            
+        except Exception as e:
+            db.session.rollback()
+            flash('Erro ao criar ordem de serviço', 'error')
+            logging.error(f"Error creating order: {e}")
     
     return render_template('criar_os.html')
 
 @app.route('/os/<link_id>')
 def visualizar_os(link_id):
-    ordem = get_ordem_by_link(link_id)
+    ordem = OrdemServico.query.filter_by(link_id=link_id).first()
     if not ordem:
         flash('Ordem de Serviço não encontrada', 'error')
         return redirect(url_for('index'))
     
     # Get prestador info
-    prestador = get_user_by_id(ordem.prestador_id)
+    prestador = User.query.get(ordem.prestador_id)
     
     # Get platform configurations
-    taxa_transacao = float(get_configuracao('taxa_transacao') or 3.5)
-    taxa_penalidade = float(get_configuracao('taxa_penalidade_desistencia') or 10.0)
+    taxa_transacao_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+    taxa_penalidade_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+    
+    taxa_transacao = float(taxa_transacao_config.valor) if taxa_transacao_config else 3.5
+    taxa_penalidade = float(taxa_penalidade_config.valor) if taxa_penalidade_config else 10.0
     
     return render_template('visualizar_os.html', 
                          ordem=ordem, 
@@ -187,7 +244,7 @@ def aceitar_os():
     cliente_email = request.form.get('cliente_email')
     cliente_nome = request.form.get('cliente_nome')
     
-    ordem = get_ordem_by_link(link_id)
+    ordem = OrdemServico.query.filter_by(link_id=link_id).first()
     if not ordem:
         flash('Ordem de Serviço não encontrada', 'error')
         return redirect(url_for('index'))
@@ -198,34 +255,59 @@ def aceitar_os():
         cliente_id = session['user_id']
     else:
         # Try to find existing client
-        cliente = get_user_by_email(cliente_email)
+        cliente = User.query.filter_by(email=cliente_email).first()
         if not cliente:
             # Create new client account with a temporary password
             import secrets
             temp_password = secrets.token_urlsafe(8)
-            cliente = create_user(cliente_email, temp_password, ordem.cliente_phone, 'cliente', cliente_nome)
-            if cliente:
+            cliente = User(
+                email=cliente_email,
+                phone=ordem.cliente_phone,
+                user_type='cliente',
+                nome=cliente_nome
+            )
+            cliente.set_password(temp_password)
+            
+            try:
+                db.session.add(cliente)
+                db.session.commit()
                 cliente_id = cliente.id
                 # TODO: Send email/SMS with login credentials
+            except Exception as e:
+                db.session.rollback()
+                logging.error(f"Error creating client: {e}")
         else:
             cliente_id = cliente.id
     
     if cliente_id:
-        # Update order status and link client
-        update_ordem_status(ordem.id, 'aceito', cliente_id)
-        
-        # Create escrow transaction (simulated)
-        create_transacao(ordem.id, 'escrow', ordem.valor, 'Valor garantido pelo cliente')
-        
-        flash('Ordem de Serviço aceita! O pagamento foi garantido.', 'success')
-        
-        # Auto-login client if not logged in
-        if 'user_id' not in session:
-            session['user_id'] = cliente_id
-            session['user_type'] = 'cliente'
-            session['user_name'] = cliente_nome
-        
-        return redirect(url_for('cliente'))
+        try:
+            # Update order status and link client
+            ordem.status = 'aceito'
+            ordem.cliente_id = cliente_id
+            
+            # Create escrow transaction (simulated)
+            transacao = Transacao(
+                ordem_id=ordem.id,
+                tipo='escrow',
+                valor=ordem.valor,
+                descricao='Valor garantido pelo cliente'
+            )
+            
+            db.session.add(transacao)
+            db.session.commit()
+            
+            flash('Ordem de Serviço aceita! O pagamento foi garantido.', 'success')
+            
+            # Auto-login client if not logged in
+            if 'user_id' not in session:
+                session['user_id'] = cliente_id
+                session['user_type'] = 'cliente'
+                session['user_name'] = cliente_nome
+            
+            return redirect(url_for('cliente'))
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"Error accepting order: {e}")
     
     flash('Erro ao processar aceite', 'error')
     return redirect(url_for('visualizar_os', link_id=link_id))
@@ -235,11 +317,25 @@ def recusar_os():
     link_id = request.form.get('link_id')
     motivo = request.form.get('motivo', '')
     
-    ordem = get_ordem_by_link(link_id)
+    ordem = OrdemServico.query.filter_by(link_id=link_id).first()
     if ordem:
-        update_ordem_status(ordem.id, 'cancelado')
-        create_transacao(ordem.id, 'penalidade', 0, f'Ordem recusada pelo cliente. Motivo: {motivo}')
-        flash('Ordem de Serviço recusada', 'info')
+        try:
+            ordem.status = 'cancelado'
+            
+            transacao = Transacao(
+                ordem_id=ordem.id,
+                tipo='penalidade',
+                valor=0,
+                descricao=f'Ordem recusada pelo cliente. Motivo: {motivo}'
+            )
+            
+            db.session.add(transacao)
+            db.session.commit()
+            
+            flash('Ordem de Serviço recusada', 'info')
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"Error rejecting order: {e}")
     
     return redirect(url_for('index'))
 
@@ -249,23 +345,44 @@ def finalizar_servico():
         return redirect(url_for('login'))
     
     ordem_id = request.form.get('ordem_id')
-    user_id = session['user_id']
     
-    # Here we would implement mutual confirmation logic
-    # For now, we'll just mark as completed
-    update_ordem_status(ordem_id, 'finalizado')
+    try:
+        ordem = OrdemServico.query.get(ordem_id)
+        if ordem:
+            ordem.status = 'finalizado'
+            
+            # Calculate and create payment and fee transactions
+            taxa_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+            taxa_transacao = float(taxa_config.valor) / 100 if taxa_config else 0.035
+            valor_taxa = float(ordem.valor) * taxa_transacao
+            valor_prestador = float(ordem.valor) - valor_taxa
+            
+            # Payment transaction
+            transacao_pagamento = Transacao(
+                ordem_id=ordem.id,
+                tipo='pagamento',
+                valor=valor_prestador,
+                descricao='Pagamento ao prestador'
+            )
+            
+            # Fee transaction
+            transacao_taxa = Transacao(
+                ordem_id=ordem.id,
+                tipo='taxa',
+                valor=valor_taxa,
+                descricao='Taxa da plataforma'
+            )
+            
+            db.session.add(transacao_pagamento)
+            db.session.add(transacao_taxa)
+            db.session.commit()
+            
+            flash('Serviço finalizado com sucesso!', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao finalizar serviço', 'error')
+        logging.error(f"Error finalizing service: {e}")
     
-    # Calculate and create payment and fee transactions
-    ordem = get_ordem_by_id(ordem_id)
-    if ordem:
-        taxa_transacao = float(get_configuracao('taxa_transacao') or 3.5) / 100
-        valor_taxa = ordem.valor * taxa_transacao
-        valor_prestador = ordem.valor - valor_taxa
-        
-        create_transacao(ordem.id, 'pagamento', valor_prestador, 'Pagamento ao prestador')
-        create_transacao(ordem.id, 'taxa', valor_taxa, 'Taxa da plataforma')
-    
-    flash('Serviço finalizado com sucesso!', 'success')
     return redirect(url_for('dashboard'))
 
 # Admin routes
@@ -275,10 +392,9 @@ def admin_dashboard():
         return redirect(url_for('admin_login'))
     
     # Get dashboard statistics
-    from database import db
-    total_users = len(db.fetch_query("SELECT id FROM users"))
-    total_orders = len(db.fetch_query("SELECT id FROM ordens_servico"))
-    active_orders = len(db.fetch_query("SELECT id FROM ordens_servico WHERE status IN ('aceito', 'garantido')"))
+    total_users = User.query.count()
+    total_orders = OrdemServico.query.count()
+    active_orders = OrdemServico.query.filter(OrdemServico.status.in_(['aceito', 'garantido'])).count()
     
     stats = {
         'total_users': total_users,
@@ -293,8 +409,8 @@ def admin_users():
     if 'admin_id' not in session:
         return redirect(url_for('admin_login'))
     
-    users = get_all_users()
-    admin_users = get_all_admin_users()
+    users = User.query.order_by(User.created_at.desc()).all()
+    admin_users = AdminUser.query.order_by(AdminUser.created_at.desc()).all()
     
     return render_template('admin_users.html', users=users, admin_users=admin_users)
 
@@ -305,17 +421,28 @@ def admin_settings():
     
     if request.method == 'POST':
         # Update configurations
-        configs = [
+        config_keys = [
             'taxa_transacao', 'taxa_penalidade_desistencia', 
             'taxa_contestacao', 'carteira_plataforma', 'mensagem_cliente'
         ]
         
-        for config in configs:
-            value = request.form.get(config)
-            if value is not None:
-                update_configuracao(config, value)
-        
-        flash('Configurações atualizadas com sucesso!', 'success')
+        try:
+            for key in config_keys:
+                value = request.form.get(key)
+                if value is not None:
+                    config = Configuracao.query.filter_by(chave=key).first()
+                    if config:
+                        config.valor = value
+                    else:
+                        config = Configuracao(chave=key, valor=value)
+                        db.session.add(config)
+            
+            db.session.commit()
+            flash('Configurações atualizadas com sucesso!', 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash('Erro ao atualizar configurações', 'error')
+            logging.error(f"Error updating configs: {e}")
     
     # Get current configurations
     configs = {}
@@ -325,7 +452,8 @@ def admin_settings():
     ]
     
     for key in config_keys:
-        configs[key] = get_configuracao(key)
+        config = Configuracao.query.filter_by(chave=key).first()
+        configs[key] = config.valor if config else ''
     
     return render_template('admin_settings.html', configs=configs)
 
@@ -338,20 +466,21 @@ def admin_create_user():
     password = request.form.get('password')
     papel = request.form.get('papel')
     
-    from database import db
-    from werkzeug.security import generate_password_hash
-    
-    password_hash = generate_password_hash(password)
-    
     try:
-        db.execute_query("""
-            INSERT INTO admin_users (email, password_hash, papel) 
-            VALUES (%s, %s, %s)
-        """, (email, password_hash, papel))
+        admin_user = AdminUser(
+            email=email,
+            papel=papel
+        )
+        admin_user.set_password(password)
+        
+        db.session.add(admin_user)
+        db.session.commit()
         
         flash('Usuário administrativo criado com sucesso!', 'success')
-    except:
+    except Exception as e:
+        db.session.rollback()
         flash('Erro ao criar usuário', 'error')
+        logging.error(f"Error creating admin user: {e}")
     
     return redirect(url_for('admin_users'))
 
@@ -361,8 +490,7 @@ def api_order_status(order_id):
     if 'user_id' not in session and 'admin_id' not in session:
         return jsonify({'error': 'Unauthorized'}), 401
     
-    from database import get_ordem_by_id
-    ordem = get_ordem_by_id(order_id)
+    ordem = OrdemServico.query.get(order_id)
     
     if ordem:
         return jsonify({'status': ordem.status})

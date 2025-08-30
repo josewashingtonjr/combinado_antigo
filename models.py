@@ -1,17 +1,22 @@
 from datetime import datetime
 from werkzeug.security import generate_password_hash, check_password_hash
+from app import db
 
-class User:
-    def __init__(self, id=None, email=None, password_hash=None, phone=None, 
-                 user_type=None, nome=None, created_at=None, active=True):
-        self.id = id
-        self.email = email
-        self.password_hash = password_hash
-        self.phone = phone
-        self.user_type = user_type  # 'admin', 'prestador', 'cliente'
-        self.nome = nome
-        self.created_at = created_at or datetime.now()
-        self.active = active
+class User(db.Model):
+    __tablename__ = 'users'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(255), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    phone = db.Column(db.String(20))
+    user_type = db.Column(db.Enum('admin', 'prestador', 'cliente', name='user_types'), nullable=False)
+    nome = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    active = db.Column(db.Boolean, default=True)
+
+    # Relationships
+    ordens_prestador = db.relationship('OrdemServico', foreign_keys='OrdemServico.prestador_id', backref='prestador')
+    ordens_cliente = db.relationship('OrdemServico', foreign_keys='OrdemServico.cliente_id', backref='cliente')
     
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -28,52 +33,54 @@ class User:
     def is_cliente(self):
         return self.user_type == 'cliente'
 
-class OrdemServico:
-    def __init__(self, id=None, prestador_id=None, cliente_phone=None, 
-                 descricao=None, valor=None, data_agendada=None, 
-                 plataforma_envio=None, status=None, link_id=None, 
-                 created_at=None, cliente_id=None):
-        self.id = id
-        self.prestador_id = prestador_id
-        self.cliente_phone = cliente_phone
-        self.descricao = descricao
-        self.valor = float(valor) if valor else 0.0
-        self.data_agendada = data_agendada
-        self.plataforma_envio = plataforma_envio  # 'whatsapp', 'telegram'
-        self.status = status or 'pendente'  # 'pendente', 'aceito', 'garantido', 'finalizado', 'cancelado', 'em_disputa'
-        self.link_id = link_id
-        self.created_at = created_at or datetime.now()
-        self.cliente_id = cliente_id
-
-class Transacao:
-    def __init__(self, id=None, ordem_id=None, tipo=None, valor=None, 
-                 descricao=None, created_at=None):
-        self.id = id
-        self.ordem_id = ordem_id
-        self.tipo = tipo  # 'escrow', 'pagamento', 'taxa', 'penalidade'
-        self.valor = float(valor) if valor else 0.0
-        self.descricao = descricao
-        self.created_at = created_at or datetime.now()
-
-class Configuracao:
-    def __init__(self, id=None, chave=None, valor=None, descricao=None):
-        self.id = id
-        self.chave = chave
-        self.valor = valor
-        self.descricao = descricao
-
-class AdminUser:
-    def __init__(self, id=None, email=None, password_hash=None, papel=None, 
-                 created_at=None, active=True):
-        self.id = id
-        self.email = email
-        self.password_hash = password_hash
-        self.papel = papel  # 'admin', 'suporte', 'atendente'
-        self.created_at = created_at or datetime.now()
-        self.active = active
+class AdminUser(db.Model):
+    __tablename__ = 'admin_users'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(255), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    papel = db.Column(db.Enum('admin', 'suporte', 'atendente', name='admin_roles'), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    active = db.Column(db.Boolean, default=True)
     
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
     
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+
+class OrdemServico(db.Model):
+    __tablename__ = 'ordens_servico'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    prestador_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    cliente_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    cliente_phone = db.Column(db.String(20))
+    descricao = db.Column(db.Text, nullable=False)
+    valor = db.Column(db.Numeric(10, 2), nullable=False)
+    data_agendada = db.Column(db.DateTime, nullable=False)
+    plataforma_envio = db.Column(db.Enum('whatsapp', 'telegram', name='platform_types'), nullable=False)
+    status = db.Column(db.Enum('pendente', 'aceito', 'garantido', 'finalizado', 'cancelado', 'em_disputa', name='order_status'), default='pendente')
+    link_id = db.Column(db.String(255), unique=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+
+    # Relationships
+    transacoes = db.relationship('Transacao', backref='ordem', lazy=True)
+
+class Transacao(db.Model):
+    __tablename__ = 'transacoes'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    ordem_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=False)
+    tipo = db.Column(db.Enum('escrow', 'pagamento', 'taxa', 'penalidade', name='transaction_types'), nullable=False)
+    valor = db.Column(db.Numeric(10, 2), nullable=False)
+    descricao = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+
+class Configuracao(db.Model):
+    __tablename__ = 'configuracoes'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    chave = db.Column(db.String(255), unique=True, nullable=False)
+    valor = db.Column(db.Text, nullable=False)
+    descricao = db.Column(db.Text)
