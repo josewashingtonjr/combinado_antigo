@@ -1,0 +1,431 @@
+{% extends "base.html" %}
+
+{% block title %}Configurações do Sistema - Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-2 sidebar bg-dark">
+            <div class="sidebar-sticky">
+                <ul class="nav flex-column">
+                    <li class="nav-item">
+                        <a class="nav-link text-white" href="{{ url_for('admin_dashboard') }}">
+                            <i class="fas fa-tachometer-alt"></i> Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link text-white active" href="{{ url_for('admin_configuracoes') }}">
+                            <i class="fas fa-cogs"></i> Configurações
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link text-white" href="{{ url_for('admin_relatorios') }}">
+                            <i class="fas fa-chart-bar"></i> Relatórios
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Main content -->
+        <main class="col-md-10 ml-sm-auto col-lg-10 px-4">
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">
+                    <i class="fas fa-cogs text-primary"></i>
+                    Configurações do Sistema
+                </h1>
+            </div>
+
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- Configuration Tabs -->
+            <div class="card">
+                <div class="card-header">
+                    <ul class="nav nav-tabs card-header-tabs" id="configTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="whatsapp-tab" data-bs-toggle="tab" data-bs-target="#whatsapp" type="button" role="tab">
+                                <i class="fab fa-whatsapp text-success"></i> WhatsApp Business API
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="telegram-tab" data-bs-toggle="tab" data-bs-target="#telegram" type="button" role="tab">
+                                <i class="fab fa-telegram text-info"></i> Telegram Bot API
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="blockchain-tab" data-bs-toggle="tab" data-bs-target="#blockchain" type="button" role="tab">
+                                <i class="fas fa-link text-warning"></i> Contratos Inteligentes
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="payment-tab" data-bs-toggle="tab" data-bs-target="#payment" type="button" role="tab">
+                                <i class="fas fa-credit-card text-primary"></i> Gateway de Pagamento
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="card-body">
+                    <div class="tab-content" id="configTabsContent">
+                        
+                        <!-- WhatsApp Configuration -->
+                        <div class="tab-pane fade show active" id="whatsapp" role="tabpanel">
+                            <h4 class="mb-3">
+                                <i class="fab fa-whatsapp text-success"></i>
+                                Configuração WhatsApp Business API
+                            </h4>
+                            <p class="text-muted">Configure as credenciais da WhatsApp Business API para envio automático de links de ordens de serviço.</p>
+                            
+                            <form method="POST" action="{{ url_for('admin_configuracoes') }}">
+                                <input type="hidden" name="config_type" value="whatsapp">
+                                
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="whatsapp_phone_id" class="form-label">Phone Number ID</label>
+                                            <input type="text" class="form-control" id="whatsapp_phone_id" name="whatsapp_phone_id" 
+                                                   value="{{ configs.get('whatsapp_phone_id', '') }}" 
+                                                   placeholder="Ex: 102290129340398">
+                                            <div class="form-text">ID do número de telefone no Meta Business</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="whatsapp_access_token" class="form-label">Access Token</label>
+                                            <input type="password" class="form-control" id="whatsapp_access_token" name="whatsapp_access_token" 
+                                                   value="{{ configs.get('whatsapp_access_token', '') }}" 
+                                                   placeholder="Token de acesso permanente">
+                                            <div class="form-text">Token permanente do Meta Business</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="whatsapp_webhook_token" class="form-label">Webhook Verify Token</label>
+                                            <input type="text" class="form-control" id="whatsapp_webhook_token" name="whatsapp_webhook_token" 
+                                                   value="{{ configs.get('whatsapp_webhook_token', '') }}" 
+                                                   placeholder="Token de verificação do webhook">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="whatsapp_business_id" class="form-label">WhatsApp Business Account ID</label>
+                                            <input type="text" class="form-control" id="whatsapp_business_id" name="whatsapp_business_id" 
+                                                   value="{{ configs.get('whatsapp_business_id', '') }}" 
+                                                   placeholder="ID da conta business">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="alert alert-info">
+                                    <h6><i class="fas fa-info-circle"></i> Como configurar:</h6>
+                                    <ol class="mb-0">
+                                        <li>Acesse <a href="https://developers.facebook.com/" target="_blank">Meta for Developers</a></li>
+                                        <li>Crie um app Business e configure a WhatsApp Business API</li>
+                                        <li>Obtenha o Phone Number ID e Access Token permanente</li>
+                                        <li>Configure o webhook para receber notificações</li>
+                                    </ol>
+                                </div>
+
+                                <button type="submit" class="btn btn-success">
+                                    <i class="fas fa-save"></i> Salvar Configurações WhatsApp
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Telegram Configuration -->
+                        <div class="tab-pane fade" id="telegram" role="tabpanel">
+                            <h4 class="mb-3">
+                                <i class="fab fa-telegram text-info"></i>
+                                Configuração Telegram Bot API
+                            </h4>
+                            <p class="text-muted">Configure um bot do Telegram para envio alternativo de links de ordens de serviço.</p>
+                            
+                            <form method="POST" action="{{ url_for('admin_configuracoes') }}">
+                                <input type="hidden" name="config_type" value="telegram">
+                                
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="telegram_bot_token" class="form-label">Bot Token</label>
+                                            <input type="password" class="form-control" id="telegram_bot_token" name="telegram_bot_token" 
+                                                   value="{{ configs.get('telegram_bot_token', '') }}" 
+                                                   placeholder="1234567890:AAH...">
+                                            <div class="form-text">Token fornecido pelo @BotFather</div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="telegram_webhook_url" class="form-label">Webhook URL</label>
+                                            <input type="url" class="form-control" id="telegram_webhook_url" name="telegram_webhook_url" 
+                                                   value="{{ configs.get('telegram_webhook_url', '') }}" 
+                                                   placeholder="https://seudominio.com/webhook/telegram">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="telegram_bot_username" class="form-label">Nome do Bot</label>
+                                    <input type="text" class="form-control" id="telegram_bot_username" name="telegram_bot_username" 
+                                           value="{{ configs.get('telegram_bot_username', '') }}" 
+                                           placeholder="@CombinadoBot">
+                                    <div class="form-text">Nome de usuário do bot (opcional)</div>
+                                </div>
+
+                                <div class="alert alert-info">
+                                    <h6><i class="fas fa-info-circle"></i> Como configurar:</h6>
+                                    <ol class="mb-0">
+                                        <li>Converse com o <a href="https://t.me/botfather" target="_blank">@BotFather</a> no Telegram</li>
+                                        <li>Use o comando /newbot para criar um novo bot</li>
+                                        <li>Defina um nome e username para o bot</li>
+                                        <li>Copie o token fornecido pelo BotFather</li>
+                                    </ol>
+                                </div>
+
+                                <button type="submit" class="btn btn-info">
+                                    <i class="fas fa-save"></i> Salvar Configurações Telegram
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Blockchain Configuration -->
+                        <div class="tab-pane fade" id="blockchain" role="tabpanel">
+                            <h4 class="mb-3">
+                                <i class="fas fa-link text-warning"></i>
+                                Configuração Contratos Inteligentes
+                            </h4>
+                            <p class="text-muted">Configure a integração com blockchain para contratos inteligentes automatizados.</p>
+                            
+                            <form method="POST" action="{{ url_for('admin_configuracoes') }}">
+                                <input type="hidden" name="config_type" value="blockchain">
+                                
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="blockchain_network" class="form-label">Rede Blockchain</label>
+                                            <select class="form-select" id="blockchain_network" name="blockchain_network">
+                                                <option value="">Selecionar rede...</option>
+                                                <option value="ethereum" {{ 'selected' if configs.get('blockchain_network') == 'ethereum' else '' }}>Ethereum Mainnet</option>
+                                                <option value="polygon" {{ 'selected' if configs.get('blockchain_network') == 'polygon' else '' }}>Polygon</option>
+                                                <option value="bsc" {{ 'selected' if configs.get('blockchain_network') == 'bsc' else '' }}>Binance Smart Chain</option>
+                                                <option value="testnet" {{ 'selected' if configs.get('blockchain_network') == 'testnet' else '' }}>Testnet (Desenvolvimento)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="blockchain_rpc_url" class="form-label">RPC URL</label>
+                                            <input type="url" class="form-control" id="blockchain_rpc_url" name="blockchain_rpc_url" 
+                                                   value="{{ configs.get('blockchain_rpc_url', '') }}" 
+                                                   placeholder="https://...">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="smart_contract_address" class="form-label">Endereço do Contrato</label>
+                                            <input type="text" class="form-control" id="smart_contract_address" name="smart_contract_address" 
+                                                   value="{{ configs.get('smart_contract_address', '') }}" 
+                                                   placeholder="0x...">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="wallet_private_key" class="form-label">Chave Privada da Carteira</label>
+                                            <input type="password" class="form-control" id="wallet_private_key" name="wallet_private_key" 
+                                                   value="{{ configs.get('wallet_private_key', '') }}" 
+                                                   placeholder="Chave privada (mantenha segura!)">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="alert alert-warning">
+                                    <h6><i class="fas fa-exclamation-triangle"></i> Atenção:</h6>
+                                    <p class="mb-0">As configurações de blockchain são avançadas e requerem conhecimento técnico. 
+                                    Mantenha as chaves privadas sempre seguras e nunca as compartilhe.</p>
+                                </div>
+
+                                <button type="submit" class="btn btn-warning">
+                                    <i class="fas fa-save"></i> Salvar Configurações Blockchain
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Payment Gateway Configuration -->
+                        <div class="tab-pane fade" id="payment" role="tabpanel">
+                            <h4 class="mb-3">
+                                <i class="fas fa-credit-card text-primary"></i>
+                                Gateway de Pagamento
+                            </h4>
+                            <p class="text-muted">Configure os provedores de pagamento para processar transações reais.</p>
+                            
+                            <form method="POST" action="{{ url_for('admin_configuracoes') }}">
+                                <input type="hidden" name="config_type" value="payment">
+                                
+                                <div class="mb-3">
+                                    <label for="payment_provider" class="form-label">Provedor Principal</label>
+                                    <select class="form-select" id="payment_provider" name="payment_provider">
+                                        <option value="">Selecionar provedor...</option>
+                                        <option value="stripe" {{ 'selected' if configs.get('payment_provider') == 'stripe' else '' }}>Stripe</option>
+                                        <option value="pagseguro" {{ 'selected' if configs.get('payment_provider') == 'pagseguro' else '' }}>PagSeguro</option>
+                                        <option value="paypal" {{ 'selected' if configs.get('payment_provider') == 'paypal' else '' }}>PayPal</option>
+                                        <option value="mercadopago" {{ 'selected' if configs.get('payment_provider') == 'mercadopago' else '' }}>Mercado Pago</option>
+                                    </select>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="payment_public_key" class="form-label">Chave Pública</label>
+                                            <input type="text" class="form-control" id="payment_public_key" name="payment_public_key" 
+                                                   value="{{ configs.get('payment_public_key', '') }}" 
+                                                   placeholder="pk_...">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="payment_secret_key" class="form-label">Chave Secreta</label>
+                                            <input type="password" class="form-control" id="payment_secret_key" name="payment_secret_key" 
+                                                   value="{{ configs.get('payment_secret_key', '') }}" 
+                                                   placeholder="sk_...">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="payment_webhook_secret" class="form-label">Webhook Secret</label>
+                                            <input type="password" class="form-control" id="payment_webhook_secret" name="payment_webhook_secret" 
+                                                   value="{{ configs.get('payment_webhook_secret', '') }}" 
+                                                   placeholder="whsec_...">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="payment_mode" class="form-label">Modo</label>
+                                            <select class="form-select" id="payment_mode" name="payment_mode">
+                                                <option value="sandbox" {{ 'selected' if configs.get('payment_mode') == 'sandbox' else '' }}>Sandbox (Teste)</option>
+                                                <option value="live" {{ 'selected' if configs.get('payment_mode') == 'live' else '' }}>Produção</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-save"></i> Salvar Configurações de Pagamento
+                                </button>
+                            </form>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Configuration Status -->
+            <div class="row mt-4">
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <i class="fab fa-whatsapp fa-2x {{ 'text-success' if configs.get('whatsapp_access_token') else 'text-muted' }}"></i>
+                            <h6 class="card-title mt-2">WhatsApp</h6>
+                            <span class="badge {{ 'bg-success' if configs.get('whatsapp_access_token') else 'bg-secondary' }}">
+                                {{ 'Configurado' if configs.get('whatsapp_access_token') else 'Pendente' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <i class="fab fa-telegram fa-2x {{ 'text-info' if configs.get('telegram_bot_token') else 'text-muted' }}"></i>
+                            <h6 class="card-title mt-2">Telegram</h6>
+                            <span class="badge {{ 'bg-info' if configs.get('telegram_bot_token') else 'bg-secondary' }}">
+                                {{ 'Configurado' if configs.get('telegram_bot_token') else 'Pendente' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <i class="fas fa-link fa-2x {{ 'text-warning' if configs.get('smart_contract_address') else 'text-muted' }}"></i>
+                            <h6 class="card-title mt-2">Blockchain</h6>
+                            <span class="badge {{ 'bg-warning' if configs.get('smart_contract_address') else 'bg-secondary' }}">
+                                {{ 'Configurado' if configs.get('smart_contract_address') else 'Pendente' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <i class="fas fa-credit-card fa-2x {{ 'text-primary' if configs.get('payment_secret_key') else 'text-muted' }}"></i>
+                            <h6 class="card-title mt-2">Pagamentos</h6>
+                            <span class="badge {{ 'bg-primary' if configs.get('payment_secret_key') else 'bg-secondary' }}">
+                                {{ 'Configurado' if configs.get('payment_secret_key') else 'Pendente' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Toggle password visibility
+    document.querySelectorAll('input[type="password"]').forEach(function(input) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'input-group';
+        input.parentNode.insertBefore(wrapper, input);
+        wrapper.appendChild(input);
+        
+        const button = document.createElement('button');
+        button.className = 'btn btn-outline-secondary';
+        button.type = 'button';
+        button.innerHTML = '<i class="fas fa-eye"></i>';
+        button.onclick = function() {
+            if (input.type === 'password') {
+                input.type = 'text';
+                button.innerHTML = '<i class="fas fa-eye-slash"></i>';
+            } else {
+                input.type = 'password';
+                button.innerHTML = '<i class="fas fa-eye"></i>';
+            }
+        };
+        wrapper.appendChild(button);
+    });
+    
+    // Form validation feedback
+    document.querySelectorAll('form').forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Salvando...';
+                submitBtn.disabled = true;
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

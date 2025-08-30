@@ -84,3 +84,25 @@ class Configuracao(db.Model):
     chave = db.Column(db.String(255), unique=True, nullable=False)
     valor = db.Column(db.Text, nullable=False)
     descricao = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    @classmethod
+    def get_config(cls, chave, default=None):
+        """Get configuration value by key"""
+        config = cls.query.filter_by(chave=chave).first()
+        return config.valor if config else default
+    
+    @classmethod
+    def set_config(cls, chave, valor, descricao=None):
+        """Set configuration value"""
+        config = cls.query.filter_by(chave=chave).first()
+        if config:
+            config.valor = valor
+            if descricao:
+                config.descricao = descricao
+        else:
+            config = cls(chave=chave, valor=valor, descricao=descricao)
+            db.session.add(config)
+        db.session.commit()
+        return config

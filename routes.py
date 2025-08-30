@@ -457,6 +457,65 @@ def admin_settings():
     
     return render_template('admin_settings.html', configs=configs)
 
+@app.route('/admin/configuracoes', methods=['GET', 'POST'])
+def admin_configuracoes():
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    if request.method == 'POST':
+        config_type = request.form.get('config_type')
+        
+        try:
+            if config_type == 'whatsapp':
+                # WhatsApp configuration
+                Configuracao.set_config('whatsapp_phone_id', request.form.get('whatsapp_phone_id', ''), 'WhatsApp Phone Number ID')
+                Configuracao.set_config('whatsapp_access_token', request.form.get('whatsapp_access_token', ''), 'WhatsApp Access Token')
+                Configuracao.set_config('whatsapp_webhook_token', request.form.get('whatsapp_webhook_token', ''), 'WhatsApp Webhook Verify Token')
+                Configuracao.set_config('whatsapp_business_id', request.form.get('whatsapp_business_id', ''), 'WhatsApp Business Account ID')
+                flash('Configurações do WhatsApp salvas com sucesso!', 'success')
+                
+            elif config_type == 'telegram':
+                # Telegram configuration
+                Configuracao.set_config('telegram_bot_token', request.form.get('telegram_bot_token', ''), 'Telegram Bot Token')
+                Configuracao.set_config('telegram_webhook_url', request.form.get('telegram_webhook_url', ''), 'Telegram Webhook URL')
+                Configuracao.set_config('telegram_bot_username', request.form.get('telegram_bot_username', ''), 'Telegram Bot Username')
+                flash('Configurações do Telegram salvas com sucesso!', 'success')
+                
+            elif config_type == 'blockchain':
+                # Blockchain configuration
+                Configuracao.set_config('blockchain_network', request.form.get('blockchain_network', ''), 'Rede Blockchain')
+                Configuracao.set_config('blockchain_rpc_url', request.form.get('blockchain_rpc_url', ''), 'URL do RPC Blockchain')
+                Configuracao.set_config('smart_contract_address', request.form.get('smart_contract_address', ''), 'Endereço do Smart Contract')
+                Configuracao.set_config('wallet_private_key', request.form.get('wallet_private_key', ''), 'Chave Privada da Carteira')
+                flash('Configurações de Blockchain salvas com sucesso!', 'success')
+                
+            elif config_type == 'payment':
+                # Payment gateway configuration
+                Configuracao.set_config('payment_provider', request.form.get('payment_provider', ''), 'Provedor de Pagamento')
+                Configuracao.set_config('payment_public_key', request.form.get('payment_public_key', ''), 'Chave Pública do Gateway')
+                Configuracao.set_config('payment_secret_key', request.form.get('payment_secret_key', ''), 'Chave Secreta do Gateway')
+                Configuracao.set_config('payment_webhook_secret', request.form.get('payment_webhook_secret', ''), 'Webhook Secret')
+                Configuracao.set_config('payment_mode', request.form.get('payment_mode', 'sandbox'), 'Modo de Operação')
+                flash('Configurações de Pagamento salvas com sucesso!', 'success')
+                
+        except Exception as e:
+            flash('Erro ao salvar configurações', 'error')
+            logging.error(f"Error saving configurations: {e}")
+    
+    # Get all current configurations
+    config_keys = [
+        'whatsapp_phone_id', 'whatsapp_access_token', 'whatsapp_webhook_token', 'whatsapp_business_id',
+        'telegram_bot_token', 'telegram_webhook_url', 'telegram_bot_username',
+        'blockchain_network', 'blockchain_rpc_url', 'smart_contract_address', 'wallet_private_key',
+        'payment_provider', 'payment_public_key', 'payment_secret_key', 'payment_webhook_secret', 'payment_mode'
+    ]
+    
+    configs = {}
+    for key in config_keys:
+        configs[key] = Configuracao.get_config(key, '')
+    
+    return render_template('admin_configuracoes.html', configs=configs)
+
 @app.route('/admin/create_user', methods=['POST'])
 def admin_create_user():
     if 'admin_id' not in session:
