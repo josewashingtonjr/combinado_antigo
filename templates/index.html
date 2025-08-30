@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="container">
+        <div class="row min-vh-100 align-items-center">
+            <div class="col-lg-6">
+                <div class="hero-content">
+                    <h1 class="display-4 fw-bold mb-4">
+                        <span class="text-primary">Combinado:</span> 
+                        Pagamentos Garantidos
+                    </h1>
+                    <p class="lead mb-4">
+                        A plataforma que protege prestadores de serviço e clientes, 
+                        garantindo pagamentos seguros e transparentes para todos.
+                    </p>
+                    
+                    <div class="features-list mb-5">
+                        <div class="feature-item mb-3">
+                            <i class="fas fa-shield-alt text-success me-3"></i>
+                            <span>Pagamento garantido até conclusão do serviço</span>
+                        </div>
+                        <div class="feature-item mb-3">
+                            <i class="fas fa-handshake text-primary me-3"></i>
+                            <span>Proteção para prestadores e clientes</span>
+                        </div>
+                        <div class="feature-item mb-3">
+                            <i class="fas fa-mobile-alt text-info me-3"></i>
+                            <span>Links diretos para WhatsApp e Telegram</span>
+                        </div>
+                        <div class="feature-item mb-3">
+                            <i class="fas fa-gavel text-warning me-3"></i>
+                            <span>Sistema de mediação para disputas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="cta-buttons">
+                        {% if not session.user_id %}
+                            <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg me-3 mb-3">
+                                <i class="fas fa-user-plus me-2"></i>Começar Agora
+                            </a>
+                            <a href="{{ url_for('login') }}" class="btn btn-outline-primary btn-lg mb-3">
+                                <i class="fas fa-sign-in-alt me-2"></i>Já Tenho Conta
+                            </a>
+                        {% else %}
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-lg">
+                                <i class="fas fa-tachometer-alt me-2"></i>Acessar Dashboard
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-6">
+                <div class="hero-image text-center">
+                    <div class="security-illustration">
+                        <div class="shield-icon">
+                            <i class="fas fa-shield-alt"></i>
+                        </div>
+                        <div class="connection-lines">
+                            <div class="user-icon prestador">
+                                <i class="fas fa-user-tie"></i>
+                                <span>Prestador</span>
+                            </div>
+                            <div class="user-icon cliente">
+                                <i class="fas fa-user"></i>
+                                <span>Cliente</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- How It Works Section -->
+<section class="how-it-works py-5 bg-light">
+    <div class="container">
+        <h2 class="text-center mb-5">Como Funciona</h2>
+        <div class="row">
+            <div class="col-md-3 mb-4">
+                <div class="step-card text-center">
+                    <div class="step-number">1</div>
+                    <i class="fas fa-file-alt step-icon"></i>
+                    <h5>Criar Ordem</h5>
+                    <p>Prestador cria uma Ordem de Serviço com todos os detalhes</p>
+                </div>
+            </div>
+            <div class="col-md-3 mb-4">
+                <div class="step-card text-center">
+                    <div class="step-number">2</div>
+                    <i class="fas fa-share step-icon"></i>
+                    <h5>Enviar Link</h5>
+                    <p>Link único é enviado para o cliente via WhatsApp ou Telegram</p>
+                </div>
+            </div>
+            <div class="col-md-3 mb-4">
+                <div class="step-card text-center">
+                    <div class="step-number">3</div>
+                    <i class="fas fa-lock step-icon"></i>
+                    <h5>Garantir Pagamento</h5>
+                    <p>Cliente aceita e o valor fica garantido até a conclusão</p>
+                </div>
+            </div>
+            <div class="col-md-3 mb-4">
+                <div class="step-card text-center">
+                    <div class="step-number">4</div>
+                    <i class="fas fa-check-circle step-icon"></i>
+                    <h5>Finalizar</h5>
+                    <p>Confirmação mútua libera o pagamento para o prestador</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Benefits Section -->
+<section class="benefits py-5">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-6 mb-4">
+                <h3 class="text-primary mb-4">Para Prestadores de Serviço</h3>
+                <div class="benefit-list">
+                    <div class="benefit-item mb-3">
+                        <i class="fas fa-money-check-alt text-success me-3"></i>
+                        <span>Receba pagamentos garantidos</span>
+                    </div>
+                    <div class="benefit-item mb-3">
+                        <i class="fas fa-calendar-check text-primary me-3"></i>
+                        <span>Organize seus agendamentos</span>
+                    </div>
+                    <div class="benefit-item mb-3">
+                        <i class="fas fa-chart-line text-info me-3"></i>
+                        <span>Acompanhe seu histórico financeiro</span>
+                    </div>
+                    <div class="benefit-item mb-3">
+                        <i class="fas fa-shield-alt text-warning me-3"></i>
+                        <span>Proteção contra inadimplência</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-6 mb-4">
+                <h3 class="text-primary mb-4">Para Clientes</h3>
+                <div class="benefit-list">
+                    <div class="benefit-item mb-3">
+                        <i class="fas fa-eye text-success me-3"></i>
+                        <span>Transparência total nos acordos</span>
+                    </div>
+                    <div class="benefit-item mb-3">
+                        <i class="fas fa-thumbs-up text-primary me-3"></i>
+                        <span>Pague apenas após a conclusão</span>
+                    </div>
+                    <div class="benefit-item mb-3">
+                        <i class="fas fa-mobile-alt text-info me-3"></i>
+                        <span>Interface simples e intuitiva</span>
+                    </div>
+                    <div class="benefit-item mb-3">
+                        <i class="fas fa-balance-scale text-warning me-3"></i>
+                        <span>Sistema de mediação justo</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

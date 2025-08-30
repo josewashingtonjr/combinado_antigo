@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Criar Ordem de Serviço - Combinado{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="card-title mb-0">
+                        <i class="fas fa-plus me-2"></i>Nova Ordem de Serviço
+                    </h4>
+                </div>
+                
+                <div class="card-body p-4">
+                    <form method="POST">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="descricao" class="form-label">
+                                    <i class="fas fa-clipboard-list me-2"></i>Descrição do Serviço *
+                                </label>
+                                <textarea class="form-control form-control-lg" id="descricao" 
+                                         name="descricao" rows="3" required 
+                                         placeholder="Descreva detalhadamente o serviço a ser prestado..."></textarea>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="valor" class="form-label">
+                                    <i class="fas fa-dollar-sign me-2"></i>Valor do Serviço (R$) *
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text">R$</span>
+                                    <input type="number" class="form-control form-control-lg" 
+                                           id="valor" name="valor" step="0.01" min="1" required
+                                           placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="cliente_phone" class="form-label">
+                                    <i class="fas fa-phone me-2"></i>Telefone do Cliente *
+                                </label>
+                                <input type="tel" class="form-control form-control-lg" 
+                                       id="cliente_phone" name="cliente_phone" required
+                                       placeholder="(11) 99999-9999">
+                                <small class="form-text text-muted">
+                                    Número para envio do link de confirmação
+                                </small>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="data_agendada" class="form-label">
+                                    <i class="fas fa-calendar-alt me-2"></i>Data e Hora Agendada *
+                                </label>
+                                <input type="datetime-local" class="form-control form-control-lg" 
+                                       id="data_agendada" name="data_agendada" required>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="form-label">
+                                <i class="fas fa-share-alt me-2"></i>Plataforma de Envio *
+                            </label>
+                            <div class="platform-selection">
+                                <div class="form-check form-check-lg mb-3">
+                                    <input class="form-check-input" type="radio" name="plataforma_envio" 
+                                           id="whatsapp" value="whatsapp" checked>
+                                    <label class="form-check-label" for="whatsapp">
+                                        <div class="platform-card">
+                                            <i class="fab fa-whatsapp text-success me-2"></i>
+                                            <strong>WhatsApp</strong>
+                                            <p class="mb-0 text-muted">Enviar link via WhatsApp Business</p>
+                                        </div>
+                                    </label>
+                                </div>
+                                
+                                <div class="form-check form-check-lg">
+                                    <input class="form-check-input" type="radio" name="plataforma_envio" 
+                                           id="telegram" value="telegram">
+                                    <label class="form-check-label" for="telegram">
+                                        <div class="platform-card">
+                                            <i class="fab fa-telegram text-primary me-2"></i>
+                                            <strong>Telegram</strong>
+                                            <p class="mb-0 text-muted">Enviar link via bot do Telegram</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Information Panel -->
+                        <div class="alert alert-info">
+                            <h6 class="alert-heading">
+                                <i class="fas fa-info-circle me-2"></i>Informações Importantes:
+                            </h6>
+                            <ul class="mb-0">
+                                <li>O cliente receberá um link único para aceitar o serviço</li>
+                                <li>O pagamento ficará garantido após aceite do cliente</li>
+                                <li>Taxa da plataforma: 3,5% sobre o valor do serviço</li>
+                                <li>Taxa de desistência: 10% se cancelar após aceite</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="text-center">
+                            <button type="submit" class="btn btn-primary btn-lg me-3">
+                                <i class="fas fa-check me-2"></i>Criar Ordem de Serviço
+                            </button>
+                            <a href="{{ url_for('prestador') }}" class="btn btn-outline-secondary btn-lg">
+                                <i class="fas fa-arrow-left me-2"></i>Cancelar
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Set minimum date to today
+document.addEventListener('DOMContentLoaded', function() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    
+    const minDateTime = `${year}-${month}-${day}T${hours}:${minutes}`;
+    document.getElementById('data_agendada').min = minDateTime;
+});
+
+// Format phone number
+document.getElementById('cliente_phone').addEventListener('input', function(e) {
+    let value = e.target.value.replace(/\D/g, '');
+    value = value.replace(/^(\d{2})(\d{5})(\d{4}).*/, '($1) $2-$3');
+    e.target.value = value;
+});
+</script>
+{% endblock %}

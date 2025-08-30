@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block title %}Configurações - Admin - Combinado{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="mb-4">
+                <h2>
+                    <i class="fas fa-cog me-2"></i>Configurações da Plataforma
+                </h2>
+                <p class="text-muted">Gerencie taxas, configurações e parâmetros do sistema</p>
+            </div>
+        </div>
+    </div>
+    
+    <form method="POST">
+        <div class="row">
+            <!-- Financial Settings -->
+            <div class="col-lg-6 mb-4">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-percentage me-2"></i>Configurações Financeiras
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="taxa_transacao" class="form-label">
+                                <i class="fas fa-credit-card me-2"></i>Taxa de Transação (%)
+                            </label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="taxa_transacao" 
+                                       name="taxa_transacao" step="0.1" min="0" max="50"
+                                       value="{{ configs.taxa_transacao or '3.5' }}">
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <small class="form-text text-muted">
+                                Percentual cobrado do prestador por transação finalizada
+                            </small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="taxa_penalidade_desistencia" class="form-label">
+                                <i class="fas fa-exclamation-triangle me-2"></i>Taxa de Penalidade por Desistência (%)
+                            </label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="taxa_penalidade_desistencia" 
+                                       name="taxa_penalidade_desistencia" step="0.1" min="0" max="100"
+                                       value="{{ configs.taxa_penalidade_desistencia or '10.0' }}">
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <small class="form-text text-muted">
+                                Percentual cobrado da parte que desistir do contrato
+                            </small>
+                        </div>
+                        
+                        <div class="mb-0">
+                            <label for="taxa_contestacao" class="form-label">
+                                <i class="fas fa-gavel me-2"></i>Taxa de Contestação (%)
+                            </label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="taxa_contestacao" 
+                                       name="taxa_contestacao" step="0.1" min="0" max="100"
+                                       value="{{ configs.taxa_contestacao or '15.0' }}">
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <small class="form-text text-muted">
+                                Percentual cobrado da parte que perder a contestação
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Platform Settings -->
+            <div class="col-lg-6 mb-4">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-wallet me-2"></i>Configurações da Plataforma
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="carteira_plataforma" class="form-label">
+                                <i class="fas fa-key me-2"></i>Chave Pública da Carteira
+                            </label>
+                            <input type="text" class="form-control" id="carteira_plataforma" 
+                                   name="carteira_plataforma" 
+                                   value="{{ configs.carteira_plataforma or 'wallet_address_placeholder' }}"
+                                   placeholder="0x...">
+                            <small class="form-text text-muted">
+                                Endereço da carteira para recebimento de taxas
+                            </small>
+                        </div>
+                        
+                        <div class="mb-0">
+                            <label for="mensagem_cliente" class="form-label">
+                                <i class="fas fa-comment me-2"></i>Mensagem Padrão para Clientes
+                            </label>
+                            <textarea class="form-control" id="mensagem_cliente" 
+                                     name="mensagem_cliente" rows="4"
+                                     placeholder="Mensagem que será exibida aos clientes...">{{ configs.mensagem_cliente or 'Bem-vindo ao Combinado! Sua transação está protegida.' }}</textarea>
+                            <small class="form-text text-muted">
+                                Mensagem exibida na página de visualização da OS
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- System Information -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-info-circle me-2"></i>Informações do Sistema
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3 mb-3">
+                                <div class="system-info-item">
+                                    <strong>Versão:</strong><br>
+                                    <span class="text-muted">0.2 (Protótipo)</span>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <div class="system-info-item">
+                                    <strong>Status:</strong><br>
+                                    <span class="badge bg-success">Online</span>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <div class="system-info-item">
+                                    <strong>Modo:</strong><br>
+                                    <span class="text-muted">Desenvolvimento</span>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <div class="system-info-item">
+                                    <strong>Database:</strong><br>
+                                    <span class="badge bg-success">Conectado</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div class="row">
+            <div class="col-12">
+                <div class="text-center">
+                    <button type="submit" class="btn btn-success btn-lg me-3">
+                        <i class="fas fa-save me-2"></i>Salvar Configurações
+                    </button>
+                    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary btn-lg">
+                        <i class="fas fa-arrow-left me-2"></i>Voltar ao Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+    
+    <!-- Warning Alert -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="alert alert-warning">
+                <h6 class="alert-heading">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Importante:
+                </h6>
+                <ul class="mb-0">
+                    <li>Mudanças nas taxas afetarão apenas novos contratos</li>
+                    <li>Contratos existentes manterão as taxas originais</li>
+                    <li>A carteira da plataforma é onde serão depositadas as taxas de transação</li>
+                    <li>Esta é uma versão de protótipo - funcionalidades de blockchain serão implementadas posteriormente</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

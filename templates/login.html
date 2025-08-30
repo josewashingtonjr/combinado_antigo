@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Login Administrativo" if admin_mode else "Entrar" }} - Combinado{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            <div class="card shadow-lg border-0">
+                <div class="card-header bg-primary text-white text-center py-4">
+                    <h3 class="mb-0">
+                        <i class="fas fa-{{ 'user-shield' if admin_mode else 'sign-in-alt' }} me-2"></i>
+                        {{ "Login Administrativo" if admin_mode else "Entrar no Combinado" }}
+                    </h3>
+                </div>
+                
+                <div class="card-body p-4">
+                    <form method="POST">
+                        <div class="mb-3">
+                            <label for="email" class="form-label">
+                                <i class="fas fa-envelope me-2"></i>Email
+                            </label>
+                            <input type="email" class="form-control form-control-lg" 
+                                   id="email" name="email" required>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label for="password" class="form-label">
+                                <i class="fas fa-lock me-2"></i>Senha
+                            </label>
+                            <input type="password" class="form-control form-control-lg" 
+                                   id="password" name="password" required>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary btn-lg w-100 mb-3">
+                            <i class="fas fa-sign-in-alt me-2"></i>Entrar
+                        </button>
+                        
+                        {% if not admin_mode %}
+                            <div class="text-center">
+                                <p class="mb-0">Não tem conta?</p>
+                                <a href="{{ url_for('register') }}" class="btn btn-outline-primary">
+                                    <i class="fas fa-user-plus me-2"></i>Cadastre-se
+                                </a>
+                            </div>
+                        {% else %}
+                            <div class="text-center">
+                                <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                                    <i class="fas fa-arrow-left me-2"></i>Voltar ao Site
+                                </a>
+                            </div>
+                        {% endif %}
+                    </form>
+                </div>
+            </div>
+            
+            {% if admin_mode %}
+                <div class="alert alert-info mt-3">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Acesso Administrativo:</strong> Use suas credenciais de administrador para acessar o painel de controle.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

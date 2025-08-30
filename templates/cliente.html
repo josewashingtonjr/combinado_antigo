@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Área do Cliente - Combinado{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="mb-4">
+                <h2>
+                    <i class="fas fa-user me-2"></i>Área do Cliente
+                </h2>
+                <p class="text-muted mb-0">Acompanhe seus contratos e histórico de serviços</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Quick Stats -->
+    <div class="row g-4 mb-5">
+        <div class="col-md-3">
+            <div class="stat-card-small bg-warning text-white">
+                <div class="stat-content">
+                    <i class="fas fa-clock stat-icon"></i>
+                    <div>
+                        <h6>Aguardando</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "aceito")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card-small bg-primary text-white">
+                <div class="stat-content">
+                    <i class="fas fa-shield-alt stat-icon"></i>
+                    <div>
+                        <h6>Garantidos</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "garantido")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card-small bg-success text-white">
+                <div class="stat-content">
+                    <i class="fas fa-check stat-icon"></i>
+                    <div>
+                        <h6>Finalizados</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "finalizado")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card-small bg-info text-white">
+                <div class="stat-content">
+                    <i class="fas fa-dollar-sign stat-icon"></i>
+                    <div>
+                        <h6>Total Gasto</h6>
+                        <h4>R$ {{ "%.2f"|format(orders|selectattr("status", "equalto", "finalizado")|sum(attribute="valor")) }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Orders List -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-list me-2"></i>Meus Contratos
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if orders %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Serviço</th>
+                                        <th>Prestador</th>
+                                        <th>Valor</th>
+                                        <th>Data Agendada</th>
+                                        <th>Status</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for order in orders %}
+                                    <tr>
+                                        <td class="fw-bold">#{{ order.id }}</td>
+                                        <td>{{ order.descricao[:40] }}{% if order.descricao|length > 40 %}...{% endif %}</td>
+                                        <td>
+                                            <i class="fas fa-user-tie text-primary me-1"></i>
+                                            Prestador #{{ order.prestador_id }}
+                                        </td>
+                                        <td class="fw-bold text-success">R$ {{ "%.2f"|format(order.valor) }}</td>
+                                        <td>{{ order.data_agendada.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td>
+                                            {% if order.status == 'aceito' %}
+                                                <span class="badge bg-warning">Aguardando Serviço</span>
+                                            {% elif order.status == 'garantido' %}
+                                                <span class="badge bg-primary">Pagamento Garantido</span>
+                                            {% elif order.status == 'finalizado' %}
+                                                <span class="badge bg-success">Finalizado</span>
+                                            {% elif order.status == 'cancelado' %}
+                                                <span class="badge bg-danger">Cancelado</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if order.status == 'aceito' or order.status == 'garantido' %}
+                                                <form method="post" action="{{ url_for('finalizar_servico') }}" style="display: inline;">
+                                                    <input type="hidden" name="ordem_id" value="{{ order.id }}">
+                                                    <button type="submit" class="btn btn-success btn-sm" 
+                                                            onclick="return confirm('Confirmar que o serviço foi concluído satisfatoriamente?')">
+                                                        <i class="fas fa-check"></i> Confirmar Conclusão
+                                                    </button>
+                                                </form>
+                                            {% elif order.status == 'finalizado' %}
+                                                <span class="text-success">
+                                                    <i class="fas fa-check-circle"></i> Concluído
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-shopping-cart text-muted mb-3" style="font-size: 4rem;"></i>
+                            <h5 class="text-muted">Nenhum contrato encontrado</h5>
+                            <p class="text-muted">
+                                Você ainda não aceitou nenhuma ordem de serviço.<br>
+                                Aguarde receber um link de um prestador ou entre em contato para solicitar um serviço.
+                            </p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Information Section -->
+    <div class="row mt-5">
+        <div class="col-12">
+            <div class="alert alert-info">
+                <h6 class="alert-heading">
+                    <i class="fas fa-info-circle me-2"></i>Como funciona o processo:
+                </h6>
+                <ol class="mb-0">
+                    <li><strong>Receba o link:</strong> O prestador envia um link único via WhatsApp ou Telegram</li>
+                    <li><strong>Aceite o serviço:</strong> Visualize os detalhes e aceite os termos</li>
+                    <li><strong>Pagamento garantido:</strong> Seu pagamento fica seguro até a conclusão</li>
+                    <li><strong>Confirme a conclusão:</strong> Após o serviço, confirme para liberar o pagamento</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

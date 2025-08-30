@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Administrativo - Combinado{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>
+                    <i class="fas fa-tachometer-alt me-2"></i>Dashboard Administrativo
+                </h2>
+                <div class="admin-info">
+                    <span class="badge bg-primary">{{ session.admin_papel|title }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Statistics Cards -->
+    <div class="row g-4 mb-5">
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-primary text-white border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title">Total de Usuários</h6>
+                            <h2 class="mb-0">{{ stats.total_users }}</h2>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-users"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-success text-white border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title">Total de Ordens</h6>
+                            <h2 class="mb-0">{{ stats.total_orders }}</h2>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-file-alt"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-warning text-white border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title">Ordens Ativas</h6>
+                            <h2 class="mb-0">{{ stats.active_orders }}</h2>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-info text-white border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title">Receita Taxa</h6>
+                            <h2 class="mb-0">R$ 0,00</h2>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-dollar-sign"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Quick Actions -->
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-bolt me-2"></i>Ações Rápidas
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <a href="{{ url_for('admin_users') }}" class="btn btn-outline-primary btn-lg w-100">
+                                <i class="fas fa-users d-block mb-2 fs-2"></i>
+                                Gerenciar Usuários
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <a href="{{ url_for('admin_settings') }}" class="btn btn-outline-success btn-lg w-100">
+                                <i class="fas fa-cog d-block mb-2 fs-2"></i>
+                                Configurações
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <button class="btn btn-outline-info btn-lg w-100" disabled>
+                                <i class="fas fa-chart-bar d-block mb-2 fs-2"></i>
+                                Relatórios
+                                <small class="d-block text-muted">(Em breve)</small>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-info-circle me-2"></i>Informações do Sistema
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="system-info">
+                        <div class="info-item mb-3">
+                            <strong>Versão:</strong> 0.2 (Protótipo)
+                        </div>
+                        <div class="info-item mb-3">
+                            <strong>Status:</strong> 
+                            <span class="badge bg-success">Online</span>
+                        </div>
+                        <div class="info-item mb-3">
+                            <strong>Último Login Admin:</strong><br>
+                            <small class="text-muted">Agora</small>
+                        </div>
+                        <div class="info-item">
+                            <strong>Modo:</strong> Desenvolvimento
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

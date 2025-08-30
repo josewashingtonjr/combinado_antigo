@@ -1,0 +1,65 @@
+# Overview
+
+Combinado is a payment guarantee platform designed to bring security and formality to transactions between service providers and clients. The system operates as an escrow service where clients secure payments for services through smart contracts, ensuring both parties are protected throughout the transaction process. The platform primarily targets service providers like manicurists, electricians, plumbers, and freelancers who need payment security, along with clients who want quality assurance before releasing payments.
+
+The system generates unique links for service orders that are sent directly to clients via WhatsApp or Telegram, creating a seamless mobile-first experience for contract acceptance and management.
+
+# User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+# System Architecture
+
+## Frontend Architecture
+The application uses a traditional server-side rendered architecture built with Flask and Jinja2 templates. The frontend employs Bootstrap 5 for responsive design, Font Awesome for icons, and custom CSS for platform-specific styling. The templates follow a modular approach with a base template that provides common navigation and layout structure extended by specialized pages for different user roles (admin, service provider, client).
+
+JavaScript functionality is handled through a main.js file that provides form validation, animations, AJAX handlers, and mobile optimizations. The interface supports multiple user types with role-specific dashboards and functionality.
+
+## Backend Architecture
+The backend is built on Flask with a traditional MVC pattern. The application separates concerns through distinct modules:
+- `app.py`: Flask application initialization and configuration
+- `routes.py`: URL routing and view controllers
+- `models.py`: Data models with ORM-like behavior using plain Python classes
+- `database.py`: Database abstraction layer with connection management
+
+The system implements a role-based access control system supporting three user types: admin, prestador (service provider), and cliente (client). Session management handles authentication and user state across requests.
+
+## Data Storage Solutions
+The application uses MySQL as the primary database, configured through environment variables for flexibility across development and production environments. The database layer implements a custom abstraction class that handles connection pooling, query execution, and error handling.
+
+Key data entities include:
+- User management with role-based permissions
+- Service orders (OrdemServico) that represent contracts between parties
+- Transactions for financial tracking
+- System configurations for platform settings
+- Admin users with elevated permissions
+
+## Authentication and Authorization
+Authentication is handled through Flask sessions with password hashing using Werkzeug's security utilities. The system maintains separate authentication flows for regular users and administrators. User roles determine access to different sections of the platform, with middleware checking permissions before rendering role-specific content.
+
+Session management stores user identity, role, and basic profile information to minimize database queries during navigation.
+
+## External Dependencies
+
+### Core Framework Dependencies
+- **Flask**: Web framework providing routing, templating, and session management
+- **Flask-CORS**: Cross-origin resource sharing for API endpoints
+- **Werkzeug**: WSGI utilities and security functions including password hashing
+
+### Database Dependencies
+- **mysql-connector-python**: Official MySQL driver for database connectivity
+
+### Frontend Dependencies
+- **Bootstrap 5**: CSS framework for responsive design and UI components
+- **Font Awesome 6**: Icon library for consistent visual elements
+- **Custom CSS/JS**: Platform-specific styling and interactive functionality
+
+### Communication Integrations
+The system is designed to integrate with messaging platforms for order link distribution:
+- **WhatsApp**: For sending service order links to clients
+- **Telegram**: Alternative messaging platform for order notifications
+
+### Infrastructure Dependencies
+- **ProxyFix**: Werkzeug middleware for handling reverse proxy headers in production deployments
+
+The application is structured to support future integrations with blockchain technology for smart contract functionality and payment processing systems, as indicated in the product requirements document.

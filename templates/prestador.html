@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+
+{% block title %}Área do Prestador - Combinado{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2>
+                        <i class="fas fa-user-tie me-2"></i>Área do Prestador
+                    </h2>
+                    <p class="text-muted mb-0">Gerencie seus serviços e receba pagamentos garantidos</p>
+                </div>
+                <div>
+                    <a href="{{ url_for('criar_os') }}" class="btn btn-primary btn-lg">
+                        <i class="fas fa-plus me-2"></i>Nova Ordem de Serviço
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Quick Stats -->
+    <div class="row g-4 mb-5">
+        <div class="col-md-3">
+            <div class="stat-card-small bg-primary text-white">
+                <div class="stat-content">
+                    <i class="fas fa-clock stat-icon"></i>
+                    <div>
+                        <h6>Pendentes</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "pendente")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card-small bg-success text-white">
+                <div class="stat-content">
+                    <i class="fas fa-check stat-icon"></i>
+                    <div>
+                        <h6>Aceitas</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "aceito")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card-small bg-warning text-white">
+                <div class="stat-content">
+                    <i class="fas fa-shield-alt stat-icon"></i>
+                    <div>
+                        <h6>Garantidas</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "garantido")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card-small bg-info text-white">
+                <div class="stat-content">
+                    <i class="fas fa-dollar-sign stat-icon"></i>
+                    <div>
+                        <h6>Finalizadas</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "finalizado")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Orders List -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-list me-2"></i>Suas Ordens de Serviço
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if orders %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Descrição</th>
+                                        <th>Cliente</th>
+                                        <th>Valor</th>
+                                        <th>Data</th>
+                                        <th>Status</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for order in orders %}
+                                    <tr>
+                                        <td class="fw-bold">#{{ order.id }}</td>
+                                        <td>{{ order.descricao[:50] }}{% if order.descricao|length > 50 %}...{% endif %}</td>
+                                        <td>
+                                            {% if order.cliente_id %}
+                                                <i class="fas fa-user text-success me-1"></i>Cliente Cadastrado
+                                            {% else %}
+                                                <i class="fas fa-phone me-1"></i>{{ order.cliente_phone }}
+                                            {% endif %}
+                                        </td>
+                                        <td class="fw-bold">R$ {{ "%.2f"|format(order.valor) }}</td>
+                                        <td>{{ order.data_agendada.strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td>
+                                            {% if order.status == 'pendente' %}
+                                                <span class="badge bg-warning">Pendente</span>
+                                            {% elif order.status == 'aceito' %}
+                                                <span class="badge bg-success">Aceito</span>
+                                            {% elif order.status == 'garantido' %}
+                                                <span class="badge bg-primary">Garantido</span>
+                                            {% elif order.status == 'finalizado' %}
+                                                <span class="badge bg-info">Finalizado</span>
+                                            {% elif order.status == 'cancelado' %}
+                                                <span class="badge bg-danger">Cancelado</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                {% if order.status == 'pendente' %}
+                                                    <button class="btn btn-outline-primary btn-sm" 
+                                                            onclick="copyLink('{{ url_for('visualizar_os', link_id=order.link_id, _external=True) }}')">
+                                                        <i class="fas fa-copy"></i> Link
+                                                    </button>
+                                                {% elif order.status == 'aceito' or order.status == 'garantido' %}
+                                                    <form method="post" action="{{ url_for('finalizar_servico') }}" style="display: inline;">
+                                                        <input type="hidden" name="ordem_id" value="{{ order.id }}">
+                                                        <button type="submit" class="btn btn-success btn-sm">
+                                                            <i class="fas fa-check"></i> Finalizar
+                                                        </button>
+                                                    </form>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-file-alt text-muted mb-3" style="font-size: 4rem;"></i>
+                            <h5 class="text-muted">Nenhuma ordem de serviço criada ainda</h5>
+                            <p class="text-muted">Crie sua primeira ordem para começar a usar a plataforma.</p>
+                            <a href="{{ url_for('criar_os') }}" class="btn btn-primary">
+                                <i class="fas fa-plus me-2"></i>Criar Primeira Ordem
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal for Link Copy -->
+<div class="modal fade" id="linkModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Link da Ordem de Serviço</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Compartilhe este link com seu cliente:</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="linkToCopy" readonly>
+                        <button class="btn btn-primary" onclick="copyToClipboard()">
+                            <i class="fas fa-copy"></i> Copiar
+                        </button>
+                    </div>
+                </div>
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    O cliente pode acessar este link para visualizar e aceitar a ordem de serviço.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyLink(link) {
+    document.getElementById('linkToCopy').value = link;
+    new bootstrap.Modal(document.getElementById('linkModal')).show();
+}
+
+function copyToClipboard() {
+    const linkInput = document.getElementById('linkToCopy');
+    linkInput.select();
+    document.execCommand('copy');
+    
+    // Show feedback
+    const button = event.target.closest('button');
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-check"></i> Copiado!';
+    button.classList.remove('btn-primary');
+    button.classList.add('btn-success');
+    
+    setTimeout(() => {
+        button.innerHTML = originalText;
+        button.classList.remove('btn-success');
+        button.classList.add('btn-primary');
+    }, 2000);
+}
+</script>
+{% endblock %}

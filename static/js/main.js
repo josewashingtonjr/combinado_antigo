@@ -1,0 +1,662 @@
+// Combinado Platform - Main JavaScript
+
+(function() {
+    'use strict';
+
+    // Initialize application when DOM is loaded
+    document.addEventListener('DOMContentLoaded', function() {
+        initializeApp();
+    });
+
+    function initializeApp() {
+        // Initialize all components
+        initializeAnimations();
+        initializeFormValidation();
+        initializeUIComponents();
+        initializeAjaxHandlers();
+        initializeMobileOptimizations();
+        initializeAccessibility();
+        
+        console.log('Combinado Platform initialized successfully');
+    }
+
+    // === ANIMATIONS ===
+    function initializeAnimations() {
+        // Add fade-in animation to cards on scroll
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+
+        const observer = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('fade-in');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, observerOptions);
+
+        // Observe cards and stat elements
+        const animatedElements = document.querySelectorAll('.card, .stat-card, .step-card');
+        animatedElements.forEach(function(element) {
+            observer.observe(element);
+        });
+    }
+
+    // === FORM VALIDATION ===
+    function initializeFormValidation() {
+        // Enhanced form validation
+        const forms = document.querySelectorAll('form[data-validate="true"], form');
+        
+        forms.forEach(function(form) {
+            form.addEventListener('submit', function(e) {
+                if (!validateForm(form)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                form.classList.add('was-validated');
+            });
+        });
+
+        // Real-time validation
+        const inputs = document.querySelectorAll('input[required], textarea[required], select[required]');
+        inputs.forEach(function(input) {
+            input.addEventListener('blur', function() {
+                validateField(input);
+            });
+
+            input.addEventListener('input', function() {
+                clearFieldError(input);
+            });
+        });
+    }
+
+    function validateForm(form) {
+        let isValid = true;
+        const requiredFields = form.querySelectorAll('[required]');
+        
+        requiredFields.forEach(function(field) {
+            if (!validateField(field)) {
+                isValid = false;
+            }
+        });
+
+        return isValid;
+    }
+
+    function validateField(field) {
+        const value = field.value.trim();
+        const fieldType = field.type;
+        let isValid = true;
+        let errorMessage = '';
+
+        // Check if required field is empty
+        if (field.hasAttribute('required') && !value) {
+            isValid = false;
+            errorMessage = 'Este campo é obrigatório.';
+        }
+        
+        // Email validation
+        else if (fieldType === 'email' && value) {
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(value)) {
+                isValid = false;
+                errorMessage = 'Digite um email válido.';
+            }
+        }
+        
+        // Phone validation
+        else if (field.name === 'phone' || field.name === 'cliente_phone') {
+            const phoneRegex = /^\(\d{2}\)\s\d{4,5}-\d{4}$/;
+            if (value && !phoneRegex.test(value)) {
+                isValid = false;
+                errorMessage = 'Digite um telefone válido: (11) 99999-9999';
+            }
+        }
+        
+        // Password validation
+        else if (fieldType === 'password' && value) {
+            if (value.length < 6) {
+                isValid = false;
+                errorMessage = 'A senha deve ter pelo menos 6 caracteres.';
+            }
+        }
+        
+        // Number validation
+        else if (fieldType === 'number' && value) {
+            const numValue = parseFloat(value);
+            if (isNaN(numValue) || numValue <= 0) {
+                isValid = false;
+                errorMessage = 'Digite um valor válido maior que zero.';
+            }
+        }
+
+        // Show/hide error message
+        if (isValid) {
+            clearFieldError(field);
+        } else {
+            showFieldError(field, errorMessage);
+        }
+
+        return isValid;
+    }
+
+    function showFieldError(field, message) {
+        clearFieldError(field);
+        
+        field.classList.add('is-invalid');
+        
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'invalid-feedback';
+        errorDiv.textContent = message;
+        
+        field.parentNode.appendChild(errorDiv);
+    }
+
+    function clearFieldError(field) {
+        field.classList.remove('is-invalid');
+        
+        const errorFeedback = field.parentNode.querySelector('.invalid-feedback');
+        if (errorFeedback) {
+            errorFeedback.remove();
+        }
+    }
+
+    // === UI COMPONENTS ===
+    function initializeUIComponents() {
+        // Initialize tooltips
+        const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.map(function(tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+
+        // Initialize popovers
+        const popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'));
+        popoverTriggerList.map(function(popoverTriggerEl) {
+            return new bootstrap.Popover(popoverTriggerEl);
+        });
+
+        // Phone number formatting
+        initializePhoneFormatting();
+        
+        // Currency formatting
+        initializeCurrencyFormatting();
+        
+        // Date/time inputs
+        initializeDateTimeInputs();
+        
+        // Copy to clipboard functionality
+        initializeClipboard();
+    }
+
+    function initializePhoneFormatting() {
+        const phoneInputs = document.querySelectorAll('input[type="tel"], input[name*="phone"]');
+        
+        phoneInputs.forEach(function(input) {
+            input.addEventListener('input', function(e) {
+                let value = e.target.value.replace(/\D/g, '');
+                
+                if (value.length <= 11) {
+                    if (value.length <= 2) {
+                        value = value.replace(/^(\d{0,2})/, '($1');
+                    } else if (value.length <= 7) {
+                        value = value.replace(/^(\d{2})(\d{0,5})/, '($1) $2');
+                    } else {
+                        value = value.replace(/^(\d{2})(\d{5})(\d{0,4})/, '($1) $2-$3');
+                    }
+                }
+                
+                e.target.value = value;
+            });
+        });
+    }
+
+    function initializeCurrencyFormatting() {
+        const currencyInputs = document.querySelectorAll('input[name="valor"], input[data-currency="true"]');
+        
+        currencyInputs.forEach(function(input) {
+            input.addEventListener('blur', function(e) {
+                const value = parseFloat(e.target.value);
+                if (!isNaN(value)) {
+                    e.target.value = value.toFixed(2);
+                }
+            });
+        });
+    }
+
+    function initializeDateTimeInputs() {
+        const dateTimeInputs = document.querySelectorAll('input[type="datetime-local"]');
+        
+        dateTimeInputs.forEach(function(input) {
+            // Set minimum date to current date/time
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            
+            const minDateTime = `${year}-${month}-${day}T${hours}:${minutes}`;
+            input.min = minDateTime;
+        });
+    }
+
+    function initializeClipboard() {
+        // Copy to clipboard functionality
+        window.copyToClipboard = function(text) {
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(text).then(function() {
+                    showNotification('Link copiado para a área de transferência!', 'success');
+                }).catch(function() {
+                    fallbackCopyToClipboard(text);
+                });
+            } else {
+                fallbackCopyToClipboard(text);
+            }
+        };
+        
+        function fallbackCopyToClipboard(text) {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-999999px';
+            textArea.style.top = '-999999px';
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            
+            try {
+                document.execCommand('copy');
+                showNotification('Link copiado para a área de transferência!', 'success');
+            } catch (err) {
+                showNotification('Erro ao copiar link. Copie manualmente.', 'error');
+            }
+            
+            document.body.removeChild(textArea);
+        }
+    }
+
+    // === AJAX HANDLERS ===
+    function initializeAjaxHandlers() {
+        // Real-time order status updates
+        initializeOrderStatusUpdates();
+        
+        // Form submissions with AJAX
+        initializeAjaxForms();
+    }
+
+    function initializeOrderStatusUpdates() {
+        const orderElements = document.querySelectorAll('[data-order-id]');
+        
+        if (orderElements.length > 0) {
+            // Check for updates every 30 seconds
+            setInterval(function() {
+                orderElements.forEach(function(element) {
+                    const orderId = element.getAttribute('data-order-id');
+                    updateOrderStatus(orderId, element);
+                });
+            }, 30000);
+        }
+    }
+
+    function updateOrderStatus(orderId, element) {
+        fetch(`/api/order_status/${orderId}`)
+            .then(function(response) {
+                if (response.ok) {
+                    return response.json();
+                }
+                throw new Error('Network response was not ok');
+            })
+            .then(function(data) {
+                if (data.status) {
+                    updateOrderStatusDisplay(element, data.status);
+                }
+            })
+            .catch(function(error) {
+                console.log('Error updating order status:', error);
+            });
+    }
+
+    function updateOrderStatusDisplay(element, status) {
+        const statusBadge = element.querySelector('.order-status-badge');
+        if (statusBadge) {
+            statusBadge.className = 'badge order-status-badge ' + getStatusClass(status);
+            statusBadge.textContent = getStatusText(status);
+        }
+    }
+
+    function getStatusClass(status) {
+        const statusClasses = {
+            'pendente': 'bg-warning',
+            'aceito': 'bg-success',
+            'garantido': 'bg-primary',
+            'finalizado': 'bg-info',
+            'cancelado': 'bg-danger',
+            'em_disputa': 'bg-warning'
+        };
+        return statusClasses[status] || 'bg-secondary';
+    }
+
+    function getStatusText(status) {
+        const statusTexts = {
+            'pendente': 'Pendente',
+            'aceito': 'Aceito',
+            'garantido': 'Garantido',
+            'finalizado': 'Finalizado',
+            'cancelado': 'Cancelado',
+            'em_disputa': 'Em Disputa'
+        };
+        return statusTexts[status] || status;
+    }
+
+    function initializeAjaxForms() {
+        const ajaxForms = document.querySelectorAll('form[data-ajax="true"]');
+        
+        ajaxForms.forEach(function(form) {
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                submitFormAjax(form);
+            });
+        });
+    }
+
+    function submitFormAjax(form) {
+        const formData = new FormData(form);
+        const url = form.action || window.location.href;
+        const method = form.method || 'POST';
+        
+        // Show loading state
+        const submitButton = form.querySelector('button[type="submit"]');
+        const originalText = submitButton.innerHTML;
+        submitButton.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processando...';
+        submitButton.disabled = true;
+        
+        fetch(url, {
+            method: method,
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(function(response) {
+            return response.json();
+        })
+        .then(function(data) {
+            if (data.success) {
+                showNotification(data.message, 'success');
+                if (data.redirect) {
+                    setTimeout(function() {
+                        window.location.href = data.redirect;
+                    }, 1500);
+                }
+            } else {
+                showNotification(data.message || 'Erro ao processar solicitação', 'error');
+            }
+        })
+        .catch(function(error) {
+            console.error('Ajax form error:', error);
+            showNotification('Erro de comunicação com o servidor', 'error');
+        })
+        .finally(function() {
+            // Restore button state
+            submitButton.innerHTML = originalText;
+            submitButton.disabled = false;
+        });
+    }
+
+    // === MOBILE OPTIMIZATIONS ===
+    function initializeMobileOptimizations() {
+        // Touch-friendly interactions
+        if (isMobileDevice()) {
+            document.body.classList.add('mobile-device');
+            
+            // Larger touch targets
+            const buttons = document.querySelectorAll('.btn');
+            buttons.forEach(function(button) {
+                if (!button.classList.contains('btn-lg')) {
+                    button.style.minHeight = '44px';
+                    button.style.minWidth = '44px';
+                }
+            });
+            
+            // Prevent zoom on input focus
+            const inputs = document.querySelectorAll('input, select, textarea');
+            inputs.forEach(function(input) {
+                input.addEventListener('focus', function() {
+                    if (input.type !== 'range') {
+                        const viewport = document.querySelector('meta[name="viewport"]');
+                        if (viewport) {
+                            viewport.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');
+                        }
+                    }
+                });
+                
+                input.addEventListener('blur', function() {
+                    const viewport = document.querySelector('meta[name="viewport"]');
+                    if (viewport) {
+                        viewport.setAttribute('content', 'width=device-width, initial-scale=1.0');
+                    }
+                });
+            });
+        }
+    }
+
+    function isMobileDevice() {
+        return (typeof window.orientation !== "undefined") || (navigator.userAgent.indexOf('IEMobile') !== -1);
+    }
+
+    // === ACCESSIBILITY ===
+    function initializeAccessibility() {
+        // Skip to main content link
+        addSkipToMainLink();
+        
+        // Enhanced keyboard navigation
+        initializeKeyboardNavigation();
+        
+        // ARIA live regions for notifications
+        createAriaLiveRegion();
+        
+        // Focus management for modals
+        initializeModalFocusManagement();
+    }
+
+    function addSkipToMainLink() {
+        const skipLink = document.createElement('a');
+        skipLink.href = '#main-content';
+        skipLink.textContent = 'Pular para o conteúdo principal';
+        skipLink.className = 'skip-to-main visually-hidden-focusable';
+        skipLink.style.cssText = `
+            position: absolute;
+            top: -40px;
+            left: 6px;
+            z-index: 1000;
+            color: white;
+            background: #000;
+            padding: 8px;
+            text-decoration: none;
+            border-radius: 4px;
+        `;
+        
+        skipLink.addEventListener('focus', function() {
+            this.style.top = '6px';
+        });
+        
+        skipLink.addEventListener('blur', function() {
+            this.style.top = '-40px';
+        });
+        
+        document.body.insertBefore(skipLink, document.body.firstChild);
+        
+        // Add main content ID if not exists
+        const main = document.querySelector('main');
+        if (main && !main.id) {
+            main.id = 'main-content';
+        }
+    }
+
+    function initializeKeyboardNavigation() {
+        // Enhanced tab navigation
+        document.addEventListener('keydown', function(e) {
+            // Close modals with Escape key
+            if (e.key === 'Escape') {
+                const openModal = document.querySelector('.modal.show');
+                if (openModal) {
+                    const modal = bootstrap.Modal.getInstance(openModal);
+                    if (modal) {
+                        modal.hide();
+                    }
+                }
+            }
+        });
+        
+        // Add visible focus indicators
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Tab') {
+                document.body.classList.add('keyboard-navigation');
+            }
+        });
+        
+        document.addEventListener('mousedown', function() {
+            document.body.classList.remove('keyboard-navigation');
+        });
+    }
+
+    function createAriaLiveRegion() {
+        const liveRegion = document.createElement('div');
+        liveRegion.id = 'aria-live-region';
+        liveRegion.setAttribute('aria-live', 'polite');
+        liveRegion.setAttribute('aria-atomic', 'true');
+        liveRegion.style.cssText = `
+            position: absolute;
+            left: -10000px;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+        `;
+        document.body.appendChild(liveRegion);
+    }
+
+    function initializeModalFocusManagement() {
+        const modals = document.querySelectorAll('.modal');
+        
+        modals.forEach(function(modal) {
+            modal.addEventListener('shown.bs.modal', function() {
+                const firstFocusable = modal.querySelector('input, button, select, textarea, [tabindex]:not([tabindex="-1"])');
+                if (firstFocusable) {
+                    firstFocusable.focus();
+                }
+            });
+        });
+    }
+
+    // === UTILITY FUNCTIONS ===
+    function showNotification(message, type) {
+        type = type || 'info';
+        
+        const alertClass = type === 'error' ? 'danger' : type;
+        const iconClass = {
+            'success': 'fa-check-circle',
+            'error': 'fa-exclamation-circle',
+            'warning': 'fa-exclamation-triangle',
+            'info': 'fa-info-circle'
+        };
+        
+        const alertHTML = `
+            <div class="alert alert-${alertClass} alert-dismissible fade show notification-alert" role="alert">
+                <i class="fas ${iconClass[type] || iconClass.info} me-2"></i>
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        `;
+        
+        // Find or create notification container
+        let container = document.getElementById('notification-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'notification-container';
+            container.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 1050;
+                max-width: 400px;
+            `;
+            document.body.appendChild(container);
+        }
+        
+        container.insertAdjacentHTML('beforeend', alertHTML);
+        
+        // Auto-remove after 5 seconds
+        const alert = container.lastElementChild;
+        setTimeout(function() {
+            if (alert && alert.parentNode) {
+                alert.remove();
+            }
+        }, 5000);
+        
+        // Announce to screen readers
+        const liveRegion = document.getElementById('aria-live-region');
+        if (liveRegion) {
+            liveRegion.textContent = message;
+        }
+    }
+
+    function showLoading() {
+        const loadingHTML = `
+            <div class="spinner-overlay" id="loading-overlay">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Carregando...</span>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', loadingHTML);
+    }
+
+    function hideLoading() {
+        const loadingOverlay = document.getElementById('loading-overlay');
+        if (loadingOverlay) {
+            loadingOverlay.remove();
+        }
+    }
+
+    function formatCurrency(value) {
+        return new Intl.NumberFormat('pt-BR', {
+            style: 'currency',
+            currency: 'BRL'
+        }).format(value);
+    }
+
+    function formatDate(date) {
+        return new Intl.DateTimeFormat('pt-BR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        }).format(new Date(date));
+    }
+
+    // === GLOBAL FUNCTIONS ===
+    // Make some functions globally available
+    window.CombinadoApp = {
+        showNotification: showNotification,
+        showLoading: showLoading,
+        hideLoading: hideLoading,
+        formatCurrency: formatCurrency,
+        formatDate: formatDate,
+        copyToClipboard: window.copyToClipboard
+    };
+
+    // === ERROR HANDLING ===
+    window.addEventListener('error', function(e) {
+        console.error('JavaScript error:', e.error);
+        // In production, you might want to send this to a logging service
+    });
+
+    window.addEventListener('unhandledrejection', function(e) {
+        console.error('Unhandled promise rejection:', e.reason);
+        // In production, you might want to send this to a logging service
+    });
+
+})();
