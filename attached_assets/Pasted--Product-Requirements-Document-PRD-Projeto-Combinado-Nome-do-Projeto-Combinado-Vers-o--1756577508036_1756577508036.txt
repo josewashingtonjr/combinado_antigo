@@ -1,0 +1,172 @@
+# Product Requirements Document (PRD) - Projeto Combinado
+
+**Nome do Projeto:** Combinado
+**Versão:** 0.2 (Protótipo Funcional)
+**Autor:** W-Jr.
+**Data:** 30 de Agosto de 2025
+
+## 1. Introdução
+
+O "Combinado" é uma plataforma inovadora de garantia de pagamentos, projetada para trazer segurança e formalidade às transações entre prestadores de serviço e clientes, com foco inicial no mercado de serviços autônomos e pequenos negócios. Utilizando a tecnologia de contratos inteligentes, o sistema visa mitigar riscos de inadimplência e desacordos, oferecendo um ambiente transparente e justo para ambas as partes.
+
+Esta versão 0.1 representa um protótipo funcional, com funcionalidades para validação do fluxo de negócio e da experiência do usuário, para implementacao completa com blockchain real e integração com a API do WhatsApp Businesse bot do telegram.
+
+## 2. Objetivos do Produto
+
+*   **Principal:** Fornecer uma solução segura e transparente para garantia de pagamentos em transações de serviço.
+*   **Secundários:**
+    *   Reduzir a informalidade e a incerteza nos pagamentos para prestadores de serviço.
+    *   Proteger o cliente, garantindo que o pagamento só seja liberado após a conclusão satisfatória do serviço.
+    *   Gerar receita através de taxas de transação e penalidades por desistência/disputa.
+    *   Oferecer uma interface intuitiva e acessível, inicialmente via web que gere links que serao enviados diretamente para o telegram ou whatsapp dos enolvidos.
+    *   Estabelecer um sistema de mediação justo para resolução de disputas.
+
+## 3. Público-Alvo
+
+*   **Prestadores de Serviço:** Manicures, eletricistas, encanadores, freelancers, consultores, pequenos empreendedores, etc., que buscam segurança no recebimento de seus pagamentos.
+*   **Clientes:** Indivíduos ou pequenas empresas que contratam serviços e desejam garantir a entrega e a qualidade antes de liberar o pagamento.
+*   **Administradores da Plataforma:** Equipe responsável pela gestão do sistema, configuração de taxas, gerenciamento de usuários e mediação de disputas.
+
+## 4. Funcionalidades
+
+### 4.1. Fluxo Principal do Contrato Inteligente 
+
+1.  **Criação da Ordem de Serviço (Contrato):**
+    *   O prestador de serviço (manicure, por exemplo) cria uma Ordem de Serviço (OS) no sistema.
+    *   A OS inclui detalhes como: descrição do serviço, valor, data/hora, telefone do cliente, se é pra enviar pelo whatsapp ou pelo telegram.
+    *   O sistema gera um link único para a OS e dependendo da escolha envia para a plataforma escolhida: whatsapp ou pelo telegram. para o cliente.
+ 
+2.  **Aceite do Cliente:**
+    *   O cliente recebe o link da OS (via whatsapp ou pelo telegram.).
+    *   Ao acessar o link, o cliente visualiza os detalhes da OS.
+    *   Para aceitar, o cliente deve ter créditos (tokens) suficientes na carteira. 
+    *   Ao aceitar, o sistema "amarra" os tokens do cliente no contrato inteligente, garantindo o pagamento.
+    *   O cliente pode recusar o acordo e sugerir mudancas. eo prestador ser notificado sobre isso.
+    *   No link deve constar tambem as taxas e penalidades por desistencia tudo bem explicado para o cliente.
+
+3.  **Conclusão do Serviço:**
+    *   Após a execução do serviço, tanto o prestador quanto o cliente confirmam a conclusão no sistema.
+    *   A confirmação mútua libera os tokens do contrato inteligente para o prestador.
+4.  **Distribuição de Pagamento e Taxas:**
+    *   O valor total é transferido para o prestador.
+    *   Uma porcentagem (taxa de transação) é automaticamente deduzida do pagamento do prestador e enviada para a carteira da plataforma.
+    *   O cliente não paga taxas de transação.
+
+### 4.2. Penalidades e Disputas 
+
+1.  **Desistência:**
+    *   Se o prestador ou o cliente desistir do serviço em um prazo inferior a 24h antes da conclusão, uma taxa de penalidade é aplicada, e a parte que desistiu paga uma multa a outra parte.
+    *   Se alguma das partes disistir do contrato no prazo de 24h antes do agendamento, sera cobrado so o valor admistrativo para a plataforma do que ela ganharia do contrato.
+    *   Essa taxa é definida pela plataforma e cobrada da parte que desistiu.
+    *   A taxa de penalidade é revertida para a plataforma.
+2.  **Desacordo/Contestação:**
+    *   Em caso de desacordo sobre a conclusão do serviço, um intermediário (mediador) é acionado.
+    *   O mediador analisa o caso e decide a favor de uma das partes.
+    *   A parte que "perder" a contestação (ou seja, cuja alegação for considerada inválida) arca com uma taxa de contestação, que é revertida para a plataforma.
+
+### 4.3. Área Administrativa
+
+Acesso restrito para gerenciamento da plataforma, com os seguintes papéis:
+
+*   **Admin:** Acesso total a todas as funcionalidades administrativas.
+*   **Suporte:** Acesso a funcionalidades de gerenciamento de usuários e visualização de contratos.
+*   **Atendente:** Acesso a funcionalidades de visualização de contratos e mediação de disputas.
+
+**Funcionalidades Administrativas:**
+
+*   **Gerenciamento de Usuários:**
+    *   Visualizar lista de todos os usuários cadastrados (email, papel, telefone).
+    *   Adicionar novos usuários (email, senha, papel: admin, suporte, atendente).
+    *   Trocar senha de usuários existentes.
+    *   (Futuro) Editar papéis de usuários.
+    *   (Futuro) Desativar/ativar usuários.
+*   **Configurações da Plataforma:**
+    *   Visualizar e editar a `public key` da carteira da plataforma para recebimento de taxas.
+    *   Visualizar e editar o valor das taxas de transação (%).
+    *   Visualizar e editar o valor das taxas de penalidade por desistência.
+    *   Visualizar e editar o valor das taxas de contestação.
+    *   Configurar avisos e notificações para clientes (ex: mensagens automáticas).
+*   **Gerenciamento de Mediadores:**
+    *   Cadastrar e gerenciar mediadores para resolução de disputas.
+*   **Visualização de Contratos:**
+    *   Listar e visualizar detalhes de todos os contratos ativos e finalizados.
+    *   Acompanhar o status dos contratos (criado, garantido, finalizado, em disputa).
+*   **Dashboard/Relatórios (Futuro):**
+    *   Visualização de métricas e relatórios sobre o uso da plataforma, volume de transações, receita de taxas, etc.
+
+## 5. Requisitos Técnicos
+
+### 5.1. Backend
+
+*   **Linguagem:** Python 3.x
+*   **Framework:** Flask
+*   **Servidor Web:** Gunicorn (para produção), servidor de desenvolvimento Flask (para protótipo/depuração).
+*   **Banco de Dados:** MySQL (para persistência de dados de usuários, contratos, configurações).
+*   **Bibliotecas Python:** `Flask`, `Flask-CORS`, `mysql-connector-python`, `werkzeug.security` (para hash de senhas).
+*   **Interação Blockchain:** transações e estados de contratos inteligentes.
+
+### 5.2. Frontend
+
+*   **Tecnologias:** HTML5, CSS3, JavaScript (Vanilla JS).
+*   **Estrutura:** Páginas estáticas para:
+    *   Página inicial (`index.html`)
+    *   Página de login administrativo (`admin.html`)
+    *   Dashboard administrativo (`dashboard.html`)
+    *   Página para prestadores de serviço (`prestador.html`)
+    *   Página para clientes (`cliente.html`)
+*   **Comunicação:** Requisições AJAX (Fetch API) para o backend Flask.
+    * Pagina inicial moderna e limpa, com as informacoes sobre a plataforma e o que ela pretende resolver, usuario cliente recebe o link e faz um cadastro simples e rapido como cliente, onde ele depois pode entrar tambem como prestador de servicos com esse mesmo cadastro.
+    * mesma caisa pro prestador de serico, que tambem pode virar um cliente.
+    * os cliente poderam visualizar seu historico de transacoes, pagamentos agendamentos desistencias, saldos etc.
+    * os prestadores poderam verificar seus historicos, transacoes, pagamentos, saldos etc.
+    * os admins teram seu menus e discretos no canto superior direito para entrar na plataforma.
+    * os botoes e intecao dos clientes e prestadores de servicos deve ser de tamanho medio e de facil interacao para pessoas semi-analfabetas, de geralmente tudo vai ser feito pelo celular, ter boa visualizacao.
+
+### 5.3. Contrato Inteligente
+
+*   **Linguagem:** Solidity
+*   **Rede Blockchain:** Polygon (preferencialmente Amoy para testes).
+*   **Stablecoin:** Depix (se compatível com Polygon), ou outra stablecoin compatível (ex: BRL1).
+*   **Funcionalidades:**
+    *   Recebimento e retenção de tokens (escrow).
+    *   Liberação de tokens para o prestador mediante confirmação mútua.
+    *   Aplicação de taxas de transação para a plataforma.
+    *   Lógica para penalidades de desistência e contestação.
+
+### 5.4. Ambiente de Execução
+
+*   **Sistema Operacional:** Ubuntu Server 22.04 LTS ou Linux Mint (para o servidor de produção/desenvolvimento).
+*   **Servidor Web (Proxy Reverso):** Nginx (para produção).
+
+### 5.5. Instalador Automatizado
+
+*   **Tipo:** Script de shell (`installer.sh`).
+*   **Funcionalidades:**
+    *   Verificar dependências do sistema (Python, MySQL, Nginx, etc.).
+    *   Instalar dependências ausentes.
+    *   Configurar o banco de dados MySQL (criar banco de dados, usuário, tabelas).
+    *   Configurar o ambiente Python (venv, instalar `requirements.txt`).
+    *   Configurar o Nginx como proxy reverso para o backend Flask.
+    *   Configurar o serviço `systemd` para o backend Flask (Gunicorn).
+    *   Gerar usuário `admin` inicial com senha aleatória (e exibir para o usuário).
+    *   **Controle de Versão:** O instalador deve ser capaz de:
+        *   Verificar a versão instalada do sistema.
+        *   Atualizar o sistema para uma nova versão.
+        *   Desinstalar o sistema completamente.
+    *   Fornecer feedback claro e detalhado durante todo o processo de instalação/atualização/desinstalação.
+
+## 6. Considerações 
+
+*   **Integração com WhatsApp:** Utilização da API Oficial do WhatsApp Business para notificações, criação e aceite de contratos via bot com botões interativos.
+    ** Integracao com Telegram: utilizacao de bot para notificacoes, criacao e aceite de contratos via botoes interativos.
+*   **Integração Real com Blockchain:** Conexão do backend com a rede Polygon para transações reais com tokens e contratos inteligentes.
+*   **Interface de Usuário Aprimorada:** Melhorias na UX/UI para prestadores e clientes, incluindo dashboards personalizados.
+*   **Notificações:** Sistema de notificações em tempo real (e-mail, push, WhatsApp/ telegram).
+*   **Relatórios e Análises:** Dashboards avançados para administradores com métricas de negócio.
+*   **Escalabilidade:** Otimização para lidar com um grande volume de usuários e transações.
+*   **Segurança:** Auditorias de segurança, testes de penetração, e implementação de melhores práticas de segurança para contratos inteligentes e backend.
+
+controle detalhado de versao, para futuras atualizaçoes.
+---
+
+Este PRD serve como um documento vivo e será atualizado conforme o projeto "Combinado" evolui.
