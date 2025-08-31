@@ -868,13 +868,41 @@ def admin_dashboard():
     total_orders = OrdemServico.query.count()
     active_orders = OrdemServico.query.filter(OrdemServico.status.in_(['aceito', 'garantido'])).count()
     
+    # Estatísticas de contestações
+    contestacoes_pendentes = OrdemServico.query.filter(
+        OrdemServico.status.in_(['contestado', 'em_mediacao'])
+    ).count()
+    
+    # Estatísticas de tokens
+    total_transacoes = Transacao.query.count()
+    tokens_circulacao = db.session.query(db.func.sum(Transacao.valor)).filter(
+        Transacao.tipo.in_(['deposito', 'liberacao'])
+    ).scalar() or 0
+    tokens_bloqueados = db.session.query(db.func.sum(OrdemServico.valor)).filter(
+        OrdemServico.status.in_(['garantido', 'contestado', 'em_mediacao'])
+    ).scalar() or 0
+    
+    # Contestações recentes para o dashboard
+    contestacoes_recentes = OrdemServico.query.filter(
+        OrdemServico.status.in_(['contestado', 'em_mediacao'])
+    ).order_by(OrdemServico.data_contestacao.desc()).limit(5).all()
+    
+    # Lista de usuários para modal de criação de tokens
+    usuarios = User.query.order_by(User.nome).all()
+    
     stats = {
         'total_users': total_users,
         'total_orders': total_orders,
-        'active_orders': active_orders
+        'active_orders': active_orders,
+        'contestacoes_pendentes': contestacoes_pendentes,
+        'tokens_circulacao': tokens_circulacao,
+        'tokens_bloqueados': tokens_bloqueados
     }
     
-    return render_template('admin_dashboard.html', stats=stats)
+    return render_template('admin_dashboard.html', 
+                         stats=stats, 
+                         contestacoes_recentes=contestacoes_recentes,
+                         usuarios=usuarios)
 
 @app.route('/admin/users')
 def admin_users():
@@ -1353,6 +1381,76 @@ def admin_change_user_password():
         logging.error(f"Error changing user password: {e}")
     
     return redirect(url_for('admin_users'))
+
+@app.route('/admin/tokens')
+def admin_tokens():
+    """Página de gestão de tokens"""
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    # Buscar todas as transações de tokens
+    transacoes = Transacao.query.order_by(Transacao.created_at.desc()).limit(50).all()
+    
+    # Estatísticas detalhadas
+    stats = {
+        'total_criado': db.session.query(db.func.sum(Transacao.valor)).filter(
+            Transacao.tipo == 'criacao'
+        ).scalar() or 0,
+        'total_circulacao': db.session.query(db.func.sum(Transacao.valor)).filter(
+            Transacao.tipo.in_(['deposito', 'liberacao'])
+        ).scalar() or 0,
+        'total_bloqueado': db.session.query(db.func.sum(OrdemServico.valor)).filter(
+            OrdemServico.status.in_(['garantido', 'contestado', 'em_mediacao'])
+        ).scalar() or 0,
+        'total_transacoes': Transacao.query.count()
+    }
+    
+    return render_template('admin_tokens.html', transacoes=transacoes, stats=stats)
+
+@app.route('/admin/criar_tokens', methods=['POST'])
+def admin_criar_tokens():
+    """Criar novos tokens"""
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    quantidade = request.form.get('quantidade')
+    destinatario_tipo = request.form.get('destinatario_tipo')
+    usuario_id = request.form.get('usuario_id')
+    descricao = request.form.get('descricao')
+    
+    try:
+        quantidade = float(quantidade)
+        if quantidade <= 0 or quantidade > 1000000:
+            flash('Quantidade deve ser entre 1 e 1,000,000 tokens', 'error')
+            return redirect(url_for('admin_dashboard'))
+        
+        # Criar transação de criação de tokens
+        transacao = Transacao(
+            tipo='criacao',
+            valor=quantidade,
+            descricao=f'Criação de tokens: {descricao}',
+            status='concluido'
+        )
+        
+        if destinatario_tipo == 'usuario' and usuario_id:
+            user = User.query.get(usuario_id)
+            if user:
+                transacao.user_id = user.id
+                transacao.descricao += f' para usuário {user.nome}'
+        
+        db.session.add(transacao)
+        db.session.commit()
+        
+        flash(f'✓ {quantidade:,.0f} tokens criados com sucesso!', 'success')
+        
+    except ValueError:
+        flash('Quantidade inválida', 'error')
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao criar tokens', 'error')
+        logging.error(f"Error creating tokens: {e}")
+    
+    return redirect(url_for('admin_dashboard'))
 
 @app.route('/admin/disputas')
 def admin_disputas():

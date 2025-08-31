@@ -68,6 +68,102 @@
         </div>
         
         <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-danger text-white border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title">Contestações Pendentes</h6>
+                            <h2 class="mb-0">{{ stats.contestacoes_pendentes or 0 }}</h2>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Gestão de Tokens e Contestações -->
+    <div class="row g-4 mb-5">
+        <div class="col-xl-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-coins me-2 text-warning"></i>Gestão de Tokens
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="bg-light p-3 rounded">
+                                <h6 class="mb-2">Tokens em Circulação</h6>
+                                <h4 class="text-primary mb-0">{{ "{:,.0f}"|format(stats.tokens_circulacao or 0) }} TC</h4>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="bg-light p-3 rounded">
+                                <h6 class="mb-2">Tokens Bloqueados</h6>
+                                <h4 class="text-warning mb-0">{{ "{:,.0f}"|format(stats.tokens_bloqueados or 0) }} TC</h4>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="d-grid gap-2 d-md-flex mt-3">
+                                <a href="{{ url_for('admin_tokens') }}" class="btn btn-primary">
+                                    <i class="fas fa-cog"></i> Gerenciar Tokens
+                                </a>
+                                <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createTokenModal">
+                                    <i class="fas fa-plus"></i> Criar Tokens
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-exclamation-triangle me-2 text-danger"></i>Contestações Recentes
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if contestacoes_recentes %}
+                        <div class="list-group list-group-flush">
+                            {% for contestacao in contestacoes_recentes[:5] %}
+                            <div class="list-group-item px-0">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div class="flex-grow-1">
+                                        <h6 class="mb-1">OS #{{ contestacao.id }}</h6>
+                                        <p class="mb-1 text-muted small">{{ contestacao.motivo_contestacao[:60] }}...</p>
+                                        <small class="text-muted">{{ contestacao.data_contestacao.strftime('%d/%m/%Y %H:%M') }}</small>
+                                    </div>
+                                    <span class="badge bg-warning">{{ contestacao.status.title() }}</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="text-center mt-3">
+                            <a href="{{ url_for('admin_disputas') }}" class="btn btn-outline-primary">
+                                <i class="fas fa-eye"></i> Ver Todas as Contestações
+                            </a>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-3">
+                            <i class="fas fa-check-circle text-success mb-2" style="font-size: 2rem;"></i>
+                            <p class="text-muted mb-0">Nenhuma contestação pendente</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Revenue Section -->
+    <div class="row g-4 mb-5">
+        <div class="col-xl-3 col-md-6">
             <div class="card stat-card bg-info text-white border-0">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
@@ -154,4 +250,87 @@
         </div>
     </div>
 </div>
+
+<!-- Modal para Criação de Tokens -->
+<div class="modal fade" id="createTokenModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="{{ url_for('admin_criar_tokens') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-coins me-2"></i>Criar Novos Tokens
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label"><strong>Quantidade de Tokens:</strong></label>
+                        <input type="number" name="quantidade" class="form-control" min="1" max="1000000" required
+                               placeholder="Ex: 10000">
+                        <small class="form-text text-muted">
+                            Tokens Combinado (TC) têm paridade 1:1 com Real (R$)
+                        </small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Destinatário:</label>
+                        <select name="destinatario_tipo" class="form-select" required>
+                            <option value="">Selecione o destinatário</option>
+                            <option value="plataforma">Reserva da Plataforma</option>
+                            <option value="usuario">Usuário Específico</option>
+                            <option value="prestador">Prestador de Serviço</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3" id="usuario_select" style="display: none;">
+                        <label class="form-label">Selecionar Usuário:</label>
+                        <select name="usuario_id" class="form-select">
+                            <option value="">Selecione o usuário</option>
+                            {% for user in usuarios %}
+                                <option value="{{ user.id }}">{{ user.nome }} ({{ user.email }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Motivo/Descrição:</label>
+                        <textarea name="descricao" class="form-control" rows="3" required
+                                 placeholder="Ex: Criação inicial de tokens para operação da plataforma"></textarea>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Importante:</strong> A criação de tokens será registrada no blockchain e não pode ser revertida.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-plus"></i> Criar Tokens
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const destinatarioSelect = document.querySelector('select[name="destinatario_tipo"]');
+    const usuarioDiv = document.getElementById('usuario_select');
+    const usuarioSelect = document.querySelector('select[name="usuario_id"]');
+    
+    destinatarioSelect.addEventListener('change', function() {
+        if (this.value === 'usuario' || this.value === 'prestador') {
+            usuarioDiv.style.display = 'block';
+            usuarioSelect.required = true;
+        } else {
+            usuarioDiv.style.display = 'none';
+            usuarioSelect.required = false;
+            usuarioSelect.value = '';
+        }
+    });
+});
+</script>
+
 {% endblock %}

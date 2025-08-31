@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+
+{% block title %}Gestão de Tokens - Admin{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>
+                    <i class="fas fa-coins me-2"></i>Gestão de Tokens Combinado
+                </h2>
+                <div>
+                    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary me-2">
+                        <i class="fas fa-arrow-left"></i> Voltar ao Dashboard
+                    </a>
+                    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createTokenModal">
+                        <i class="fas fa-plus"></i> Criar Tokens
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Statistics Cards -->
+    <div class="row g-4 mb-5">
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-primary text-white border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title">Total Criado</h6>
+                            <h2 class="mb-0">{{ "{:,.0f}"|format(stats.total_criado) }} TC</h2>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-plus-circle"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-success text-white border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title">Em Circulação</h6>
+                            <h2 class="mb-0">{{ "{:,.0f}"|format(stats.total_circulacao) }} TC</h2>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-exchange-alt"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-warning text-white border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title">Bloqueados</h6>
+                            <h2 class="mb-0">{{ "{:,.0f}"|format(stats.total_bloqueado) }} TC</h2>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-lock"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-info text-white border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title">Total Transações</h6>
+                            <h2 class="mb-0">{{ stats.total_transacoes }}</h2>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-receipt"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Transactions Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-history me-2"></i>Histórico de Transações de Tokens
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if transacoes %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Tipo</th>
+                                        <th>Valor</th>
+                                        <th>Usuário</th>
+                                        <th>Descrição</th>
+                                        <th>Status</th>
+                                        <th>Data</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for transacao in transacoes %}
+                                    <tr>
+                                        <td class="fw-bold">#{{ transacao.id }}</td>
+                                        <td>
+                                            {% if transacao.tipo == 'criacao' %}
+                                                <span class="badge bg-primary">Criação</span>
+                                            {% elif transacao.tipo == 'deposito' %}
+                                                <span class="badge bg-success">Depósito</span>
+                                            {% elif transacao.tipo == 'liberacao' %}
+                                                <span class="badge bg-info">Liberação</span>
+                                            {% elif transacao.tipo == 'penalidade' %}
+                                                <span class="badge bg-danger">Penalidade</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">{{ transacao.tipo.title() }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="fw-bold text-success">{{ "{:,.2f}"|format(transacao.valor) }} TC</td>
+                                        <td>
+                                            {% if transacao.user_id %}
+                                                <i class="fas fa-user text-primary me-1"></i>
+                                                Usuário #{{ transacao.user_id }}
+                                            {% else %}
+                                                <span class="text-muted">Sistema</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ transacao.descricao[:50] }}{% if transacao.descricao|length > 50 %}...{% endif %}</td>
+                                        <td>
+                                            {% if transacao.status == 'concluido' %}
+                                                <span class="badge bg-success">Concluído</span>
+                                            {% elif transacao.status == 'pendente' %}
+                                                <span class="badge bg-warning">Pendente</span>
+                                            {% elif transacao.status == 'falhou' %}
+                                                <span class="badge bg-danger">Falhou</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">{{ transacao.status.title() }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ transacao.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-coins text-muted mb-3" style="font-size: 4rem;"></i>
+                            <h5 class="text-muted">Nenhuma transação encontrada</h5>
+                            <p class="text-muted">
+                                Ainda não há transações de tokens registradas no sistema.
+                            </p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Token Information -->
+    <div class="row mt-5">
+        <div class="col-12">
+            <div class="alert alert-info">
+                <h6 class="alert-heading">
+                    <i class="fas fa-info-circle me-2"></i>Sobre os Tokens Combinado (TC)
+                </h6>
+                <ul class="mb-0">
+                    <li><strong>Paridade:</strong> 1 Token Combinado = R$ 1,00</li>
+                    <li><strong>Função:</strong> Garantir pagamentos em contratos de serviço</li>
+                    <li><strong>Segurança:</strong> Bloqueados durante contratos, liberados após confirmação</li>
+                    <li><strong>Transparência:</strong> Todas as transações são registradas e auditáveis</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para Criação de Tokens (reutilizado do dashboard) -->
+<div class="modal fade" id="createTokenModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="{{ url_for('admin_criar_tokens') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-coins me-2"></i>Criar Novos Tokens
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label"><strong>Quantidade de Tokens:</strong></label>
+                        <input type="number" name="quantidade" class="form-control" min="1" max="1000000" required
+                               placeholder="Ex: 10000">
+                        <small class="form-text text-muted">
+                            Tokens Combinado (TC) têm paridade 1:1 com Real (R$)
+                        </small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Destinatário:</label>
+                        <select name="destinatario_tipo" class="form-select" required>
+                            <option value="">Selecione o destinatário</option>
+                            <option value="plataforma">Reserva da Plataforma</option>
+                            <option value="usuario">Usuário Específico</option>
+                            <option value="prestador">Prestador de Serviço</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Motivo/Descrição:</label>
+                        <textarea name="descricao" class="form-control" rows="3" required
+                                 placeholder="Ex: Criação inicial de tokens para operação da plataforma"></textarea>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Importante:</strong> A criação de tokens será registrada no sistema e não pode ser revertida.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-plus"></i> Criar Tokens
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
