@@ -58,19 +58,22 @@ def login():
         
         # Try regular user login first
         user = User.query.filter_by(email=email, active=True).first()
-        if user and user.check_password(password):
-            session['user_id'] = user.id
-            session['user_type'] = user.user_type
-            session['user_name'] = user.nome
-            
-            if user.is_prestador():
-                return redirect(url_for('prestador'))
-            elif user.is_cliente():
-                return redirect(url_for('cliente'))
+        if user:
+            if user.check_password(password):
+                session['user_id'] = user.id
+                session['user_type'] = user.user_type
+                session['user_name'] = user.nome
+                
+                if user.is_prestador():
+                    return redirect(url_for('prestador'))
+                elif user.is_cliente():
+                    return redirect(url_for('cliente'))
+                else:
+                    return redirect(url_for('dashboard'))
             else:
-                return redirect(url_for('dashboard'))
-        
-        flash('Email ou senha incorretos', 'error')
+                flash('Senha incorreta. Verifique sua senha e tente novamente.', 'error')
+        else:
+            flash('Email não cadastrado. Verifique o email ou faça seu cadastro primeiro.', 'error')
     
     return render_template('login.html')
 
@@ -81,14 +84,17 @@ def admin_login():
         password = request.form.get('password')
         
         admin = AdminUser.query.filter_by(email=email, active=True).first()
-        if admin and admin.check_password(password):
-            session['admin_id'] = admin.id
-            session['admin_email'] = admin.email
-            session['admin_papel'] = admin.papel
-            
-            return redirect(url_for('admin_dashboard'))
-        
-        flash('Email ou senha incorretos', 'error')
+        if admin:
+            if admin.check_password(password):
+                session['admin_id'] = admin.id
+                session['admin_email'] = admin.email
+                session['admin_papel'] = admin.papel
+                
+                return redirect(url_for('admin_dashboard'))
+            else:
+                flash('Senha incorreta. Verifique sua senha e tente novamente.', 'error')
+        else:
+            flash('Email de administrador não cadastrado.', 'error')
     
     return render_template('login.html', admin_mode=True)
 
