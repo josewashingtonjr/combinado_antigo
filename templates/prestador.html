@@ -146,9 +146,14 @@
                             {% endif %}
                         </div>
                         <div class="col-md-4 text-end">
-                            <button class="btn btn-outline-primary btn-sm">
-                                <i class="fas fa-edit me-1"></i>Atualizar PIX
-                            </button>
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-edit me-1"></i>Atualizar PIX
+                                </button>
+                                <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteAccountModal">
+                                    <i class="fas fa-user-times me-1"></i>Excluir Conta
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -320,5 +325,57 @@ function showNotification(message, type) {
         }
     }, 3000);
 }
+</script>
+
+<!-- Delete Account Modal -->
+<div class="modal fade" id="deleteAccountModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Excluir Conta Permanentemente
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning">
+                    <h6 class="alert-heading">
+                        <i class="fas fa-warning me-2"></i>ATENÇÃO: Esta ação é IRREVERSÍVEL!
+                    </h6>
+                    <p class="mb-0">Ao excluir sua conta:</p>
+                    <ul class="mt-2 mb-0">
+                        <li>Todos os seus dados serão permanentemente apagados</li>
+                        <li>Suas ordens de serviço serão excluídas</li>
+                        <li>Seu histórico financeiro será perdido</li>
+                        <li>Você não poderá acessar a plataforma novamente</li>
+                    </ul>
+                </div>
+                
+                <p><strong>Para confirmar, digite "EXCLUIR" no campo abaixo:</strong></p>
+                <input type="text" class="form-control" id="confirmDelete" placeholder="Digite EXCLUIR para confirmar">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-arrow-left me-2"></i>Cancelar
+                </button>
+                <form method="post" action="{{ url_for('delete_prestador_account') }}" style="display: inline;">
+                    <button type="submit" class="btn btn-danger" id="confirmDeleteBtn" disabled>
+                        <i class="fas fa-trash me-2"></i>Excluir Conta Permanentemente
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('confirmDelete').addEventListener('input', function() {
+    const confirmBtn = document.getElementById('confirmDeleteBtn');
+    if (this.value === 'EXCLUIR') {
+        confirmBtn.disabled = false;
+    } else {
+        confirmBtn.disabled = true;
+    }
+});
 </script>
 {% endblock %}

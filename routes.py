@@ -829,6 +829,90 @@ def admin_reset_password():
     
     return redirect(url_for('admin_users'))
 
+@app.route('/admin/delete_user', methods=['POST'])
+def admin_delete_user():
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    user_id = request.form.get('user_id')
+    
+    try:
+        user = User.query.get(user_id)
+        if user:
+            user_name = user.nome
+            
+            # Delete related data first (cascade)
+            # Delete transactions related to user's orders
+            orders = OrdemServico.query.filter_by(prestador_id=user.id).all()
+            for order in orders:
+                # Delete transactions for this order
+                Transacao.query.filter_by(ordem_id=order.id).delete()
+            
+            # Delete orders where user is prestador
+            OrdemServico.query.filter_by(prestador_id=user.id).delete()
+            
+            # Delete orders where user is client
+            OrdemServico.query.filter_by(cliente_id=user.id).delete()
+            
+            # Delete the user
+            db.session.delete(user)
+            db.session.commit()
+            
+            flash(f'Usuário {user_name} excluído permanentemente!', 'success')
+        else:
+            flash('Usuário não encontrado', 'error')
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao excluir usuário', 'error')
+        logging.error(f"Error deleting user: {e}")
+    
+    return redirect(url_for('admin_users'))
+
+@app.route('/delete_prestador_account', methods=['POST'])
+def delete_prestador_account():
+    if 'user_id' not in session or session.get('user_type') != 'prestador':
+        return redirect(url_for('login'))
+    
+    user_id = session['user_id']
+    
+    try:
+        user = User.query.get(user_id)
+        if user and user.user_type == 'prestador':
+            user_name = user.nome
+            
+            # Delete related data first (cascade)
+            # Delete transactions related to user's orders
+            orders = OrdemServico.query.filter_by(prestador_id=user.id).all()
+            for order in orders:
+                # Delete transactions for this order
+                Transacao.query.filter_by(ordem_id=order.id).delete()
+            
+            # Delete orders where user is prestador
+            OrdemServico.query.filter_by(prestador_id=user.id).delete()
+            
+            # Delete orders where user is client
+            OrdemServico.query.filter_by(cliente_id=user.id).delete()
+            
+            # Delete the user
+            db.session.delete(user)
+            db.session.commit()
+            
+            # Clear session
+            session.clear()
+            
+            flash(f'Conta de {user_name} excluída permanentemente. Esperamos vê-lo novamente!', 'info')
+            return redirect(url_for('index'))
+            
+        else:
+            flash('Erro: conta não encontrada ou não autorizada', 'error')
+            return redirect(url_for('prestador'))
+            
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao excluir conta. Tente novamente.', 'error')
+        logging.error(f"Error deleting prestador account: {e}")
+        return redirect(url_for('prestador'))
+
 # API endpoints for AJAX requests
 @app.route('/api/order_status/<int:order_id>')
 def api_order_status(order_id):
