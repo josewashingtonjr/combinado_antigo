@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+
+{% block title %}Disputas e Mediação{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-gavel text-warning me-2"></i>Disputas e Mediação</h2>
+                <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i>Voltar ao Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <form method="GET" class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Status da Disputa</label>
+                            <select name="status" class="form-select">
+                                <option value="">Todos os Status</option>
+                                <option value="contestado" {{ 'selected' if request.args.get('status') == 'contestado' }}>Contestado</option>
+                                <option value="em_mediacao" {{ 'selected' if request.args.get('status') == 'em_mediacao' }}>Em Mediação</option>
+                                <option value="resolvido_prestador" {{ 'selected' if request.args.get('status') == 'resolvido_prestador' }}>Resolvido - Prestador</option>
+                                <option value="resolvido_cliente" {{ 'selected' if request.args.get('status') == 'resolvido_cliente' }}>Resolvido - Cliente</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Tipo de Serviço</label>
+                            <input type="text" name="servico" class="form-control" value="{{ request.args.get('servico', '') }}" placeholder="Ex: Manicure, Elétrica...">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">&nbsp;</label>
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-search me-1"></i>Filtrar
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lista de Disputas -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Disputas Registradas</h5>
+                </div>
+                <div class="card-body">
+                    {% if disputas %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Serviço</th>
+                                        <th>Cliente</th>
+                                        <th>Prestador</th>
+                                        <th>Valor</th>
+                                        <th>Status</th>
+                                        <th>Data da Contestação</th>
+                                        <th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for disputa in disputas %}
+                                    <tr>
+                                        <td class="fw-bold">#{{ disputa.id }}</td>
+                                        <td>
+                                            <div class="fw-medium">{{ disputa.tipo_servico }}</div>
+                                            <small class="text-muted">{{ disputa.descricao[:50] }}{% if disputa.descricao|length > 50 %}...{% endif %}</small>
+                                        </td>
+                                        <td>
+                                            <i class="fas fa-user text-info me-1"></i>
+                                            {{ disputa.cliente.nome if disputa.cliente else 'N/A' }}
+                                        </td>
+                                        <td>
+                                            <i class="fas fa-tools text-primary me-1"></i>
+                                            {{ disputa.prestador.nome if disputa.prestador else 'N/A' }}
+                                        </td>
+                                        <td class="fw-bold text-success">R$ {{ "{:,.2f}".format(disputa.valor or 0) }}</td>
+                                        <td>
+                                            {% if disputa.status == 'contestado' %}
+                                                <span class="badge bg-warning">Contestado</span>
+                                            {% elif disputa.status == 'em_mediacao' %}
+                                                <span class="badge bg-info">Em Mediação</span>
+                                            {% elif disputa.status == 'resolvido_prestador' %}
+                                                <span class="badge bg-success">Resolvido - Prestador</span>
+                                            {% elif disputa.status == 'resolvido_cliente' %}
+                                                <span class="badge bg-primary">Resolvido - Cliente</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">{{ disputa.status.title() }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ disputa.created_at.strftime('%d/%m/%Y %H:%M') if disputa.created_at else 'N/A' }}</td>
+                                        <td>
+                                            {% if disputa.status in ['contestado', 'em_mediacao'] %}
+                                                <div class="btn-group" role="group">
+                                                    <button type="button" class="btn btn-sm btn-outline-success" 
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#resolverModal{{ disputa.id }}"
+                                                            title="Resolver Disputa">
+                                                        <i class="fas fa-gavel"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-outline-info"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#detalhesModal{{ disputa.id }}"
+                                                            title="Ver Detalhes">
+                                                        <i class="fas fa-eye"></i>
+                                                    </button>
+                                                </div>
+                                            {% else %}
+                                                <button type="button" class="btn btn-sm btn-outline-info"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#detalhesModal{{ disputa.id }}"
+                                                        title="Ver Detalhes">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+
+                                    <!-- Modal Resolver Disputa -->
+                                    <div class="modal fade" id="resolverModal{{ disputa.id }}" tabindex="-1">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Resolver Disputa #{{ disputa.id }}</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <form method="POST" action="{{ url_for('resolver_disputa', ordem_id=disputa.id) }}">
+                                                    <div class="modal-body">
+                                                        <div class="mb-3">
+                                                            <label class="form-label">Decisão</label>
+                                                            <select name="decisao" class="form-select" required>
+                                                                <option value="">Selecione a decisão</option>
+                                                                <option value="prestador">A favor do Prestador</option>
+                                                                <option value="cliente">A favor do Cliente</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="mb-3">
+                                                            <label class="form-label">Justificativa</label>
+                                                            <textarea name="justificativa" class="form-control" rows="4" 
+                                                                    placeholder="Explique os motivos da decisão..." required></textarea>
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                        <button type="submit" class="btn btn-primary">Confirmar Decisão</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Modal Detalhes -->
+                                    <div class="modal fade" id="detalhesModal{{ disputa.id }}" tabindex="-1">
+                                        <div class="modal-dialog modal-lg">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Detalhes da Disputa #{{ disputa.id }}</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <div class="row">
+                                                        <div class="col-md-6">
+                                                            <h6>Informações do Serviço</h6>
+                                                            <p><strong>Tipo:</strong> {{ disputa.tipo_servico }}</p>
+                                                            <p><strong>Descrição:</strong> {{ disputa.descricao }}</p>
+                                                            <p><strong>Valor:</strong> R$ {{ "{:,.2f}".format(disputa.valor or 0) }}</p>
+                                                        </div>
+                                                        <div class="col-md-6">
+                                                            <h6>Partes Envolvidas</h6>
+                                                            <p><strong>Cliente:</strong> {{ disputa.cliente.nome if disputa.cliente else 'N/A' }}</p>
+                                                            <p><strong>Prestador:</strong> {{ disputa.prestador.nome if disputa.prestador else 'N/A' }}</p>
+                                                        </div>
+                                                    </div>
+                                                    {% if disputa.motivo_contestacao %}
+                                                    <div class="mt-3">
+                                                        <h6>Motivo da Contestação</h6>
+                                                        <div class="bg-light p-3 rounded">
+                                                            {{ disputa.motivo_contestacao }}
+                                                        </div>
+                                                    </div>
+                                                    {% endif %}
+                                                    {% if disputa.justificativa_admin %}
+                                                    <div class="mt-3">
+                                                        <h6>Decisão Administrativa</h6>
+                                                        <div class="bg-success bg-opacity-10 p-3 rounded">
+                                                            {{ disputa.justificativa_admin }}
+                                                        </div>
+                                                    </div>
+                                                    {% endif %}
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="fas fa-gavel fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">Nenhuma disputa encontrada</h5>
+                            <p class="text-muted">Não há disputas registradas no sistema no momento.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scripts -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-refresh da página a cada 30 segundos
+    setTimeout(function() {
+        window.location.reload();
+    }, 30000);
+});
+</script>
+{% endblock %}

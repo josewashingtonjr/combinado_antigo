@@ -225,7 +225,7 @@ class Transacao(db.Model):
     __tablename__ = 'transacoes'
     
     id = db.Column(db.Integer, primary_key=True)
-    ordem_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=False)
+    ordem_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=True)
     tipo = db.Column(db.Enum('escrow', 'pagamento', 'taxa', 'penalidade', name='transaction_types'), nullable=False)
     valor = db.Column(db.Numeric(10, 2), nullable=False)
     descricao = db.Column(db.Text)
