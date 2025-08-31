@@ -610,72 +610,182 @@ def finalizar_servico():
     try:
         ordem = OrdemServico.query.get(ordem_id)
         if ordem:
-            ordem.status = 'finalizado'
+            # NOVA REGRA: Prestador informa conclusão, mas tokens só liberados após confirmação do cliente
+            ordem.status = 'aguardando_confirmacao_cliente'
             
-            # Calculate platform fees from tokens (tokens already credited when client paid)
-            taxa_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
-            taxa_transacao = float(taxa_config.valor) / 100 if taxa_config else 0.035
-            valor_taxa_servico = float(ordem.valor) * taxa_transacao
-            
-            prestador = User.query.get(ordem.prestador_id)
-            
-            # Calculate guarantee tokens that were blocked when creating the order
-            taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-            taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-            valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
-            tokens_garantia_bloqueados = max(valor_taxa_desistencia, valor_taxa_servico)
-            
-            if prestador:
-                # First, debit service fee from guarantee
-                if prestador.get_saldo_garantia() >= valor_taxa_servico:
-                    prestador.debit_tokens_guarantee(
-                        valor_taxa_servico,
-                        f'Taxa de serviço - OS #{ordem.id}',
-                        ordem.id
-                    )
-                    
-                    # Release remaining guarantee tokens back to available balance
-                    tokens_restantes_garantia = tokens_garantia_bloqueados - valor_taxa_servico
-                    if tokens_restantes_garantia > 0:
-                        prestador.release_tokens_guarantee(
-                            tokens_restantes_garantia,
-                            f'Liberação de garantia após conclusão - OS #{ordem.id}',
-                            ordem.id
-                        )
-                    
-                    # Update order with financial data
-                    ordem.taxa_paga = valor_taxa_servico
-                    ordem.valor_recebido = float(ordem.valor) - valor_taxa_servico
-                    
-                    # Fee transaction record
-                    transacao_taxa = Transacao(
-                        ordem_id=ordem.id,
-                        tipo='taxa',
-                        valor=valor_taxa_servico,
-                        descricao='Taxa da plataforma (deduzida da garantia)'
-                    )
-                    db.session.add(transacao_taxa)
-                    
-                    flash(f'Serviço finalizado! Taxa de R$ {valor_taxa_servico:.2f} deduzida da garantia. Tokens restantes liberados.', 'success')
-                else:
-                    flash('Erro: Garantia insuficiente para taxa da plataforma. Entre em contato com o suporte.', 'error')
-                    return redirect(url_for('prestador'))
-            
-            # Service completion transaction
-            transacao_finalizacao = Transacao(
+            # Registra apenas que o prestador declarou o serviço como concluído
+            transacao_prestador_finalizou = Transacao(
                 ordem_id=ordem.id,
                 tipo='pagamento',
-                valor=ordem.valor_recebido or (float(ordem.valor) - valor_taxa_servico),
-                descricao='Serviço finalizado - tokens mantidos'
+                valor=0,  # Valor zero porque ainda não liberou tokens
+                descricao='Prestador declarou serviço concluído - aguardando confirmação do cliente'
             )
-            db.session.add(transacao_finalizacao)
+            db.session.add(transacao_prestador_finalizou)
+            
+            # TODO: Aqui seria enviada notificação para o cliente confirmar/avaliar
+            # messaging_service.send_confirmation_request(ordem)
+            
             db.session.commit()
+            flash('Serviço marcado como concluído! O cliente receberá uma notificação para confirmar e avaliar o serviço. Seus tokens serão liberados após a confirmação.', 'info')
     except Exception as e:
         db.session.rollback()
         flash('Erro ao finalizar serviço', 'error')
         logging.error(f"Error finalizing service: {e}")
     
     return redirect(url_for('dashboard'))
+
+@app.route('/confirmar_servico', methods=['POST'])
+def confirmar_servico():
+    """Cliente confirma e avalia o serviço - libera tokens para prestador"""
+    if 'user_id' not in session or session.get('user_type') != 'cliente':
+        return redirect(url_for('login'))
+    
+    ordem_id = request.form.get('ordem_id')
+    nota_cliente = request.form.get('nota_cliente')
+    comentario_avaliacao = request.form.get('comentario_avaliacao', '')
+    
+    try:
+        ordem = OrdemServico.query.get(ordem_id)
+        if not ordem or ordem.cliente_id != session['user_id']:
+            flash('Ordem de Serviço não encontrada ou sem permissão', 'error')
+            return redirect(url_for('cliente'))
+        
+        if ordem.status != 'aguardando_confirmacao_cliente':
+            flash('Esta ordem não está aguardando confirmação', 'error')
+            return redirect(url_for('cliente'))
+        
+        # Validar nota
+        try:
+            nota = int(nota_cliente)
+            if nota < 1 or nota > 5:
+                flash('Nota deve ser entre 1 e 5', 'error')
+                return redirect(url_for('cliente'))
+        except ValueError:
+            flash('Nota inválida', 'error')
+            return redirect(url_for('cliente'))
+        
+        # Atualizar ordem com confirmação e avaliação
+        ordem.status = 'finalizado'
+        ordem.nota_cliente = nota
+        ordem.comentario_avaliacao = comentario_avaliacao
+        ordem.data_confirmacao_cliente = datetime.now()
+        
+        # Agora processar liberação de tokens (código que estava em finalizar_servico)
+        taxa_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+        taxa_transacao = float(taxa_config.valor) / 100 if taxa_config else 0.035
+        valor_taxa_servico = float(ordem.valor) * taxa_transacao
+        
+        prestador = User.query.get(ordem.prestador_id)
+        
+        # Calculate guarantee tokens that were blocked when creating the order
+        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+        valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
+        tokens_garantia_bloqueados = max(valor_taxa_desistencia, valor_taxa_servico)
+        
+        if prestador:
+            # First, debit service fee from guarantee
+            if prestador.get_saldo_garantia() >= valor_taxa_servico:
+                prestador.debit_tokens_guarantee(
+                    valor_taxa_servico,
+                    f'Taxa de serviço - OS #{ordem.id} (confirmada pelo cliente)',
+                    ordem.id
+                )
+                
+                # Release remaining guarantee tokens back to available balance
+                tokens_restantes_garantia = tokens_garantia_bloqueados - valor_taxa_servico
+                if tokens_restantes_garantia > 0:
+                    prestador.release_tokens_guarantee(
+                        tokens_restantes_garantia,
+                        f'Liberação de garantia após confirmação do cliente - OS #{ordem.id}',
+                        ordem.id
+                    )
+                
+                # Update order with financial data
+                ordem.taxa_paga = valor_taxa_servico
+                ordem.valor_recebido = float(ordem.valor) - valor_taxa_servico
+                
+                # Fee transaction record
+                transacao_taxa = Transacao(
+                    ordem_id=ordem.id,
+                    tipo='taxa',
+                    valor=valor_taxa_servico,
+                    descricao='Taxa da plataforma (após confirmação do cliente)'
+                )
+                db.session.add(transacao_taxa)
+                
+                # Service completion transaction
+                transacao_finalizacao = Transacao(
+                    ordem_id=ordem.id,
+                    tipo='pagamento',
+                    valor=ordem.valor_recebido,
+                    descricao=f'Serviço confirmado pelo cliente (nota: {nota}/5) - tokens liberados'
+                )
+                db.session.add(transacao_finalizacao)
+            else:
+                flash('Erro: Garantia do prestador insuficiente. Entre em contato com o suporte.', 'error')
+                return redirect(url_for('cliente'))
+        
+        db.session.commit()
+        
+        # Success message with evaluation
+        estrelas = '⭐' * nota
+        flash(f'Serviço confirmado com sucesso! Avaliação: {estrelas} ({nota}/5). O prestador recebeu seus tokens.', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao confirmar serviço', 'error')
+        logging.error(f"Error confirming service: {e}")
+    
+    return redirect(url_for('cliente'))
+
+@app.route('/contestar_servico', methods=['POST'])
+def contestar_servico():
+    """Cliente contesta o serviço - entra em mediação administrativa"""
+    if 'user_id' not in session or session.get('user_type') != 'cliente':
+        return redirect(url_for('login'))
+    
+    ordem_id = request.form.get('ordem_id')
+    motivo_contestacao = request.form.get('motivo_contestacao', '')
+    
+    try:
+        ordem = OrdemServico.query.get(ordem_id)
+        if not ordem or ordem.cliente_id != session['user_id']:
+            flash('Ordem de Serviço não encontrada ou sem permissão', 'error')
+            return redirect(url_for('cliente'))
+        
+        if ordem.status != 'aguardando_confirmacao_cliente':
+            flash('Esta ordem não está aguardando confirmação', 'error')
+            return redirect(url_for('cliente'))
+        
+        if not motivo_contestacao.strip():
+            flash('Motivo da contestação é obrigatório', 'error')
+            return redirect(url_for('cliente'))
+        
+        # Atualizar ordem para contestação
+        ordem.status = 'contestado'
+        ordem.motivo_contestacao = motivo_contestacao
+        ordem.data_contestacao = datetime.now()
+        
+        # Registrar contestação como transação
+        transacao_contestacao = Transacao(
+            ordem_id=ordem.id,
+            tipo='penalidade',
+            valor=0,
+            descricao=f'Serviço contestado pelo cliente: {motivo_contestacao[:100]}'
+        )
+        db.session.add(transacao_contestacao)
+        
+        db.session.commit()
+        
+        flash('Contestação registrada com sucesso! Um administrador analisará o caso e entrará em contato.', 'info')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao contestar serviço', 'error')
+        logging.error(f"Error contesting service: {e}")
+    
+    return redirect(url_for('cliente'))
 
 # Admin routes
 @app.route('/admin')
@@ -1173,6 +1283,144 @@ def admin_change_user_password():
         logging.error(f"Error changing user password: {e}")
     
     return redirect(url_for('admin_users'))
+
+@app.route('/admin/disputas')
+def admin_disputas():
+    """Painel administrativo para visualizar e mediar disputas"""
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    # Buscar ordens contestadas e em mediação
+    disputas = OrdemServico.query.filter(
+        OrdemServico.status.in_(['contestado', 'em_mediacao'])
+    ).order_by(OrdemServico.data_contestacao.desc()).all()
+    
+    return render_template('admin_disputas.html', disputas=disputas)
+
+@app.route('/admin/resolver_disputa', methods=['POST'])
+def admin_resolver_disputa():
+    """Admin resolve disputa - decide a favor do prestador ou cliente"""
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    ordem_id = request.form.get('ordem_id')
+    decisao = request.form.get('decisao')  # 'prestador' ou 'cliente'
+    resolucao_admin = request.form.get('resolucao_admin', '')
+    admin_id = session['admin_id']
+    
+    try:
+        ordem = OrdemServico.query.get(ordem_id)
+        if not ordem or ordem.status not in ['contestado', 'em_mediacao']:
+            flash('Ordem não encontrada ou não está em disputa', 'error')
+            return redirect(url_for('admin_disputas'))
+        
+        if decisao not in ['prestador', 'cliente']:
+            flash('Decisão inválida', 'error')
+            return redirect(url_for('admin_disputas'))
+        
+        if not resolucao_admin.strip():
+            flash('Resolução administrativa é obrigatória', 'error')
+            return redirect(url_for('admin_disputas'))
+        
+        prestador = User.query.get(ordem.prestador_id)
+        
+        # Registrar resolução administrativa
+        ordem.status = 'em_mediacao'  # Primeiro marca como em mediação
+        ordem.resolucao_admin = resolucao_admin
+        ordem.resolvido_por_admin = admin_id
+        ordem.data_resolucao_admin = datetime.now()
+        
+        # Calculate fees for financial operations
+        taxa_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+        taxa_transacao = float(taxa_config.valor) / 100 if taxa_config else 0.035
+        valor_taxa_servico = float(ordem.valor) * taxa_transacao
+        
+        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+        valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
+        tokens_garantia_bloqueados = max(valor_taxa_desistencia, valor_taxa_servico)
+        
+        if decisao == 'prestador':
+            # Decisão a favor do prestador - liberar tokens normalmente
+            ordem.status = 'finalizado'
+            
+            if prestador and prestador.get_saldo_garantia() >= valor_taxa_servico:
+                # Debit service fee from guarantee
+                prestador.debit_tokens_guarantee(
+                    valor_taxa_servico,
+                    f'Taxa de serviço - OS #{ordem.id} (decisão administrativa a favor do prestador)',
+                    ordem.id
+                )
+                
+                # Release remaining guarantee tokens
+                tokens_restantes_garantia = tokens_garantia_bloqueados - valor_taxa_servico
+                if tokens_restantes_garantia > 0:
+                    prestador.release_tokens_guarantee(
+                        tokens_restantes_garantia,
+                        f'Liberação de garantia - decisão admin a favor do prestador - OS #{ordem.id}',
+                        ordem.id
+                    )
+                
+                # Update financial data
+                ordem.taxa_paga = valor_taxa_servico
+                ordem.valor_recebido = float(ordem.valor) - valor_taxa_servico
+                
+                # Record transactions
+                transacao_taxa = Transacao(
+                    ordem_id=ordem.id,
+                    tipo='taxa',
+                    valor=valor_taxa_servico,
+                    descricao='Taxa da plataforma (decisão administrativa)'
+                )
+                db.session.add(transacao_taxa)
+                
+                transacao_finalizacao = Transacao(
+                    ordem_id=ordem.id,
+                    tipo='pagamento',
+                    valor=ordem.valor_recebido,
+                    descricao=f'Decisão administrativa a favor do prestador - tokens liberados'
+                )
+                db.session.add(transacao_finalizacao)
+                
+                flash(f'Disputa resolvida a favor do prestador. Tokens liberados.', 'success')
+            else:
+                flash('Erro: Garantia insuficiente para processar pagamento', 'error')
+                return redirect(url_for('admin_disputas'))
+                
+        else:  # decisao == 'cliente'
+            # Decisão a favor do cliente - aplicar penalidade ao prestador
+            ordem.status = 'cancelado'
+            
+            if prestador:
+                # Apply penalty from guarantee (forfeit all blocked tokens)
+                prestador.debit_tokens_guarantee(
+                    tokens_garantia_bloqueados,
+                    f'Penalidade por decisão administrativa a favor do cliente - OS #{ordem.id}',
+                    ordem.id
+                )
+                
+                # Record penalty transaction
+                transacao_penalidade = Transacao(
+                    ordem_id=ordem.id,
+                    tipo='penalidade',
+                    valor=tokens_garantia_bloqueados,
+                    descricao=f'Penalidade aplicada por decisão administrativa a favor do cliente'
+                )
+                db.session.add(transacao_penalidade)
+                
+                # The client should get the payment refunded (simulated)
+                ordem.valor_recebido = 0  # Prestador não recebe nada
+                
+                flash(f'Disputa resolvida a favor do cliente. Penalidade de {tokens_garantia_bloqueados:.2f} tokens aplicada ao prestador.', 'info')
+        
+        db.session.commit()
+        
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao resolver disputa', 'error')
+        logging.error(f"Error resolving dispute: {e}")
+    
+    return redirect(url_for('admin_disputas'))
 
 @app.route('/buy_tokens', methods=['POST'])
 def buy_tokens():

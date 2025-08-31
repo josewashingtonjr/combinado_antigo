@@ -342,6 +342,9 @@
             'aceito': 'bg-success',
             'garantido': 'bg-primary',
             'finalizado': 'bg-info',
+            'aguardando_confirmacao_cliente': 'bg-warning text-dark',
+            'contestado': 'bg-danger',
+            'em_mediacao': 'bg-secondary',
             'cancelado': 'bg-danger',
             'em_disputa': 'bg-warning'
         };
@@ -354,6 +357,9 @@
             'aceito': 'Aceito',
             'garantido': 'Garantido',
             'finalizado': 'Finalizado',
+            'aguardando_confirmacao_cliente': 'Aguardando Confirmação',
+            'contestado': 'Contestado',
+            'em_mediacao': 'Em Mediação',
             'cancelado': 'Cancelado',
             'em_disputa': 'Em Disputa'
         };

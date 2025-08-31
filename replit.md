@@ -82,3 +82,12 @@ The application is structured to support future integrations with blockchain tec
 - **Testes de Integração**: Botões de teste para validar conexões com APIs externas
 - **Notificações Automáticas**: Mensagens em tempo real para todas as etapas do processo
 - **Sistema de Penalidades**: Cálculo automático de penalidades por cancelamento
+
+## Agosto 2025 - Versão 0.6 (Sistema de Confirmação e Mediação)
+- **NOVA REGRA CRÍTICA**: Prestador só recebe tokens após confirmação do cliente
+- **Sistema de Avaliação**: Cliente avalia serviço (nota 1-5 + comentários) antes da liberação dos tokens
+- **Sistema de Contestação**: Cliente pode contestar serviços com motivo detalhado
+- **Mediação Administrativa**: Admin pode resolver disputas decidindo a favor do prestador ou cliente
+- **Novos Status de Ordem**: 'aguardando_confirmacao_cliente', 'contestado', 'em_mediacao'
+- **Proteção Financeira**: Tokens ficam bloqueados até resolução definitiva do serviço
+- **Histórico Completo**: Registro de todas avaliações, contestações e decisões administrativas

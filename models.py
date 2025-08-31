@@ -186,12 +186,26 @@ class OrdemServico(db.Model):
     valor = db.Column(db.Numeric(10, 2), nullable=False)
     data_agendada = db.Column(db.DateTime, nullable=False)
     plataforma_envio = db.Column(db.Enum('whatsapp', 'telegram', 'manual', name='platform_types'), nullable=False)
-    status = db.Column(db.Enum('pendente', 'aceito', 'garantido', 'finalizado', 'cancelado', 'em_disputa', name='order_status'), default='pendente')
+    status = db.Column(db.Enum('pendente', 'aceito', 'garantido', 'finalizado', 'aguardando_confirmacao_cliente', 'contestado', 'em_mediacao', 'cancelado', 'em_disputa', name='order_status'), default='pendente')
     link_id = db.Column(db.String(255), unique=True, nullable=False)
     
     # Campos financeiros
     taxa_paga = db.Column(db.Numeric(10, 2), nullable=True, default=0)  # Taxa que o prestador pagou
     valor_recebido = db.Column(db.Numeric(10, 2), nullable=True)  # Valor líquido recebido pelo prestador
+    
+    # Campos de avaliação do cliente
+    nota_cliente = db.Column(db.Integer, nullable=True)  # Nota de 1 a 5
+    comentario_avaliacao = db.Column(db.Text, nullable=True)  # Comentário do cliente
+    data_confirmacao_cliente = db.Column(db.DateTime, nullable=True)  # Quando cliente confirmou
+    
+    # Campos de contestação
+    motivo_contestacao = db.Column(db.Text, nullable=True)  # Motivo da contestação
+    data_contestacao = db.Column(db.DateTime, nullable=True)  # Quando foi contestado
+    
+    # Campos de mediação administrativa
+    resolucao_admin = db.Column(db.Text, nullable=True)  # Resolução do admin
+    resolvido_por_admin = db.Column(db.Integer, db.ForeignKey('admin_users.id'), nullable=True)  # Qual admin resolveu
+    data_resolucao_admin = db.Column(db.DateTime, nullable=True)  # Quando foi resolvido
     
     created_at = db.Column(db.DateTime, default=datetime.now)
 
