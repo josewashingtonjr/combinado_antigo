@@ -990,12 +990,16 @@ def confirmar_servico():
             return redirect(url_for('cliente'))
         
         # Validar nota
+        if not nota_cliente:
+            flash('Nota é obrigatória para confirmar o serviço', 'error')
+            return redirect(url_for('cliente'))
+        
         try:
             nota = int(nota_cliente)
             if nota < 1 or nota > 5:
                 flash('Nota deve ser entre 1 e 5', 'error')
                 return redirect(url_for('cliente'))
-        except ValueError:
+        except (ValueError, TypeError):
             flash('Nota inválida', 'error')
             return redirect(url_for('cliente'))
         
@@ -1005,72 +1009,83 @@ def confirmar_servico():
         ordem.comentario_avaliacao = comentario_avaliacao
         ordem.data_confirmacao_cliente = datetime.now()
         
-        # Agora processar liberação de tokens (código que estava em finalizar_servico)
+        # Processar liberação de tokens do cliente para prestador
+        valor_servico = float(ordem.valor)
         taxa_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
         taxa_transacao = float(taxa_config.valor) / 100 if taxa_config else 0.035
-        valor_taxa_servico = float(ordem.valor) * taxa_transacao
+        valor_taxa_servico = valor_servico * taxa_transacao
+        valor_liquido_prestador = valor_servico - valor_taxa_servico
         
+        cliente = User.query.get(ordem.cliente_id)
         prestador = User.query.get(ordem.prestador_id)
         
-        # Calculate guarantee tokens that were blocked when creating the order
-        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-        valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
-        tokens_garantia_bloqueados = max(valor_taxa_desistencia, valor_taxa_servico)
+        if not cliente or not prestador:
+            flash('Erro: usuários não encontrados', 'error')
+            return redirect(url_for('cliente'))
         
-        if prestador:
-            # First, debit service fee from guarantee
-            if prestador.get_saldo_garantia() >= valor_taxa_servico:
-                prestador.debit_tokens_guarantee(
+        # 1. Verificar se cliente tem tokens bloqueados suficientes
+        if cliente.get_saldo_garantia() < valor_servico:
+            flash('Erro: tokens bloqueados insuficientes para esta ordem', 'error')
+            return redirect(url_for('cliente'))
+        
+        # 2. Desbloquear tokens do cliente (remove from guarantee)
+        cliente.debit_tokens_guarantee(
+            valor_servico,
+            f'Pagamento do serviço - OS #{ordem.id} (confirmado)',
+            ordem.id
+        )
+        
+        # 3. Transferir valor líquido para prestador
+        prestador.add_tokens(
+            valor_liquido_prestador,
+            f'Pagamento recebido - OS #{ordem.id} (líquido: R$ {valor_liquido_prestador:.2f})',
+            ordem.id
+        )
+        
+        # 4. Creditar taxa para admin
+        admin = AdminUser.query.filter_by(papel='admin').first()
+        if admin:
+            admin_user = User.query.filter_by(email=admin.email).first()
+            if admin_user:
+                admin_user.add_tokens(
                     valor_taxa_servico,
-                    f'Taxa de serviço - OS #{ordem.id} (confirmada pelo cliente)',
+                    f'Taxa de serviço recebida - OS #{ordem.id}',
                     ordem.id
                 )
-                
-                # Release remaining guarantee tokens back to available balance
-                tokens_restantes_garantia = tokens_garantia_bloqueados - valor_taxa_servico
-                if tokens_restantes_garantia > 0:
-                    prestador.release_tokens_guarantee(
-                        tokens_restantes_garantia,
-                        f'Liberação de garantia após confirmação do cliente - OS #{ordem.id}',
-                        ordem.id
-                    )
-                
-                # Update order with financial data
-                ordem.taxa_paga = valor_taxa_servico
-                ordem.valor_recebido = float(ordem.valor) - valor_taxa_servico
-                
-                # Credit service fee to admin wallet
-                admin = AdminUser.query.filter_by(papel='admin').first()
-                if admin:
-                    admin_user = User.query.filter_by(email=admin.email).first()
-                    if admin_user:
-                        admin_user.add_tokens(
-                            valor_taxa_servico,
-                            f'Taxa de serviço recebida - OS #{ordem.id}',
-                            ordem.id
-                        )
-                
-                # Fee transaction record
-                transacao_taxa = Transacao(
-                    ordem_id=ordem.id,
-                    tipo='taxa',
-                    valor=valor_taxa_servico,
-                    descricao='Taxa da plataforma (após confirmação do cliente)'
-                )
-                db.session.add(transacao_taxa)
-                
-                # Service completion transaction
-                transacao_finalizacao = Transacao(
-                    ordem_id=ordem.id,
-                    tipo='pagamento',
-                    valor=ordem.valor_recebido,
-                    descricao=f'Serviço confirmado pelo cliente (nota: {nota}/5) - tokens liberados'
-                )
-                db.session.add(transacao_finalizacao)
-            else:
-                flash('Erro: Garantia do prestador insuficiente. Entre em contato com o suporte.', 'error')
-                return redirect(url_for('cliente'))
+        
+        # 5. Liberar tokens de garantia do prestador (que foram bloqueados para penalidades)
+        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+        valor_taxa_desistencia = valor_servico * taxa_desistencia
+        tokens_garantia_prestador = max(valor_taxa_desistencia, valor_taxa_servico)
+        
+        if prestador.get_saldo_garantia() >= tokens_garantia_prestador:
+            prestador.release_tokens_guarantee(
+                tokens_garantia_prestador,
+                f'Liberação de garantia após confirmação - OS #{ordem.id}',
+                ordem.id
+            )
+        
+        # 6. Atualizar dados financeiros da ordem
+        ordem.taxa_paga = valor_taxa_servico
+        ordem.valor_recebido = valor_liquido_prestador
+        
+        # 7. Registrar transações para histórico
+        transacao_taxa = Transacao(
+            ordem_id=ordem.id,
+            tipo='taxa',
+            valor=valor_taxa_servico,
+            descricao='Taxa da plataforma (após confirmação do cliente)'
+        )
+        db.session.add(transacao_taxa)
+        
+        transacao_finalizacao = Transacao(
+            ordem_id=ordem.id,
+            tipo='pagamento',
+            valor=valor_liquido_prestador,
+            descricao=f'Serviço confirmado pelo cliente (nota: {nota}/5) - tokens transferidos para prestador'
+        )
+        db.session.add(transacao_finalizacao)
         
         db.session.commit()
         
