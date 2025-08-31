@@ -138,7 +138,7 @@
                                                     <h5 class="modal-title">Resolver Disputa #{{ disputa.id }}</h5>
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                                 </div>
-                                                <form method="POST" action="{{ url_for('resolver_disputa', ordem_id=disputa.id) }}">
+                                                <form method="POST" action="{{ url_for('admin_resolver_disputa', ordem_id=disputa.id) }}">
                                                     <div class="modal-body">
                                                         <div class="mb-3">
                                                             <label class="form-label">Decisão</label>
