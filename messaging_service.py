@@ -225,28 +225,82 @@ Se houve cobrança, o reembolso será processado automaticamente."""
             return False, f"Erro de conexão: {str(e)}"
     
     def test_telegram_connection(self):
-        """Test Telegram Bot API connection"""
+        """Test Telegram Bot API connection by sending a test message"""
         config = self.get_telegram_config()
         
         if not config['bot_token']:
             return False, "Token não configurado"
         
         try:
+            # First, get bot info
             url = f"{self.telegram_api_url}{config['bot_token']}/getMe"
             response = requests.get(url, timeout=10)
             
-            if response.status_code == 200:
-                bot_info = response.json()
-                if bot_info.get('ok'):
-                    bot_name = bot_info['result'].get('username', 'Unknown')
-                    return True, f"Bot ativo: @{bot_name}"
-                else:
-                    return False, "Token inválido"
+            if response.status_code != 200:
+                return False, f"Erro na conexão: {response.status_code}"
+            
+            bot_info = response.json()
+            if not bot_info.get('ok'):
+                return False, "Token inválido"
+            
+            bot_name = bot_info['result'].get('username', 'Unknown')
+            bot_id = bot_info['result'].get('id')
+            
+            # Try to send a test message to the bot owner/admin
+            # We'll send it to a test chat or use the updates to find a chat
+            test_message = f"""🤖 *TESTE DO BOT TELEGRAM*
+
+✅ Bot: @{bot_name}
+🆔 ID: {bot_id}
+📅 Testado em: {self.get_current_datetime()}
+
+Este é um teste automático da plataforma Combinado para verificar se o bot está funcionando corretamente.
+
+_Se você recebeu esta mensagem, o bot está configurado e operacional!_"""
+
+            # Get recent updates to find a chat ID to send test to
+            updates_url = f"{self.telegram_api_url}{config['bot_token']}/getUpdates?limit=1"
+            updates_response = requests.get(updates_url, timeout=10)
+            
+            chat_id = None
+            if updates_response.status_code == 200:
+                updates_data = updates_response.json()
+                if updates_data.get('ok') and updates_data.get('result'):
+                    # Get the most recent chat ID
+                    for update in updates_data['result']:
+                        if 'message' in update:
+                            chat_id = update['message']['chat']['id']
+                            break
+                        elif 'callback_query' in update:
+                            chat_id = update['callback_query']['from']['id']
+                            break
+            
+            if not chat_id:
+                # If no chat found, return success but note that no test message was sent
+                return True, f"Bot @{bot_name} está ativo, mas nenhum chat disponível para teste"
+            
+            # Send test message
+            send_url = f"{self.telegram_api_url}{config['bot_token']}/sendMessage"
+            send_payload = {
+                'chat_id': chat_id,
+                'text': test_message,
+                'parse_mode': 'Markdown'
+            }
+            
+            send_response = requests.post(send_url, json=send_payload, timeout=10)
+            
+            if send_response.status_code == 200:
+                return True, f"✅ Mensagem de teste enviada com sucesso para @{bot_name}!"
             else:
-                return False, f"Erro: {response.status_code}"
+                return True, f"Bot @{bot_name} ativo, mas erro ao enviar teste: {send_response.status_code}"
                 
         except Exception as e:
             return False, f"Erro de conexão: {str(e)}"
+    
+    def get_current_datetime(self):
+        """Get current datetime formatted for Brazil timezone"""
+        from datetime import datetime
+        return datetime.now().strftime('%d/%m/%Y às %H:%M')
 
 # Initialize messaging service
 messaging_service = MessagingService()
