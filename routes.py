@@ -95,17 +95,29 @@ def admin_login():
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
-        email = request.form.get('email')
+        email = request.form.get('email') or None  # Allow empty email
         password = request.form.get('password')
         phone = request.form.get('phone')
         nome = request.form.get('nome')
         user_type = request.form.get('user_type', 'cliente')
         
-        # Check if user exists
-        existing_user = User.query.filter_by(email=email).first()
-        if existing_user:
-            flash('Email já cadastrado', 'error')
+        # Validate required fields
+        if not phone:
+            flash('Telefone é obrigatório', 'error')
             return render_template('register.html')
+        
+        # Check if phone already exists
+        existing_user = User.query.filter_by(phone=phone).first()
+        if existing_user:
+            flash('Telefone já cadastrado', 'error')
+            return render_template('register.html')
+        
+        # Check email only if provided
+        if email:
+            existing_email = User.query.filter_by(email=email).first()
+            if existing_email:
+                flash('Email já cadastrado', 'error')
+                return render_template('register.html')
         
         # Create user
         user = User(
@@ -186,7 +198,7 @@ def criar_os():
         descricao = request.form.get('descricao')
         valor = request.form.get('valor')
         data_agendada = request.form.get('data_agendada')
-        plataforma_envio = request.form.get('plataforma_envio')
+        plataforma_envio = request.form.get('plataforma_envio', 'manual')  # Default to manual
         
         try:
             # Convert datetime string to datetime object
@@ -216,21 +228,8 @@ def criar_os():
             if contract:
                 logging.info(f"Smart contract created: {contract['contract_id']}")
             
-            # Send notification via selected platform
-            try:
-                if plataforma_envio == 'whatsapp':
-                    message_sent = messaging_service.send_order_notification(
-                        ordem, prestador, cliente_phone, client_link, 'whatsapp'
-                    )
-                    if message_sent:
-                        flash('Ordem criada e enviada via WhatsApp!', 'success')
-                    else:
-                        flash(f'Ordem criada! Link: {client_link} (WhatsApp não configurado)', 'warning')
-                else:
-                    flash(f'Ordem de Serviço criada! Link: {client_link}', 'success')
-            except Exception as e:
-                logging.error(f"Error sending notification: {e}")
-                flash(f'Ordem criada! Link: {client_link} (Erro no envio)', 'warning')
+            # For now, messaging is disabled, just show the link
+            flash(f'Ordem de Serviço criada! Envie este link ao cliente: {client_link}', 'success')
             
             return redirect(url_for('prestador'))
             
@@ -240,6 +239,70 @@ def criar_os():
             logging.error(f"Error creating order: {e}")
     
     return render_template('criar_os.html')
+
+@app.route('/editar_os/<int:id>', methods=['GET', 'POST'])
+def editar_os(id):
+    if 'user_id' not in session or session.get('user_type') != 'prestador':
+        return redirect(url_for('login'))
+    
+    ordem = OrdemServico.query.get_or_404(id)
+    
+    # Check if order belongs to current user
+    if ordem.prestador_id != session['user_id']:
+        flash('Acesso negado', 'error')
+        return redirect(url_for('prestador'))
+    
+    # Only allow editing pending orders
+    if ordem.status != 'pendente':
+        flash('Apenas ordens pendentes podem ser editadas', 'error')
+        return redirect(url_for('prestador'))
+    
+    if request.method == 'POST':
+        try:
+            ordem.cliente_phone = request.form.get('cliente_phone')
+            ordem.descricao = request.form.get('descricao')
+            ordem.valor = float(request.form.get('valor'))
+            ordem.data_agendada = datetime.strptime(request.form.get('data_agendada'), '%Y-%m-%dT%H:%M')
+            
+            db.session.commit()
+            flash('Ordem de serviço atualizada com sucesso!', 'success')
+            return redirect(url_for('prestador'))
+            
+        except Exception as e:
+            db.session.rollback()
+            flash('Erro ao atualizar ordem de serviço', 'error')
+            logging.error(f"Error updating order: {e}")
+    
+    return render_template('editar_os.html', ordem=ordem)
+
+@app.route('/excluir_os', methods=['POST'])
+def excluir_os():
+    if 'user_id' not in session or session.get('user_type') != 'prestador':
+        return redirect(url_for('login'))
+    
+    ordem_id = request.form.get('ordem_id')
+    ordem = OrdemServico.query.get_or_404(ordem_id)
+    
+    # Check if order belongs to current user
+    if ordem.prestador_id != session['user_id']:
+        flash('Acesso negado', 'error')
+        return redirect(url_for('prestador'))
+    
+    # Only allow deleting pending orders
+    if ordem.status != 'pendente':
+        flash('Apenas ordens pendentes podem ser excluídas', 'error')
+        return redirect(url_for('prestador'))
+    
+    try:
+        db.session.delete(ordem)
+        db.session.commit()
+        flash('Ordem de serviço excluída com sucesso!', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao excluir ordem de serviço', 'error')
+        logging.error(f"Error deleting order: {e}")
+    
+    return redirect(url_for('prestador'))
 
 @app.route('/os/<link_id>')
 def visualizar_os(link_id):

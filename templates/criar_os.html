@@ -60,36 +60,8 @@
                             </div>
                         </div>
                         
-                        <div class="mb-4">
-                            <label class="form-label">
-                                <i class="fas fa-share-alt me-2"></i>Plataforma de Envio *
-                            </label>
-                            <div class="platform-selection">
-                                <div class="form-check form-check-lg mb-3">
-                                    <input class="form-check-input" type="radio" name="plataforma_envio" 
-                                           id="whatsapp" value="whatsapp" checked>
-                                    <label class="form-check-label" for="whatsapp">
-                                        <div class="platform-card">
-                                            <i class="fab fa-whatsapp text-success me-2"></i>
-                                            <strong>WhatsApp</strong>
-                                            <p class="mb-0 text-muted">Enviar link via WhatsApp Business</p>
-                                        </div>
-                                    </label>
-                                </div>
-                                
-                                <div class="form-check form-check-lg">
-                                    <input class="form-check-input" type="radio" name="plataforma_envio" 
-                                           id="telegram" value="telegram">
-                                    <label class="form-check-label" for="telegram">
-                                        <div class="platform-card">
-                                            <i class="fab fa-telegram text-primary me-2"></i>
-                                            <strong>Telegram</strong>
-                                            <p class="mb-0 text-muted">Enviar link via bot do Telegram</p>
-                                        </div>
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
+                        <!-- Messaging platforms temporarily disabled -->
+                        <input type="hidden" name="plataforma_envio" value="manual">
                         
                         <!-- Information Panel -->
                         <div class="alert alert-info">
@@ -97,10 +69,10 @@
                                 <i class="fas fa-info-circle me-2"></i>Informações Importantes:
                             </h6>
                             <ul class="mb-0">
-                                <li>O cliente receberá um link único para aceitar o serviço</li>
+                                <li>Você receberá um link único para enviar ao cliente</li>
                                 <li>O pagamento ficará garantido após aceite do cliente</li>
-                                <li>Taxa da plataforma: 3,5% sobre o valor do serviço</li>
-                                <li>Taxa de desistência: 10% se cancelar após aceite</li>
+                                <li>O cliente pagará taxa de 10% por cancelamento após aceite</li>
+                                <li>O cliente pagará taxa de 15% se perder em disputa</li>
                             </ul>
                         </div>
                         

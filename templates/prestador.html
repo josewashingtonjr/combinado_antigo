@@ -128,9 +128,19 @@
                                             <div class="btn-group btn-group-sm">
                                                 {% if order.status == 'pendente' %}
                                                     <button class="btn btn-outline-primary btn-sm" 
-                                                            onclick="copyLink('{{ url_for('visualizar_os', link_id=order.link_id, _external=True) }}')">
-                                                        <i class="fas fa-copy"></i> Link
+                                                            onclick="copyToClipboard('{{ url_for('visualizar_os', link_id=order.link_id, _external=True) }}')">
+                                                        <i class="fas fa-copy"></i> Copiar
                                                     </button>
+                                                    <a href="{{ url_for('editar_os', id=order.id) }}" class="btn btn-outline-secondary btn-sm">
+                                                        <i class="fas fa-edit"></i> Editar
+                                                    </a>
+                                                    <form method="post" action="{{ url_for('excluir_os') }}" style="display: inline;" 
+                                                          onsubmit="return confirm('Tem certeza que deseja excluir esta ordem?')">
+                                                        <input type="hidden" name="ordem_id" value="{{ order.id }}">
+                                                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                            <i class="fas fa-trash"></i> Excluir
+                                                        </button>
+                                                    </form>
                                                 {% elif order.status == 'aceito' or order.status == 'garantido' %}
                                                     <form method="post" action="{{ url_for('finalizar_servico') }}" style="display: inline;">
                                                         <input type="hidden" name="ordem_id" value="{{ order.id }}">
@@ -162,56 +172,54 @@
     </div>
 </div>
 
-<!-- Modal for Link Copy -->
-<div class="modal fade" id="linkModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Link da Ordem de Serviço</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label">Compartilhe este link com seu cliente:</label>
-                    <div class="input-group">
-                        <input type="text" class="form-control" id="linkToCopy" readonly>
-                        <button class="btn btn-primary" onclick="copyToClipboard()">
-                            <i class="fas fa-copy"></i> Copiar
-                        </button>
-                    </div>
-                </div>
-                <div class="alert alert-info">
-                    <i class="fas fa-info-circle me-2"></i>
-                    O cliente pode acessar este link para visualizar e aceitar a ordem de serviço.
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
 
 <script>
-function copyLink(link) {
-    document.getElementById('linkToCopy').value = link;
-    new bootstrap.Modal(document.getElementById('linkModal')).show();
+function copyToClipboard(text) {
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function() {
+            showNotification('Link copiado para a área de transferência!', 'success');
+        }).catch(function() {
+            fallbackCopy(text);
+        });
+    } else {
+        fallbackCopy(text);
+    }
 }
 
-function copyToClipboard() {
-    const linkInput = document.getElementById('linkToCopy');
-    linkInput.select();
-    document.execCommand('copy');
+function fallbackCopy(text) {
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.style.position = 'fixed';
+    textArea.style.left = '-999999px';
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
     
-    // Show feedback
-    const button = event.target.closest('button');
-    const originalText = button.innerHTML;
-    button.innerHTML = '<i class="fas fa-check"></i> Copiado!';
-    button.classList.remove('btn-primary');
-    button.classList.add('btn-success');
+    try {
+        document.execCommand('copy');
+        showNotification('Link copiado!', 'success');
+    } catch (err) {
+        showNotification('Erro ao copiar. Copie manualmente: ' + text, 'error');
+    }
+    
+    document.body.removeChild(textArea);
+}
+
+function showNotification(message, type) {
+    // Simple notification
+    const alert = document.createElement('div');
+    alert.className = `alert alert-${type === 'success' ? 'success' : 'danger'} position-fixed`;
+    alert.style.top = '20px';
+    alert.style.right = '20px';
+    alert.style.zIndex = '9999';
+    alert.innerHTML = message;
+    document.body.appendChild(alert);
     
     setTimeout(() => {
-        button.innerHTML = originalText;
-        button.classList.remove('btn-success');
-        button.classList.add('btn-primary');
-    }, 2000);
+        if (alert.parentNode) {
+            alert.parentNode.removeChild(alert);
+        }
+    }, 3000);
 }
 </script>
 {% endblock %}

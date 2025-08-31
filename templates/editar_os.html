@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Editar Ordem de Serviço - Combinado{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h4 class="card-title mb-0">
+                        <i class="fas fa-edit me-2"></i>Editar Ordem de Serviço #{{ ordem.id }}
+                    </h4>
+                </div>
+                
+                <div class="card-body p-4">
+                    <form method="POST">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="descricao" class="form-label">
+                                    <i class="fas fa-clipboard-list me-2"></i>Descrição do Serviço *
+                                </label>
+                                <textarea class="form-control form-control-lg" id="descricao" 
+                                         name="descricao" rows="3" required>{{ ordem.descricao }}</textarea>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="valor" class="form-label">
+                                    <i class="fas fa-dollar-sign me-2"></i>Valor do Serviço (R$) *
+                                </label>
+                                <div class="input-group">
+                                    <span class="input-group-text">R$</span>
+                                    <input type="number" class="form-control form-control-lg" 
+                                           id="valor" name="valor" step="0.01" min="1" required
+                                           value="{{ ordem.valor }}">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="cliente_phone" class="form-label">
+                                    <i class="fas fa-phone me-2"></i>Telefone do Cliente *
+                                </label>
+                                <input type="tel" class="form-control form-control-lg" 
+                                       id="cliente_phone" name="cliente_phone" required
+                                       value="{{ ordem.cliente_phone }}">
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="data_agendada" class="form-label">
+                                    <i class="fas fa-calendar-alt me-2"></i>Data e Hora Agendada *
+                                </label>
+                                <input type="datetime-local" class="form-control form-control-lg" 
+                                       id="data_agendada" name="data_agendada" required
+                                       value="{{ ordem.data_agendada.strftime('%Y-%m-%dT%H:%M') }}">
+                            </div>
+                        </div>
+                        
+                        <div class="alert alert-warning">
+                            <h6 class="alert-heading">
+                                <i class="fas fa-exclamation-triangle me-2"></i>Atenção:
+                            </h6>
+                            <p class="mb-0">Apenas ordens pendentes podem ser editadas. Após o cliente aceitar, não será mais possível fazer alterações.</p>
+                        </div>
+                        
+                        <div class="text-center">
+                            <button type="submit" class="btn btn-warning btn-lg me-3">
+                                <i class="fas fa-save me-2"></i>Salvar Alterações
+                            </button>
+                            <a href="{{ url_for('prestador') }}" class="btn btn-outline-secondary btn-lg">
+                                <i class="fas fa-arrow-left me-2"></i>Cancelar
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Set minimum date to today
+document.addEventListener('DOMContentLoaded', function() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    
+    const minDateTime = `${year}-${month}-${day}T${hours}:${minutes}`;
+    document.getElementById('data_agendada').min = minDateTime;
+});
+
+// Format phone number
+document.getElementById('cliente_phone').addEventListener('input', function(e) {
+    let value = e.target.value.replace(/\D/g, '');
+    value = value.replace(/^(\d{2})(\d{5})(\d{4}).*/, '($1) $2-$3');
+    e.target.value = value;
+});
+</script>
+{% endblock %}
