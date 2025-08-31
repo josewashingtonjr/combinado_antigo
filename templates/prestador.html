@@ -130,6 +130,57 @@
         </div>
     </div>
     
+    <!-- Additional Status Row -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="stat-card-small bg-info text-white">
+                <div class="stat-content">
+                    <i class="fas fa-hourglass-half stat-icon"></i>
+                    <div>
+                        <h6>Aguardando</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "aguardando_confirmacao_cliente")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card-small bg-warning text-white">
+                <div class="stat-content">
+                    <i class="fas fa-exclamation-triangle stat-icon"></i>
+                    <div>
+                        <h6>Contestadas</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "contestado")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card-small bg-dark text-white">
+                <div class="stat-content">
+                    <i class="fas fa-gavel stat-icon"></i>
+                    <div>
+                        <h6>Em Mediação</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "em_mediacao")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card-small bg-secondary text-white">
+                <div class="stat-content">
+                    <i class="fas fa-ban stat-icon"></i>
+                    <div>
+                        <h6>Rejeitadas</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "rejeitado")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
     <!-- Tokens Balance Card -->
     <div class="row mb-4">
         <div class="col-12">
@@ -275,6 +326,12 @@
                                                 <span class="badge bg-danger">Cancelado</span>
                                             {% elif order.status == 'rejeitado' %}
                                                 <span class="badge bg-secondary">Rejeitado</span>
+                                            {% elif order.status == 'aguardando_confirmacao_cliente' %}
+                                                <span class="badge bg-info">Aguardando Confirmação</span>
+                                            {% elif order.status == 'contestado' %}
+                                                <span class="badge bg-warning">Contestado</span>
+                                            {% elif order.status == 'em_mediacao' %}
+                                                <span class="badge bg-dark">Em Mediação</span>
                                             {% endif %}
                                         </td>
                                         <td>

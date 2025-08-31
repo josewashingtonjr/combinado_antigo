@@ -897,26 +897,43 @@ def process_order_acceptance():
 def recusar_os():
     link_id = request.form.get('link_id')
     
-    ordem = OrdemServico.query.filter_by(link_id=link_id).first()
-    if ordem:
-        try:
-            ordem.status = 'rejeitado'
+    try:
+        ordem = OrdemServico.query.filter_by(link_id=link_id).first()
+        if not ordem:
+            flash('Ordem de Serviço não encontrada', 'error')
+            return redirect(url_for('index'))
+        
+        # Update order status
+        ordem.status = 'rejeitado'
+        
+        # Create transaction record
+        transacao = Transacao(
+            ordem_id=ordem.id,
+            tipo='rejeicao',
+            valor=0,
+            descricao=f'Ordem rejeitada pelo cliente'
+        )
+        
+        db.session.add(transacao)
+        db.session.commit()
+        
+        # Clear session variables if this was a pending acceptance
+        session.pop('accepting_order_id', None)
+        session.pop('accepting_order_link', None)
+        
+        flash('Ordem recusada com sucesso', 'info')
+        
+        # Redirect to login if user is not logged in, otherwise to client dashboard
+        if 'user_id' in session:
+            return redirect(url_for('cliente'))
+        else:
+            return redirect(url_for('index'))
             
-            transacao = Transacao(
-                ordem_id=ordem.id,
-                tipo='rejeicao',
-                valor=0,
-                descricao=f'Ordem rejeitada pelo cliente'
-            )
-            
-            db.session.add(transacao)
-            db.session.commit()
-            
-        except Exception as e:
-            db.session.rollback()
-            logging.error(f"Error rejecting order: {e}")
-    
-    return redirect(url_for('visualizar_os', link_id=link_id))
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao recusar ordem', 'error')
+        logging.error(f"Error rejecting order: {e}")
+        return redirect(url_for('index'))
 
 @app.route('/finalizar_servico', methods=['POST'])
 def finalizar_servico():
@@ -1071,11 +1088,22 @@ def confirmar_servico():
 @app.route('/contestar_servico', methods=['POST'])
 def contestar_servico():
     """Cliente contesta o serviço - entra em mediação administrativa"""
-    if 'user_id' not in session or session.get('user_type') != 'cliente':
+    if 'user_id' not in session:
         return redirect(url_for('login'))
+    
+    # Allow both cliente and dual user types to contest services
+    user = User.query.get(session['user_id'])
+    current_role = session.get('current_role', user.user_type if user else 'cliente')
+    if current_role not in ['cliente', 'dual'] and user.user_type not in ['cliente', 'dual']:
+        flash('Apenas clientes podem contestar serviços', 'error')
+        return redirect(url_for('cliente'))
     
     ordem_id = request.form.get('ordem_id')
     motivo_contestacao = request.form.get('motivo_contestacao', '')
+    descricao_contestacao = request.form.get('descricao_contestacao', '')
+    
+    # Combine reason and description
+    motivo_completo = f"{motivo_contestacao}: {descricao_contestacao}" if descricao_contestacao else motivo_contestacao
     
     try:
         ordem = OrdemServico.query.get(ordem_id)
@@ -1093,7 +1121,7 @@ def contestar_servico():
         
         # Atualizar ordem para contestação
         ordem.status = 'contestado'
-        ordem.motivo_contestacao = motivo_contestacao
+        ordem.motivo_contestacao = motivo_completo
         ordem.data_contestacao = datetime.now()
         
         # Registrar contestação como transação
