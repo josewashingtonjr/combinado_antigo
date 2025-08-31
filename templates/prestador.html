@@ -550,7 +550,7 @@ document.getElementById('withdraw_amount').addEventListener('input', function() 
                                 {% for transacao in token_transactions %}
                                 <tr>
                                     <td>
-                                        <small>{{ transacao.data_criacao.strftime('%d/%m/%y %H:%M') }}</small>
+                                        <small>{{ transacao.created_at.strftime('%d/%m/%y %H:%M') }}</small>
                                     </td>
                                     <td>
                                         {% if transacao.tipo == 'credito' %}

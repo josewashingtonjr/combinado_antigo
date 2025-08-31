@@ -204,7 +204,7 @@ def prestador():
     
     # Get recent token transactions (last 20)
     token_transactions = TransacaoToken.query.filter_by(user_id=user.id)\
-        .order_by(TransacaoToken.data_criacao.desc()).limit(20).all()
+        .order_by(TransacaoToken.created_at.desc()).limit(20).all()
     
     return render_template('prestador.html', orders=orders, user=user, financial_data=financial_data, 
                          saldo_tokens=saldo_tokens, token_transactions=token_transactions)
