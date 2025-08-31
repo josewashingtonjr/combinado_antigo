@@ -95,7 +95,7 @@ def admin_login():
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
-        email = request.form.get('email') or None  # Allow empty email
+        email = request.form.get('email', '').strip()
         password = request.form.get('password')
         phone = request.form.get('phone')
         nome = request.form.get('nome')
@@ -103,6 +103,10 @@ def register():
         chave_pix = request.form.get('chave_pix') or None
         
         # Validate required fields
+        if not email:
+            flash('Email é obrigatório', 'error')
+            return render_template('register.html')
+            
         if not phone:
             flash('Telefone é obrigatório', 'error')
             return render_template('register.html')
@@ -118,12 +122,11 @@ def register():
             flash('Telefone já cadastrado', 'error')
             return render_template('register.html')
         
-        # Check email only if provided
-        if email:
-            existing_email = User.query.filter_by(email=email).first()
-            if existing_email:
-                flash('Email já cadastrado', 'error')
-                return render_template('register.html')
+        # Check if email already exists
+        existing_email = User.query.filter_by(email=email).first()
+        if existing_email:
+            flash('Email já cadastrado', 'error')
+            return render_template('register.html')
         
         # Create user
         user = User(
@@ -912,6 +915,98 @@ def delete_prestador_account():
         flash('Erro ao excluir conta. Tente novamente.', 'error')
         logging.error(f"Error deleting prestador account: {e}")
         return redirect(url_for('prestador'))
+
+@app.route('/forgot_password', methods=['GET', 'POST'])
+def forgot_password():
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip()
+        if not email:
+            flash('Email é obrigatório', 'error')
+            return render_template('forgot_password.html')
+        
+        user = User.query.filter_by(email=email).first()
+        if user:
+            # Generate a simple temporary password
+            import secrets
+            temp_password = secrets.token_urlsafe(8)
+            user.set_password(temp_password)
+            db.session.commit()
+            
+            flash(f'Nova senha temporária: {temp_password}. Anote e faça login para alterar.', 'success')
+            return redirect(url_for('login'))
+        else:
+            flash('Email não encontrado', 'error')
+    
+    return render_template('forgot_password.html')
+
+@app.route('/change_password', methods=['GET', 'POST'])
+def change_password():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    if request.method == 'POST':
+        current_password = request.form.get('current_password')
+        new_password = request.form.get('new_password')
+        confirm_password = request.form.get('confirm_password')
+        
+        if not all([current_password, new_password, confirm_password]):
+            flash('Todos os campos são obrigatórios', 'error')
+            return render_template('change_password.html')
+        
+        if new_password != confirm_password:
+            flash('A nova senha e confirmação não coincidem', 'error')
+            return render_template('change_password.html')
+        
+        if len(new_password) < 6:
+            flash('A nova senha deve ter pelo menos 6 caracteres', 'error')
+            return render_template('change_password.html')
+        
+        user = User.query.get(session['user_id'])
+        if not user.check_password(current_password):
+            flash('Senha atual incorreta', 'error')
+            return render_template('change_password.html')
+        
+        user.set_password(new_password)
+        db.session.commit()
+        
+        flash('Senha alterada com sucesso!', 'success')
+        if user.user_type == 'prestador':
+            return redirect(url_for('prestador'))
+        else:
+            return redirect(url_for('cliente'))
+    
+    return render_template('change_password.html')
+
+@app.route('/admin/change_user_password', methods=['POST'])
+def admin_change_user_password():
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    user_id = request.form.get('user_id')
+    new_password = request.form.get('new_password')
+    
+    if not user_id or not new_password:
+        flash('Dados obrigatórios não fornecidos', 'error')
+        return redirect(url_for('admin_users'))
+    
+    if len(new_password) < 6:
+        flash('A senha deve ter pelo menos 6 caracteres', 'error')
+        return redirect(url_for('admin_users'))
+    
+    try:
+        user = User.query.get(user_id)
+        if user:
+            user.set_password(new_password)
+            db.session.commit()
+            flash(f'Senha do usuário {user.nome} alterada com sucesso!', 'success')
+        else:
+            flash('Usuário não encontrado', 'error')
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao alterar senha', 'error')
+        logging.error(f"Error changing user password: {e}")
+    
+    return redirect(url_for('admin_users'))
 
 # API endpoints for AJAX requests
 @app.route('/api/order_status/<int:order_id>')

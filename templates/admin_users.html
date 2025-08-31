@@ -74,6 +74,10 @@
                                                         onclick="editUser({{ user.id }}, '{{ user.nome }}', '{{ user.email }}', '{{ user.phone }}', {{ user.active|lower }})">
                                                     <i class="fas fa-edit"></i> Editar
                                                 </button>
+                                                <button class="btn btn-outline-info btn-sm" 
+                                                        onclick="changeUserPassword({{ user.id }}, '{{ user.nome }}')">
+                                                    <i class="fas fa-key"></i> Senha
+                                                </button>
                                                 <form method="post" action="{{ url_for('admin_toggle_user') }}" style="display: inline;">
                                                     <input type="hidden" name="user_id" value="{{ user.id }}">
                                                     <button type="submit" class="btn btn-outline-{% if user.active %}danger{% else %}success{% endif %} btn-sm" 
@@ -274,6 +278,39 @@
     </div>
 </div>
 
+<!-- Change Password Modal -->
+<div class="modal fade" id="changePasswordModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title">Alterar Senha do Usuário</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{{ url_for('admin_change_user_password') }}">
+                <div class="modal-body">
+                    <input type="hidden" id="passwordUserId" name="user_id">
+                    
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Você está alterando a senha do usuário <strong id="passwordUserName"></strong>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="newUserPassword" class="form-label">Nova Senha</label>
+                        <input type="password" class="form-control" id="newUserPassword" name="new_password" 
+                               required minlength="6" placeholder="Digite a nova senha (mín. 6 caracteres)">
+                        <div class="form-text">O usuário deverá usar esta nova senha para fazer login</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-info">Alterar Senha</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script>
 function editUser(id, nome, email, phone, active) {
     document.getElementById('edit_user_id').value = id;
@@ -283,6 +320,14 @@ function editUser(id, nome, email, phone, active) {
     document.getElementById('edit_active').checked = active;
     
     new bootstrap.Modal(document.getElementById('editUserModal')).show();
+}
+
+function changeUserPassword(userId, userName) {
+    document.getElementById('passwordUserId').value = userId;
+    document.getElementById('passwordUserName').textContent = userName;
+    document.getElementById('newUserPassword').value = '';
+    
+    new bootstrap.Modal(document.getElementById('changePasswordModal')).show();
 }
 </script>
 {% endblock %}
