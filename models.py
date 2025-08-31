@@ -242,6 +242,10 @@ class OrdemServico(db.Model):
     data_resolucao_admin = db.Column(db.DateTime, nullable=True)  # Quando foi resolvido
     
     created_at = db.Column(db.DateTime, default=datetime.now)
+    
+    def get_prestador(self):
+        """Get the service provider for this order"""
+        return User.query.get(self.prestador_id)
 
     # Relationships
     transacoes = db.relationship('Transacao', backref='ordem', lazy=True)

@@ -9,6 +9,29 @@ from models import User, AdminUser, OrdemServico, Transacao, Configuracao, Trans
 from messaging_service import messaging_service
 from smart_contract_service import smart_contract_service
 
+def auto_associate_pending_orders(user):
+    """Automatically associate pending orders created for this user's phone"""
+    if not user.phone:
+        return
+    
+    try:
+        # Find orders created for this phone number that haven't been accepted yet
+        pending_orders = OrdemServico.query.filter_by(
+            cliente_phone=user.phone,
+            status='pendente',
+            cliente_id=None
+        ).all()
+        
+        if pending_orders:
+            # Save the first order in session for immediate processing
+            session['accepting_order_id'] = pending_orders[0].id
+            session['accepting_order_link'] = pending_orders[0].link_id
+            
+            logging.info(f"Auto-associated {len(pending_orders)} pending orders for user {user.id} with phone {user.phone}")
+            
+    except Exception as e:
+        logging.error(f"Error auto-associating orders for user {user.id}: {e}")
+
 # Initialize default data
 def init_default_data():
     # Check if admin exists
@@ -111,6 +134,9 @@ def login():
                 session['last_activity'] = datetime.now().isoformat()
                 session.permanent = True
                 
+                # Auto-associar ordens pendentes criadas para este telefone
+                auto_associate_pending_orders(user)
+                
                 if user.is_prestador():
                     return redirect(url_for('prestador'))
                 elif user.is_cliente():
@@ -200,6 +226,9 @@ def register():
             session['user_id'] = user.id
             session['user_type'] = user.user_type
             session['user_name'] = user.nome
+            
+            # Auto-associar ordens pendentes criadas para este telefone
+            auto_associate_pending_orders(user)
             
             flash('Cadastro realizado com sucesso!', 'success')
             
@@ -351,9 +380,35 @@ def cliente():
         return redirect(url_for('prestador'))
     
     user_id = session['user_id']
+    
+    # Ordens já aceitas pelo cliente
     orders = OrdemServico.query.filter_by(cliente_id=user_id).order_by(OrdemServico.created_at.desc()).all()
     
-    return render_template('cliente.html', orders=orders, user=user)
+    # Ordens pendentes de aceitação (cliente recebeu link mas ainda não aceitou)
+    # Buscar por orders que estão na sessão ou que foram criadas para este phone
+    pending_orders = []
+    
+    # 1. Ordem na sessão (usuário acessou via link)
+    if 'accepting_order_id' in session:
+        pending_order = OrdemServico.query.get(session['accepting_order_id'])
+        if pending_order and pending_order.status == 'pendente':
+            pending_orders.append(pending_order)
+    
+    # 2. Ordens criadas para o telefone deste usuário (quando ele não estava cadastrado)
+    if user.phone:
+        phone_orders = OrdemServico.query.filter_by(
+            cliente_phone=user.phone, 
+            status='pendente', 
+            cliente_id=None  # Ainda não foi aceita por ninguém
+        ).all()
+        for order in phone_orders:
+            if order not in pending_orders:  # Evitar duplicatas
+                pending_orders.append(order)
+    
+    return render_template('cliente.html', 
+                         orders=orders, 
+                         pending_orders=pending_orders,
+                         user=user)
 
 @app.route('/criar_os', methods=['GET', 'POST'])
 def criar_os():

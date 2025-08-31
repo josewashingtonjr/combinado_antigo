@@ -146,6 +146,64 @@
         </div>
     </div>
     
+    <!-- Pending Orders for Acceptance -->
+    {% if pending_orders %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-warning shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Ordens Aguardando Sua Decisão
+                    </h5>
+                    <small>Você recebeu convites para aceitar os serviços abaixo</small>
+                </div>
+                <div class="card-body">
+                    {% for order in pending_orders %}
+                    <div class="card mb-3 border-warning">
+                        <div class="card-body">
+                            <div class="row align-items-center">
+                                <div class="col-md-8">
+                                    <h6 class="card-title mb-2">
+                                        <i class="fas fa-tools me-2 text-primary"></i>{{ order.descricao }}
+                                    </h6>
+                                    <p class="mb-1"><strong>Valor:</strong> R$ {{ "%.2f"|format(order.valor) }}</p>
+                                    <p class="mb-1"><strong>Data Agendada:</strong> {{ order.data_agendada.strftime('%d/%m/%Y às %H:%M') }}</p>
+                                    <p class="mb-1"><strong>Prestador:</strong> 
+                                        {% set prestador = order.get_prestador() %}
+                                        {{ prestador.nome if prestador else 'Prestador #' + order.prestador_id|string }}
+                                    </p>
+                                </div>
+                                <div class="col-md-4 text-end">
+                                    {% set saldo_suficiente = user.get_saldo_tokens() >= order.valor %}
+                                    {% if saldo_suficiente %}
+                                        <a href="{{ url_for('order_acceptance_page') }}" class="btn btn-success btn-lg mb-2 w-100">
+                                            <i class="fas fa-check-circle me-2"></i>Aceitar Ordem
+                                        </a>
+                                    {% else %}
+                                        <button class="btn btn-secondary btn-lg mb-2 w-100" disabled title="Saldo insuficiente">
+                                            <i class="fas fa-lock me-2"></i>Saldo Insuficiente
+                                        </button>
+                                        <small class="text-muted d-block">
+                                            Faltam {{ "%.2f"|format(order.valor - user.get_saldo_tokens()) }} tokens
+                                        </small>
+                                    {% endif %}
+                                    <form method="post" action="{{ url_for('recusar_os') }}" class="mt-2">
+                                        <input type="hidden" name="link_id" value="{{ order.link_id }}">
+                                        <button type="submit" class="btn btn-outline-danger w-100" onclick="return confirm('Tem certeza que deseja recusar esta ordem?')">
+                                            <i class="fas fa-times me-2"></i>Recusar
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Orders List -->
     <div class="row">
         <div class="col-12">

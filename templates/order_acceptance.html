@@ -125,10 +125,17 @@
             <!-- Action Buttons -->
             <div class="row g-3">
                 <div class="col-md-6">
+                    {% set saldo_suficiente = cliente.get_saldo_tokens() >= ordem.valor %}
                     <form method="post" action="{{ url_for('process_order_acceptance') }}">
-                        <button type="submit" class="btn btn-success btn-lg w-100" onclick="return confirm('Confirma que deseja aceitar esta ordem? Serão adquiridos {{ ordem.valor|round(2) }} tokens que ficarão bloqueados como garantia de pagamento.')">
-                            <i class="fas fa-check-circle me-2"></i>Aceitar e Garantir Pagamento
-                        </button>
+                        {% if saldo_suficiente %}
+                            <button type="submit" class="btn btn-success btn-lg w-100" onclick="return confirm('Confirma que deseja aceitar esta ordem? Serão adquiridos {{ ordem.valor|round(2) }} tokens que ficarão bloqueados como garantia de pagamento.')">
+                                <i class="fas fa-check-circle me-2"></i>Aceitar e Garantir Pagamento
+                            </button>
+                        {% else %}
+                            <button type="button" class="btn btn-secondary btn-lg w-100" disabled title="Saldo insuficiente de tokens">
+                                <i class="fas fa-lock me-2"></i>Saldo Insuficiente ({{ "%.2f"|format(ordem.valor - cliente.get_saldo_tokens()) }} tokens faltando)
+                            </button>
+                        {% endif %}
                     </form>
                 </div>
                 
