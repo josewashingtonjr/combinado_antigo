@@ -174,7 +174,7 @@
                                     </p>
                                 </div>
                                 <div class="col-md-4 text-end">
-                                    {% set saldo_suficiente = user.get_saldo_tokens() >= order.valor %}
+                                    {% set saldo_suficiente = user.get_saldo_tokens() >= order.valor|float %}
                                     {% if saldo_suficiente %}
                                         <a href="{{ url_for('order_acceptance_page') }}" class="btn btn-success btn-lg mb-2 w-100">
                                             <i class="fas fa-check-circle me-2"></i>Aceitar Ordem
@@ -184,7 +184,7 @@
                                             <i class="fas fa-lock me-2"></i>Saldo Insuficiente
                                         </button>
                                         <small class="text-muted d-block">
-                                            Faltam {{ "%.2f"|format(order.valor - user.get_saldo_tokens()) }} tokens
+                                            Faltam {{ "%.2f"|format((order.valor|float) - user.get_saldo_tokens()) }} tokens
                                         </small>
                                     {% endif %}
                                     <form method="post" action="{{ url_for('recusar_os') }}" class="mt-2">
