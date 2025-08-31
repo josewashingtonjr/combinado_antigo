@@ -5,7 +5,7 @@ from flask import render_template, request, redirect, url_for, session, flash, j
 from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash
 from app import app, db
-from models import User, AdminUser, OrdemServico, Transacao, Configuracao, TransacaoToken, CarteiraToken
+from models import User, AdminUser, OrdemServico, Transacao, Configuracao, TransacaoToken, CarteiraToken, ConvitePrestador
 from messaging_service import messaging_service
 from smart_contract_service import smart_contract_service
 
@@ -172,6 +172,16 @@ def admin_login():
             flash('Email de administrador não cadastrado.', 'error')
     
     return render_template('login.html', admin_mode=True)
+
+@app.route('/convite/<codigo>')
+def convite_prestador(codigo):
+    """Página pública do convite para prestador"""
+    convite = ConvitePrestador.query.filter_by(codigo_convite=codigo).first_or_404()
+    
+    if not convite.is_valid():
+        return render_template('convite_expirado.html', convite=convite)
+    
+    return render_template('convite_prestador.html', convite=convite)
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -363,6 +373,88 @@ def prestador():
     return render_template('prestador.html', orders=orders, user=user, financial_data=financial_data, 
                          saldo_tokens=saldo_tokens, saldo_garantia=saldo_garantia, total_tokens=total_tokens,
                          token_transactions=token_transactions)
+
+@app.route('/cliente/criar_convite', methods=['GET', 'POST'])
+def cliente_criar_convite():
+    """Cliente cria convite para prestador se cadastrar"""
+    if 'user_id' not in session or session.get('user_type') not in ['cliente', 'dual']:
+        return redirect(url_for('login'))
+    
+    if request.method == 'POST':
+        nome_prestador = request.form.get('nome_prestador', '').strip()
+        servico_solicitado = request.form.get('servico_solicitado', '').strip()
+        valor_estimado = request.form.get('valor_estimado', '').strip()
+        data_agendada_str = request.form.get('data_agendada', '').strip()
+        
+        # Validações
+        if not nome_prestador or not servico_solicitado:
+            flash('Nome do prestador e descrição do serviço são obrigatórios', 'error')
+            return render_template('cliente_criar_convite.html')
+        
+        try:
+            # Processar valor estimado
+            valor_estimado_float = None
+            if valor_estimado:
+                valor_estimado_float = float(valor_estimado.replace(',', '.'))
+            
+            # Processar data agendada
+            data_agendada_dt = None
+            if data_agendada_str:
+                data_agendada_dt = datetime.strptime(data_agendada_str, '%Y-%m-%dT%H:%M')
+            
+            # Gerar código único para o convite
+            import uuid
+            codigo_convite = str(uuid.uuid4())[:8].upper()
+            
+            # Data de expiração (30 dias a partir de agora)
+            data_expiracao = datetime.now() + timedelta(days=30)
+            
+            # Criar convite
+            convite = ConvitePrestador(
+                cliente_id=session['user_id'],
+                codigo_convite=codigo_convite,
+                nome_prestador=nome_prestador,
+                servico_solicitado=servico_solicitado,
+                valor_estimado=valor_estimado_float,
+                data_agendada=data_agendada_dt,
+                data_expiracao=data_expiracao
+            )
+            
+            db.session.add(convite)
+            db.session.commit()
+            
+            flash(f'Convite criado com sucesso! Código: {codigo_convite}', 'success')
+            return redirect(url_for('cliente_ver_convite', codigo=codigo_convite))
+            
+        except Exception as e:
+            db.session.rollback()
+            flash('Erro ao criar convite. Verifique os dados informados.', 'error')
+            logging.error(f"Error creating invite: {e}")
+    
+    return render_template('cliente_criar_convite.html')
+
+@app.route('/cliente/convite/<codigo>')
+def cliente_ver_convite(codigo):
+    """Exibe detalhes do convite criado pelo cliente"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    convite = ConvitePrestador.query.filter_by(codigo_convite=codigo, cliente_id=session['user_id']).first_or_404()
+    
+    # Criar link completo do convite
+    link_convite = url_for('convite_prestador', codigo=codigo, _external=True)
+    
+    return render_template('cliente_ver_convite.html', convite=convite, link_convite=link_convite)
+
+@app.route('/cliente/convites')
+def cliente_listar_convites():
+    """Lista todos os convites criados pelo cliente"""
+    if 'user_id' not in session or session.get('user_type') not in ['cliente', 'dual']:
+        return redirect(url_for('login'))
+    
+    convites = ConvitePrestador.query.filter_by(cliente_id=session['user_id']).order_by(ConvitePrestador.created_at.desc()).all()
+    
+    return render_template('cliente_listar_convites.html', convites=convites)
 
 @app.route('/cliente')
 def cliente():
@@ -1254,6 +1346,105 @@ def admin_users():
     admin_users = AdminUser.query.order_by(AdminUser.created_at.desc()).all()
     
     return render_template('admin_users.html', users=users, admin_users=admin_users)
+
+@app.route('/admin/transacao/<int:transacao_id>')
+def admin_transacao_detalhes(transacao_id):
+    """Página de detalhes de uma transação específica com histórico completo"""
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+        
+    transacao = Transacao.query.get_or_404(transacao_id)
+    
+    # Buscar dados relacionados
+    ordem = transacao.ordem if transacao.ordem_id else None
+    usuario_origem = transacao.usuario_origem
+    usuario_destino = transacao.usuario_destino
+    admin_responsavel = transacao.admin_responsavel
+    
+    # Buscar histórico relacionado da ordem (se existir)
+    transacoes_relacionadas = []
+    if ordem:
+        transacoes_relacionadas = Transacao.query.filter_by(ordem_id=ordem.id).order_by(Transacao.created_at.desc()).all()
+    
+    # Buscar transações de tokens relacionadas (se aplicável)
+    transacoes_tokens = []
+    if usuario_origem:
+        transacoes_tokens.extend(TransacaoToken.query.filter_by(user_id=usuario_origem.id, ordem_id=transacao.ordem_id).all())
+    if usuario_destino and usuario_destino != usuario_origem:
+        transacoes_tokens.extend(TransacaoToken.query.filter_by(user_id=usuario_destino.id, ordem_id=transacao.ordem_id).all())
+    
+    transacoes_tokens = sorted(transacoes_tokens, key=lambda x: x.created_at, reverse=True)
+    
+    context = {
+        'transacao': transacao,
+        'ordem': ordem,
+        'usuario_origem': usuario_origem,
+        'usuario_destino': usuario_destino,
+        'admin_responsavel': admin_responsavel,
+        'transacoes_relacionadas': transacoes_relacionadas,
+        'transacoes_tokens': transacoes_tokens
+    }
+    
+    return render_template('admin_transacao_detalhes.html', **context)
+
+@app.route('/admin/transacoes')
+def admin_transacoes():
+    """Lista todas as transações com filtros e busca"""
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    # Parâmetros de filtro
+    tipo_filtro = request.args.get('tipo', 'todos')
+    status_filtro = request.args.get('status', 'todos')
+    busca = request.args.get('busca', '')
+    page = request.args.get('page', 1, type=int)
+    per_page = 25
+    
+    # Query base
+    query = Transacao.query
+    
+    # Aplicar filtros
+    if tipo_filtro != 'todos':
+        query = query.filter(Transacao.tipo == tipo_filtro)
+    
+    if status_filtro != 'todos':
+        query = query.filter(Transacao.status == status_filtro)
+    
+    # Aplicar busca
+    if busca:
+        query = query.filter(
+            db.or_(
+                Transacao.descricao.ilike(f'%{busca}%'),
+                Transacao.observacoes.ilike(f'%{busca}%'),
+                Transacao.id.like(f'%{busca}%')
+            )
+        )
+    
+    # Ordenar por mais recentes
+    query = query.order_by(Transacao.created_at.desc())
+    
+    # Paginar
+    transacoes_paginated = query.paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    
+    # Estatísticas rápidas
+    total_transacoes = Transacao.query.count()
+    transacoes_canceladas = Transacao.query.filter_by(status='cancelado').count()
+    valor_total = db.session.query(db.func.sum(Transacao.valor)).scalar() or 0
+    
+    stats = {
+        'total_transacoes': total_transacoes,
+        'transacoes_canceladas': transacoes_canceladas,
+        'valor_total': float(valor_total)
+    }
+    
+    return render_template('admin_transacoes.html', 
+                         transacoes=transacoes_paginated,
+                         stats=stats,
+                         tipo_filtro=tipo_filtro,
+                         status_filtro=status_filtro,
+                         busca=busca)
 
 @app.route('/admin/settings', methods=['GET', 'POST'])
 def admin_settings():

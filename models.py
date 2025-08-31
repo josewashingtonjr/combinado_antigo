@@ -263,7 +263,36 @@ class Transacao(db.Model):
     tipo = db.Column(db.Enum('escrow', 'pagamento', 'taxa', 'penalidade', 'rejeicao', name='transaction_types'), nullable=False)
     valor = db.Column(db.Numeric(10, 2), nullable=False)
     descricao = db.Column(db.Text)
+    status = db.Column(db.Enum('processando', 'concluido', 'cancelado', 'erro', name='transaction_status'), default='concluido')
+    usuario_origem_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)  # Quem iniciou/causou a transação
+    usuario_destino_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)  # Destinatário dos fundos
+    admin_responsavel_id = db.Column(db.Integer, db.ForeignKey('admin_users.id'), nullable=True)  # Admin responsável
+    observacoes = db.Column(db.Text, nullable=True)  # Observações adicionais
     created_at = db.Column(db.DateTime, default=datetime.now)
+    
+    # Relationships
+    usuario_origem = db.relationship('User', foreign_keys=[usuario_origem_id], backref='transacoes_enviadas')
+    usuario_destino = db.relationship('User', foreign_keys=[usuario_destino_id], backref='transacoes_recebidas')
+    admin_responsavel = db.relationship('AdminUser', foreign_keys=[admin_responsavel_id], backref='transacoes_administradas')
+    
+    def get_status_display(self):
+        status_map = {
+            'processando': 'Processando',
+            'concluido': 'Concluído',
+            'cancelado': 'Cancelado',
+            'erro': 'Erro'
+        }
+        return status_map.get(self.status, 'Desconhecido')
+    
+    def get_tipo_display(self):
+        tipo_map = {
+            'escrow': 'Bloqueio (Escrow)',
+            'pagamento': 'Pagamento',
+            'taxa': 'Taxa da Plataforma',
+            'penalidade': 'Penalidade',
+            'rejeicao': 'Rejeição'
+        }
+        return tipo_map.get(self.tipo, 'Desconhecido')
 
 class Configuracao(db.Model):
     __tablename__ = 'configuracoes'
@@ -294,6 +323,37 @@ class Configuracao(db.Model):
             db.session.add(config)
         db.session.commit()
         return config
+
+class ConvitePrestador(db.Model):
+    __tablename__ = 'convites_prestador'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    cliente_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    codigo_convite = db.Column(db.String(255), unique=True, nullable=False)
+    nome_prestador = db.Column(db.String(255), nullable=False)
+    servico_solicitado = db.Column(db.Text, nullable=False)
+    valor_estimado = db.Column(db.Numeric(10, 2), nullable=True)
+    data_agendada = db.Column(db.DateTime, nullable=True)
+    status = db.Column(db.Enum('ativo', 'usado', 'expirado', name='invite_status'), default='ativo')
+    prestador_cadastrado_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)  # ID do prestador que usou o convite
+    data_expiracao = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    
+    # Relationships
+    cliente = db.relationship('User', foreign_keys=[cliente_id], backref='convites_enviados')
+    prestador_cadastrado = db.relationship('User', foreign_keys=[prestador_cadastrado_id], backref='convites_utilizados')
+    
+    def is_valid(self):
+        """Verifica se o convite ainda é válido"""
+        return self.status == 'ativo' and self.data_expiracao > datetime.now()
+    
+    def get_status_display(self):
+        status_map = {
+            'ativo': 'Ativo',
+            'usado': 'Utilizado',
+            'expirado': 'Expirado'
+        }
+        return status_map.get(self.status, 'Desconhecido')
 
 class CarteiraToken(db.Model):
     __tablename__ = 'carteira_tokens'

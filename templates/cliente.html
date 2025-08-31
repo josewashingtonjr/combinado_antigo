@@ -146,6 +146,35 @@
         </div>
     </div>
     
+    <!-- Quick Actions -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm h-100 action-card">
+                <div class="card-body text-center p-4">
+                    <i class="fas fa-user-plus text-success mb-3" style="font-size: 3rem;"></i>
+                    <h5 class="card-title">Convidar Prestador</h5>
+                    <p class="card-text text-muted">Crie um convite personalizado para um prestador de serviço se cadastrar</p>
+                    <a href="{{ url_for('cliente_criar_convite') }}" class="btn btn-success">
+                        <i class="fas fa-envelope me-2"></i>Criar Convite
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm h-100 action-card">
+                <div class="card-body text-center p-4">
+                    <i class="fas fa-history text-info mb-3" style="font-size: 3rem;"></i>
+                    <h5 class="card-title">Meus Convites</h5>
+                    <p class="card-text text-muted">Veja o status dos convites enviados para prestadores</p>
+                    <a href="{{ url_for('cliente_listar_convites') }}" class="btn btn-info">
+                        <i class="fas fa-list me-2"></i>Ver Convites
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
     <!-- Pending Orders for Acceptance -->
     {% if pending_orders %}
     <div class="row mb-4">

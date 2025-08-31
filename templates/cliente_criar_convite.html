@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Criar Convite para Prestador - Cliente{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="d-flex align-items-center mb-4">
+                <a href="{{ url_for('cliente') }}" class="btn btn-outline-secondary me-3">
+                    <i class="fas fa-arrow-left"></i> Voltar
+                </a>
+                <h1 class="h3 mb-0">
+                    <i class="fas fa-user-plus me-2"></i>Convidar Prestador
+                </h1>
+            </div>
+            
+            <div class="card border-0 shadow-lg">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-envelope me-2"></i>Criar Convite Personalizado
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="alert alert-info mb-4">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Como funciona:</strong> Você criará um link especial que pode enviar para um prestador de serviço. 
+                        Quando ele acessar, verá as instruções de como se cadastrar na plataforma e aceitar seu trabalho.
+                    </div>
+                    
+                    <form method="POST">
+                        <div class="mb-3">
+                            <label for="nome_prestador" class="form-label fw-bold">
+                                <i class="fas fa-user me-2"></i>Nome do Prestador *
+                            </label>
+                            <input type="text" 
+                                   class="form-control form-control-lg" 
+                                   id="nome_prestador" 
+                                   name="nome_prestador" 
+                                   required
+                                   placeholder="Ex: João Silva, Empresa ABC, etc.">
+                            <small class="text-muted">Nome da pessoa ou empresa que você quer convidar</small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="servico_solicitado" class="form-label fw-bold">
+                                <i class="fas fa-tools me-2"></i>Descrição do Serviço *
+                            </label>
+                            <textarea class="form-control" 
+                                      id="servico_solicitado" 
+                                      name="servico_solicitado" 
+                                      rows="4" 
+                                      required
+                                      placeholder="Descreva detalhadamente o serviço que você precisa..."></textarea>
+                            <small class="text-muted">Seja específico para que o prestador entenda exatamente o que você precisa</small>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="valor_estimado" class="form-label fw-bold">
+                                        <i class="fas fa-dollar-sign me-2"></i>Valor Estimado (Opcional)
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">R$</span>
+                                        <input type="text" 
+                                               class="form-control" 
+                                               id="valor_estimado" 
+                                               name="valor_estimado"
+                                               placeholder="0,00"
+                                               onkeyup="formatCurrency(this)">
+                                    </div>
+                                    <small class="text-muted">Valor que você está disposto a pagar (opcional)</small>
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="data_agendada" class="form-label fw-bold">
+                                        <i class="fas fa-calendar me-2"></i>Data Preferida (Opcional)
+                                    </label>
+                                    <input type="datetime-local" 
+                                           class="form-control" 
+                                           id="data_agendada" 
+                                           name="data_agendada">
+                                    <small class="text-muted">Quando você gostaria que o serviço fosse realizado</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <hr class="my-4">
+                        
+                        <div class="text-center">
+                            <button type="submit" class="btn btn-primary btn-lg px-5">
+                                <i class="fas fa-magic me-2"></i>Criar Convite
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+            <div class="card border-0 shadow-sm mt-4">
+                <div class="card-body">
+                    <h6 class="card-title">
+                        <i class="fas fa-question-circle me-2"></i>Como usar o convite?
+                    </h6>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="text-center mb-3">
+                                <i class="fas fa-1 bg-primary text-white rounded-circle p-3 mb-2" style="width: 50px; height: 50px; line-height: 24px;"></i>
+                                <p class="small mb-0"><strong>Crie</strong> o convite com as informações do serviço</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center mb-3">
+                                <i class="fas fa-2 bg-success text-white rounded-circle p-3 mb-2" style="width: 50px; height: 50px; line-height: 24px;"></i>
+                                <p class="small mb-0"><strong>Compartilhe</strong> o link por WhatsApp, SMS ou e-mail</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center mb-3">
+                                <i class="fas fa-3 bg-info text-white rounded-circle p-3 mb-2" style="width: 50px; height: 50px; line-height: 24px;"></i>
+                                <p class="small mb-0"><strong>Aguarde</strong> o prestador se cadastrar e aceitar</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function formatCurrency(input) {
+    let value = input.value.replace(/\D/g, '');
+    value = (value / 100).toFixed(2) + '';
+    value = value.replace('.', ',');
+    value = value.replace(/(\d)(\d{3})(\d{3}),/g, '$1.$2.$3,');
+    value = value.replace(/(\d)(\d{3}),/g, '$1.$2,');
+    input.value = value;
+}
+</script>
+{% endblock %}

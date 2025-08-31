@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% block title %}Convite para Prestador - Combinado{% endblock %}
+
+{% block content %}
+<div class="hero-section bg-gradient-primary text-white py-5 mb-5">
+    <div class="container">
+        <div class="row justify-content-center text-center">
+            <div class="col-lg-8">
+                <i class="fas fa-handshake mb-4" style="font-size: 5rem; opacity: 0.9;"></i>
+                <h1 class="display-5 fw-bold mb-3">Você foi Convidado!</h1>
+                <p class="lead">{{ convite.cliente.nome }} gostaria que você prestasse um serviço através da plataforma Combinado</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <!-- Detalhes do Serviço -->
+            <div class="card border-0 shadow-lg mb-5">
+                <div class="card-header bg-primary text-white py-3">
+                    <h4 class="card-title mb-0">
+                        <i class="fas fa-briefcase me-2"></i>Detalhes do Serviço Solicitado
+                    </h4>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="mb-4">
+                                <label class="form-label fw-bold text-primary">Descrição Completa:</label>
+                                <div class="bg-light p-3 rounded border-start border-primary border-4">
+                                    <p class="mb-0 fs-5">{{ convite.servico_solicitado }}</p>
+                                </div>
+                            </div>
+                            
+                            {% if convite.data_agendada %}
+                            <div class="mb-3">
+                                <label class="form-label fw-bold text-primary">
+                                    <i class="fas fa-calendar me-2"></i>Data Preferida:
+                                </label>
+                                <p class="mb-0 fs-5">{{ convite.data_agendada.strftime('%d/%m/%Y às %H:%M') }}</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="card bg-light border-0 h-100">
+                                <div class="card-body text-center">
+                                    <h6 class="text-muted mb-3">INFORMAÇÕES DO CONVITE</h6>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">Cliente:</label>
+                                        <p class="mb-0 fs-5">{{ convite.cliente.nome }}</p>
+                                    </div>
+                                    
+                                    {% if convite.valor_estimado %}
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">Valor Estimado:</label>
+                                        <p class="mb-0 fs-4 text-success fw-bold">
+                                            R$ {{ "{:,.2f}".format(convite.valor_estimado) }}
+                                        </p>
+                                    </div>
+                                    {% endif %}
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">Código:</label>
+                                        <span class="badge bg-primary fs-6">{{ convite.codigo_convite }}</span>
+                                    </div>
+                                    
+                                    <div>
+                                        <label class="form-label fw-bold">Válido até:</label>
+                                        <p class="mb-0 small text-muted">{{ convite.data_expiracao.strftime('%d/%m/%Y %H:%M') }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Como Funciona -->
+            <div class="card border-0 shadow-sm mb-5">
+                <div class="card-header bg-success text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-info-circle me-2"></i>Como Funciona a Plataforma Combinado
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="text-center mb-4">
+                                <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" 
+                                     style="width: 60px; height: 60px;">
+                                    <i class="fas fa-shield-alt fs-3"></i>
+                                </div>
+                                <h6 class="fw-bold">Pagamento Garantido</h6>
+                                <p class="text-muted small">O cliente deposita o valor antes do serviço. Você só receberá após a confirmação.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="text-center mb-4">
+                                <div class="bg-success text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" 
+                                     style="width: 60px; height: 60px;">
+                                    <i class="fas fa-handshake fs-3"></i>
+                                </div>
+                                <h6 class="fw-bold">Contratos Inteligentes</h6>
+                                <p class="text-muted small">Acordos automáticos que protegem tanto você quanto o cliente durante todo o processo.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="text-center mb-4">
+                                <div class="bg-info text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" 
+                                     style="width: 60px; height: 60px;">
+                                    <i class="fas fa-star fs-3"></i>
+                                </div>
+                                <h6 class="fw-bold">Sistema de Avaliações</h6>
+                                <p class="text-muted small">Construa sua reputação através de avaliações de clientes satisfeitos.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Passos para Aceitar -->
+            <div class="card border-0 shadow-lg">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-clipboard-list me-2"></i>Passos para Aceitar este Convite
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="d-flex mb-4">
+                                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3" 
+                                     style="width: 40px; height: 40px; min-width: 40px;">
+                                    <span class="fw-bold">1</span>
+                                </div>
+                                <div>
+                                    <h6 class="fw-bold mb-2">Cadastre-se</h6>
+                                    <p class="text-muted small mb-0">Crie sua conta na plataforma Combinado com seus dados básicos.</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="d-flex mb-4">
+                                <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center me-3" 
+                                     style="width: 40px; height: 40px; min-width: 40px;">
+                                    <span class="fw-bold">2</span>
+                                </div>
+                                <div>
+                                    <h6 class="fw-bold mb-2">Aceite o Serviço</h6>
+                                    <p class="text-muted small mb-0">Confirme que pode realizar o serviço nas condições propostas.</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="d-flex mb-4">
+                                <div class="bg-info text-white rounded-circle d-flex align-items-center justify-content-center me-3" 
+                                     style="width: 40px; height: 40px; min-width: 40px;">
+                                    <span class="fw-bold">3</span>
+                                </div>
+                                <div>
+                                    <h6 class="fw-bold mb-2">Realize o Trabalho</h6>
+                                    <p class="text-muted small mb-0">Execute o serviço com qualidade e receba o pagamento garantido.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center mt-4">
+                        <a href="{{ url_for('register') }}?convite={{ convite.codigo_convite }}" class="btn btn-primary btn-lg px-5 py-3">
+                            <i class="fas fa-user-plus me-2"></i>Começar Agora - Cadastrar na Plataforma
+                        </a>
+                        
+                        <p class="text-muted small mt-3 mb-0">
+                            Já tem conta? <a href="{{ url_for('login') }}?convite={{ convite.codigo_convite }}">Faça login aqui</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.hero-section {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    position: relative;
+}
+
+.hero-section::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.1);
+}
+
+.hero-section .container {
+    position: relative;
+    z-index: 1;
+}
+
+.card {
+    transition: transform 0.2s ease-in-out;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+}
+</style>
+{% endblock %}

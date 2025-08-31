@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Meus Convites - Cliente{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex align-items-center justify-content-between mb-4">
+                <div class="d-flex align-items-center">
+                    <a href="{{ url_for('cliente') }}" class="btn btn-outline-secondary me-3">
+                        <i class="fas fa-arrow-left"></i> Voltar
+                    </a>
+                    <h1 class="h3 mb-0">
+                        <i class="fas fa-envelope-open me-2"></i>Meus Convites
+                    </h1>
+                </div>
+                <a href="{{ url_for('cliente_criar_convite') }}" class="btn btn-success">
+                    <i class="fas fa-plus me-2"></i>Novo Convite
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    {% if convites %}
+    <div class="row g-4">
+        {% for convite in convites %}
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold">Convite {{ convite.codigo_convite }}</h6>
+                    {% if convite.status == 'ativo' and convite.is_valid() %}
+                        <span class="badge bg-success">Ativo</span>
+                    {% elif convite.status == 'usado' %}
+                        <span class="badge bg-primary">Utilizado</span>
+                    {% elif convite.status == 'expirado' or not convite.is_valid() %}
+                        <span class="badge bg-danger">Expirado</span>
+                    {% else %}
+                        <span class="badge bg-secondary">{{ convite.get_status_display() }}</span>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-8">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold text-muted small">PRESTADOR CONVIDADO</label>
+                                <p class="mb-0">{{ convite.nome_prestador }}</p>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label fw-bold text-muted small">SERVIÇO</label>
+                                <p class="mb-0">{{ convite.servico_solicitado[:100] }}{% if convite.servico_solicitado|length > 100 %}...{% endif %}</p>
+                            </div>
+                            
+                            {% if convite.valor_estimado %}
+                            <div class="mb-3">
+                                <label class="form-label fw-bold text-muted small">VALOR ESTIMADO</label>
+                                <p class="mb-0 text-success fw-bold">R$ {{ "{:,.2f}".format(convite.valor_estimado) }}</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-4 text-end">
+                            <div class="mb-2">
+                                <small class="text-muted">Criado em</small><br>
+                                <small>{{ convite.created_at.strftime('%d/%m/%Y') }}</small>
+                            </div>
+                            
+                            <div class="mb-2">
+                                <small class="text-muted">Expira em</small><br>
+                                <small>{{ convite.data_expiracao.strftime('%d/%m/%Y') }}</small>
+                            </div>
+                            
+                            {% if convite.data_agendada %}
+                            <div class="mb-2">
+                                <small class="text-muted">Data preferida</small><br>
+                                <small>{{ convite.data_agendada.strftime('%d/%m/%Y %H:%M') }}</small>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    {% if convite.prestador_cadastrado %}
+                    <div class="alert alert-success border-0 mb-3">
+                        <i class="fas fa-check-circle me-2"></i>
+                        <strong>Convite utilizado!</strong><br>
+                        Prestador cadastrado: {{ convite.prestador_cadastrado.nome }}
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="card-footer bg-transparent">
+                    <div class="d-flex gap-2">
+                        <a href="{{ url_for('cliente_ver_convite', codigo=convite.codigo_convite) }}" 
+                           class="btn btn-outline-primary btn-sm flex-fill">
+                            <i class="fas fa-eye me-1"></i>Ver Detalhes
+                        </a>
+                        
+                        {% if convite.is_valid() %}
+                        <button class="btn btn-outline-success btn-sm" 
+                                onclick="copyInviteLink('{{ url_for('convite_prestador', codigo=convite.codigo_convite, _external=True) }}')">
+                            <i class="fas fa-copy me-1"></i>Copiar Link
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <!-- Estatísticas -->
+    <div class="row mt-5">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h6 class="mb-0">Estatísticas dos Convites</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3">
+                            <div class="mb-2">
+                                <h4 class="text-primary mb-1">{{ convites|length }}</h4>
+                                <small class="text-muted">Total de Convites</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-2">
+                                <h4 class="text-success mb-1">{{ convites|selectattr("status", "equalto", "ativo")|list|length }}</h4>
+                                <small class="text-muted">Ativos</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-2">
+                                <h4 class="text-info mb-1">{{ convites|selectattr("status", "equalto", "usado")|list|length }}</h4>
+                                <small class="text-muted">Utilizados</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-2">
+                                <h4 class="text-danger mb-1">{{ convites|selectattr("status", "equalto", "expirado")|list|length }}</h4>
+                                <small class="text-muted">Expirados</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    {% else %}
+    <div class="row">
+        <div class="col-12">
+            <div class="text-center py-5">
+                <i class="fas fa-envelope text-muted mb-4" style="font-size: 5rem; opacity: 0.3;"></i>
+                <h4 class="text-muted mb-3">Nenhum convite criado ainda</h4>
+                <p class="text-muted mb-4">Crie seu primeiro convite para convidar prestadores a se cadastrar na plataforma</p>
+                <a href="{{ url_for('cliente_criar_convite') }}" class="btn btn-success btn-lg">
+                    <i class="fas fa-envelope me-2"></i>Criar Primeiro Convite
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function copyInviteLink(link) {
+    navigator.clipboard.writeText(link).then(function() {
+        // Feedback visual
+        const button = event.target.closest('button');
+        const originalHTML = button.innerHTML;
+        button.innerHTML = '<i class="fas fa-check me-1"></i>Copiado!';
+        button.classList.add('btn-success');
+        button.classList.remove('btn-outline-success');
+        
+        setTimeout(function() {
+            button.innerHTML = originalHTML;
+            button.classList.add('btn-outline-success');
+            button.classList.remove('btn-success');
+        }, 2000);
+    });
+}
+</script>
+{% endblock %}
