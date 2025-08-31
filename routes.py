@@ -1732,6 +1732,16 @@ def admin_criar_tokens():
         )
         db.session.add(transacao)
         
+        # Create specific token transaction record for audit trail
+        transacao_token = TransacaoToken(
+            user_id=admin_user.id,
+            tipo='criacao_admin',
+            quantidade=quantidade,
+            descricao=f'Criação de tokens pelo administrador: {descricao}',
+            admin_id=admin_id
+        )
+        db.session.add(transacao_token)
+        
         db.session.commit()
         
         flash(f'✓ {quantidade:,.0f} tokens criados e adicionados à carteira administrativa!', 'success')

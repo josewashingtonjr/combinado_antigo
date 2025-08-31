@@ -307,10 +307,11 @@ class TransacaoToken(db.Model):
     
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    tipo = db.Column(db.Enum('credito', 'debito', 'compra', 'saque', 'multa', 'bonus', name='token_transaction_types'), nullable=False)
+    tipo = db.Column(db.Enum('credito', 'debito', 'compra', 'saque', 'multa', 'bonus', 'criacao_admin', name='token_transaction_types'), nullable=False)
     quantidade = db.Column(db.Numeric(15, 2), nullable=False)
     descricao = db.Column(db.Text)
     ordem_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=True)  # Link to service order if applicable
+    admin_id = db.Column(db.Integer, db.ForeignKey('admin_users.id'), nullable=True)  # Admin who created the tokens
     created_at = db.Column(db.DateTime, default=datetime.now)
     
     # Relationships

@@ -99,7 +99,72 @@
                     </h5>
                 </div>
                 <div class="card-body">
-                    {% if transacoes %}
+                    <!-- Transações Específicas de Tokens -->
+                    {% if transacoes_tokens %}
+                        <h6 class="text-primary mb-3"><i class="fas fa-coins me-2"></i>Transações de Tokens</h6>
+                        <div class="table-responsive mb-4">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Tipo</th>
+                                        <th>Quantidade</th>
+                                        <th>Usuário</th>
+                                        <th>Admin</th>
+                                        <th>Descrição</th>
+                                        <th>Data</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for transacao in transacoes_tokens %}
+                                    <tr>
+                                        <td class="fw-bold">#{{ transacao.id }}</td>
+                                        <td>
+                                            {% if transacao.tipo == 'criacao_admin' %}
+                                                <span class="badge bg-warning">
+                                                    <i class="fas fa-plus-circle me-1"></i>Criação Admin
+                                                </span>
+                                            {% elif transacao.tipo == 'compra' %}
+                                                <span class="badge bg-success">Compra</span>
+                                            {% elif transacao.tipo == 'credito' %}
+                                                <span class="badge bg-primary">Crédito</span>
+                                            {% elif transacao.tipo == 'debito' %}
+                                                <span class="badge bg-danger">Débito</span>
+                                            {% elif transacao.tipo == 'multa' %}
+                                                <span class="badge bg-dark">Multa</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">{{ transacao.tipo.title() }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="fw-bold text-success">{{ "{:,.0f}".format(transacao.quantidade or 0) }} TC</td>
+                                        <td>
+                                            {% if transacao.user %}
+                                                <i class="fas fa-user text-primary me-1"></i>
+                                                {{ transacao.user.nome or transacao.user.email }}
+                                            {% else %}
+                                                <span class="text-muted">Sistema</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if transacao.admin_id %}
+                                                <i class="fas fa-user-shield text-warning me-1"></i>
+                                                Admin #{{ transacao.admin_id }}
+                                            {% else %}
+                                                <span class="text-muted">-</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ transacao.descricao[:50] }}{% if transacao.descricao|length > 50 %}...{% endif %}</td>
+                                        <td>{{ transacao.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% endif %}
+                    
+                    <!-- Transações Gerais -->
+                    {% if transacoes_gerais %}
+                        <h6 class="text-info mb-3"><i class="fas fa-exchange-alt me-2"></i>Transações Gerais</h6>
                         <div class="table-responsive">
                             <table class="table table-hover">
                                 <thead class="table-light">
@@ -107,14 +172,13 @@
                                         <th>ID</th>
                                         <th>Tipo</th>
                                         <th>Valor</th>
-                                        <th>Usuário</th>
                                         <th>Descrição</th>
                                         <th>Status</th>
                                         <th>Data</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {% for transacao in transacoes %}
+                                    {% for transacao in transacoes_gerais %}
                                     <tr>
                                         <td class="fw-bold">#{{ transacao.id }}</td>
                                         <td>
@@ -131,15 +195,7 @@
                                             {% endif %}
                                         </td>
                                         <td class="fw-bold text-success">{{ "{:,.2f}".format(transacao.valor or 0) }} TC</td>
-                                        <td>
-                                            {% if transacao.user_id %}
-                                                <i class="fas fa-user text-primary me-1"></i>
-                                                Usuário #{{ transacao.user_id }}
-                                            {% else %}
-                                                <span class="text-muted">Sistema</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>{{ transacao.descricao[:50] }}{% if transacao.descricao|length > 50 %}...{% endif %}</td>
+                                        <td>{{ transacao.descricao[:60] }}{% if transacao.descricao|length > 60 %}...{% endif %}</td>
                                         <td>
                                             <span class="badge bg-success">Concluído</span>
                                         </td>
@@ -149,7 +205,9 @@
                                 </tbody>
                             </table>
                         </div>
-                    {% else %}
+                    {% endif %}
+                    
+                    {% if not transacoes_tokens and not transacoes_gerais %}
                         <div class="text-center py-5">
                             <i class="fas fa-coins text-muted mb-3" style="font-size: 4rem;"></i>
                             <h5 class="text-muted">Nenhuma transação encontrada</h5>
