@@ -20,7 +20,7 @@
                 <div class="card-body p-4">
                     <div class="input-group input-group-lg mb-3">
                         <input type="text" class="form-control" id="linkConvite" value="{{ link_convite }}" readonly>
-                        <button class="btn btn-primary" type="button" onclick="copyToClipboard(event)">
+                        <button class="btn btn-primary" type="button" onclick="copyLinkFromInput(this)">
                             <i class="fas fa-copy"></i> Copiar
                         </button>
                     </div>
@@ -113,20 +113,19 @@
 </div>
 
 <script>
-function copyToClipboard(event) {
+function copyLinkFromInput(button) {
     const linkInput = document.getElementById('linkConvite');
     const linkValue = linkInput.value;
-    const button = event.target.closest('button');
     
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(linkValue).then(function() {
             showCopySuccess(button);
         }).catch(function(err) {
             console.error('Erro ao copiar:', err);
-            fallbackCopy(linkInput, button);
+            fallbackCopyInput(linkInput, button);
         });
     } else {
-        fallbackCopy(linkInput, button);
+        fallbackCopyInput(linkInput, button);
     }
 }
 
@@ -143,19 +142,19 @@ function showCopySuccess(button) {
     }, 2000);
 }
 
-function fallbackCopy(linkInput, button) {
+function fallbackCopyInput(linkInput, button) {
     linkInput.select();
-    linkInput.setSelectionRange(0, 99999); // Para mobile
+    linkInput.setSelectionRange(0, 99999);
     
     try {
         const successful = document.execCommand('copy');
         if (successful) {
             showCopySuccess(button);
         } else {
-            alert('Não foi possível copiar automaticamente. Copie o link manualmente:\n' + linkInput.value);
+            alert('Link: ' + linkInput.value);
         }
     } catch (err) {
-        alert('Não foi possível copiar automaticamente. Copie o link manualmente:\n' + linkInput.value);
+        alert('Link: ' + linkInput.value);
     }
 }
 </script>

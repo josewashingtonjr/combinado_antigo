@@ -96,7 +96,8 @@
                         
                         {% if convite.is_valid() %}
                         <button class="btn btn-outline-success btn-sm" 
-                                onclick="copyInviteLink(event, '{{ url_for('convite_prestador', codigo=convite.codigo_convite, _external=True) }}')">
+                                data-link="{{ url_for('convite_prestador', codigo=convite.codigo_convite, _external=True) }}"
+                                onclick="copyLink(this)">
                             <i class="fas fa-copy me-1"></i>Copiar Link
                         </button>
                         {% endif %}
@@ -163,22 +164,22 @@
 </div>
 
 <script>
-function copyInviteLink(event, link) {
-    const button = event.target.closest('button');
+function copyLink(button) {
+    const link = button.getAttribute('data-link');
     
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(link).then(function() {
-            showCopySuccessInList(button);
+            showSuccess(button);
         }).catch(function(err) {
             console.error('Erro ao copiar:', err);
-            fallbackCopyTextToClipboard(link, button);
+            fallbackCopy(link, button);
         });
     } else {
-        fallbackCopyTextToClipboard(link, button);
+        fallbackCopy(link, button);
     }
 }
 
-function showCopySuccessInList(button) {
+function showSuccess(button) {
     const originalHTML = button.innerHTML;
     button.innerHTML = '<i class="fas fa-check me-1"></i>Copiado!';
     button.classList.add('btn-success');
@@ -191,28 +192,24 @@ function showCopySuccessInList(button) {
     }, 2000);
 }
 
-function fallbackCopyTextToClipboard(text, button) {
+function fallbackCopy(text, button) {
     const textArea = document.createElement("textarea");
     textArea.value = text;
-    
-    // Avoid scrolling to bottom
-    textArea.style.top = "0";
-    textArea.style.left = "0";
     textArea.style.position = "fixed";
+    textArea.style.opacity = "0";
 
     document.body.appendChild(textArea);
-    textArea.focus();
     textArea.select();
 
     try {
         const successful = document.execCommand('copy');
         if (successful) {
-            showCopySuccessInList(button);
+            showSuccess(button);
         } else {
-            alert('Não foi possível copiar automaticamente. Copie o link manualmente:\n' + text);
+            alert('Link: ' + text);
         }
     } catch (err) {
-        alert('Não foi possível copiar automaticamente. Copie o link manualmente:\n' + text);
+        alert('Link: ' + text);
     }
 
     document.body.removeChild(textArea);
