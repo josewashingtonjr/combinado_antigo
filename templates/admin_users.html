@@ -60,7 +60,7 @@
                                                 <span class="badge bg-info">{{ user.user_type|title }}</span>
                                             {% endif %}
                                         </td>
-                                        <td>{{ user.created_at.strftime('%d/%m/%Y') }}</td>
+                                        <td>{{ user.created_at.strftime('%d/%m/%Y') if user.created_at else 'N/A' }}</td>
                                         <td>
                                             {% if user.active %}
                                                 <span class="badge bg-success">Ativo</span>
