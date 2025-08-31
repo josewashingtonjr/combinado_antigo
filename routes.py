@@ -52,7 +52,7 @@ with app.app_context():
 def check_session_timeout():
     """Check if user session has expired due to inactivity"""
     # Skip timeout check for static files and login/logout routes
-    if request.endpoint in ['static', 'login', 'admin_login', 'logout', 'admin_logout', 'index']:
+    if request.endpoint in ['static', 'login', 'admin_login', 'logout', 'admin_logout', 'index', 'buy_tokens', 'withdraw_tokens', 'editar_os', 'excluir_os']:
         return
     
     # Check for user session timeout
@@ -455,8 +455,16 @@ def criar_os():
 
 @app.route('/editar_os/<int:id>', methods=['GET', 'POST'])
 def editar_os(id):
-    if 'user_id' not in session or session.get('user_type') != 'prestador':
+    if 'user_id' not in session:
         return redirect(url_for('login'))
+    
+    # Check current role instead of user_type for role-switching support
+    user = User.query.get(session['user_id'])
+    current_role = session.get('current_role', user.user_type)
+    
+    if current_role != 'prestador':
+        flash('Você precisa estar no papel de Prestador para editar ordens', 'warning')
+        return redirect(url_for('cliente'))
     
     ordem = OrdemServico.query.get_or_404(id)
     
@@ -490,8 +498,16 @@ def editar_os(id):
 
 @app.route('/excluir_os', methods=['POST'])
 def excluir_os():
-    if 'user_id' not in session or session.get('user_type') != 'prestador':
+    if 'user_id' not in session:
         return redirect(url_for('login'))
+    
+    # Check current role instead of user_type for role-switching support
+    user = User.query.get(session['user_id'])
+    current_role = session.get('current_role', user.user_type)
+    
+    if current_role != 'prestador':
+        flash('Você precisa estar no papel de Prestador para excluir ordens', 'warning')
+        return redirect(url_for('cliente'))
     
     ordem_id = request.form.get('ordem_id')
     ordem = OrdemServico.query.get_or_404(ordem_id)
@@ -1312,8 +1328,16 @@ def admin_delete_user():
 
 @app.route('/delete_prestador_account', methods=['POST'])
 def delete_prestador_account():
-    if 'user_id' not in session or session.get('user_type') != 'prestador':
+    if 'user_id' not in session:
         return redirect(url_for('login'))
+    
+    # Check current role instead of user_type for role-switching support
+    user = User.query.get(session['user_id'])
+    current_role = session.get('current_role', user.user_type)
+    
+    if current_role != 'prestador':
+        flash('Você precisa estar no papel de Prestador para excluir sua conta', 'warning')
+        return redirect(url_for('cliente'))
     
     user_id = session['user_id']
     
@@ -1656,8 +1680,16 @@ def admin_resolver_disputa():
 
 @app.route('/buy_tokens', methods=['POST'])
 def buy_tokens():
-    if 'user_id' not in session or session.get('user_type') != 'prestador':
+    if 'user_id' not in session:
         return redirect(url_for('login'))
+    
+    # Check current role instead of user_type for role-switching support
+    user = User.query.get(session['user_id'])
+    current_role = session.get('current_role', user.user_type)
+    
+    if current_role != 'prestador':
+        flash('Você precisa estar no papel de Prestador para comprar tokens', 'warning')
+        return redirect(url_for('cliente'))
     
     user_id = session['user_id']
     token_amount = request.form.get('token_amount')
@@ -1685,8 +1717,16 @@ def buy_tokens():
 
 @app.route('/withdraw_tokens', methods=['POST'])
 def withdraw_tokens():
-    if 'user_id' not in session or session.get('user_type') != 'prestador':
+    if 'user_id' not in session:
         return redirect(url_for('login'))
+    
+    # Check current role instead of user_type for role-switching support
+    user = User.query.get(session['user_id'])
+    current_role = session.get('current_role', user.user_type)
+    
+    if current_role != 'prestador':
+        flash('Você precisa estar no papel de Prestador para sacar tokens', 'warning')
+        return redirect(url_for('cliente'))
     
     user_id = session['user_id']
     withdraw_amount = request.form.get('withdraw_amount')
