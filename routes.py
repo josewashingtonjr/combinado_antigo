@@ -750,7 +750,7 @@ def process_order_acceptance():
         ordem = OrdemServico.query.get(order_id)
         cliente = User.query.get(session['user_id'])
         prestador = User.query.get(ordem.prestador_id)
-        admin = AdminUser.query.filter_by(papel='super_admin').first()
+        admin = AdminUser.query.filter_by(papel='admin').first()
         
         if not ordem or not cliente:
             flash('Erro ao processar ordem', 'error')
@@ -969,7 +969,7 @@ def confirmar_servico():
                 ordem.valor_recebido = float(ordem.valor) - valor_taxa_servico
                 
                 # Credit service fee to admin wallet
-                admin = AdminUser.query.filter_by(papel='super_admin').first()
+                admin = AdminUser.query.filter_by(papel='admin').first()
                 if admin:
                     admin_user = User.query.filter_by(email=admin.email).first()
                     if admin_user:
@@ -1834,7 +1834,7 @@ def admin_resolver_disputa():
                     )
                 
                 # Credit service fee to admin wallet
-                admin = AdminUser.query.filter_by(papel='super_admin').first()
+                admin = AdminUser.query.filter_by(papel='admin').first()
                 if admin:
                     admin_user = User.query.filter_by(email=admin.email).first()
                     if admin_user:
@@ -1883,7 +1883,7 @@ def admin_resolver_disputa():
                 )
                 
                 # Credit penalty tokens to admin wallet
-                admin = AdminUser.query.filter_by(papel='super_admin').first()
+                admin = AdminUser.query.filter_by(papel='admin').first()
                 if admin:
                     admin_user = User.query.filter_by(email=admin.email).first()
                     if admin_user:
