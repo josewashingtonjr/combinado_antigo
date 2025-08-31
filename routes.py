@@ -1940,7 +1940,7 @@ def buy_tokens():
         user = User.query.get(user_id)
         
         # Get admin user to check token availability
-        admin = AdminUser.query.filter_by(papel='super_admin').first()
+        admin = AdminUser.query.filter_by(papel='admin').first()
         if not admin:
             flash('Erro do sistema: administrador não encontrado', 'error')
             if current_role == 'prestador':
