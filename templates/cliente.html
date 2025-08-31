@@ -106,10 +106,18 @@
                                                 <span class="badge bg-warning">Aguardando Serviço</span>
                                             {% elif order.status == 'garantido' %}
                                                 <span class="badge bg-primary">Pagamento Garantido</span>
+                                            {% elif order.status == 'aguardando_confirmacao_cliente' %}
+                                                <span class="badge bg-info">Aguardando Confirmação</span>
                                             {% elif order.status == 'finalizado' %}
                                                 <span class="badge bg-success">Finalizado</span>
+                                            {% elif order.status == 'contestado' %}
+                                                <span class="badge bg-warning">Contestado</span>
+                                            {% elif order.status == 'em_mediacao' %}
+                                                <span class="badge bg-secondary">Em Mediação</span>
                                             {% elif order.status == 'cancelado' %}
                                                 <span class="badge bg-danger">Cancelado</span>
+                                            {% else %}
+                                                <span class="badge bg-light text-dark">{{ order.status.title() }}</span>
                                             {% endif %}
                                         </td>
                                         <td>
@@ -186,7 +194,7 @@
         <div class="modal fade" id="confirmModal{{ order.id }}" tabindex="-1">
             <div class="modal-dialog">
                 <div class="modal-content">
-                    <form method="post" action="{{ url_for('confirmar_ordem') }}">
+                    <form method="post" action="{{ url_for('confirmar_servico') }}">
                         <div class="modal-header">
                             <h5 class="modal-title">Confirmar Serviço #{{ order.id }}</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -230,7 +238,7 @@
         <div class="modal fade" id="contestModal{{ order.id }}" tabindex="-1">
             <div class="modal-dialog">
                 <div class="modal-content">
-                    <form method="post" action="{{ url_for('contestar_ordem') }}">
+                    <form method="post" action="{{ url_for('contestar_servico') }}">
                         <div class="modal-header">
                             <h5 class="modal-title text-warning">Contestar Serviço #{{ order.id }}</h5>
                             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
