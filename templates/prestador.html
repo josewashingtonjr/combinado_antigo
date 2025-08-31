@@ -140,10 +140,13 @@
                         <div class="col-md-4 text-end">
                             <div class="btn-group btn-group-sm">
                                 <button class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#buyTokensModal">
-                                    <i class="fas fa-plus me-1"></i>Comprar Tokens
+                                    <i class="fas fa-plus me-1"></i>Comprar
                                 </button>
                                 <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#withdrawTokensModal">
-                                    <i class="fas fa-money-bill-wave me-1"></i>Sacar Tokens
+                                    <i class="fas fa-money-bill-wave me-1"></i>Sacar
+                                </button>
+                                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#tokenHistoryModal">
+                                    <i class="fas fa-history me-1"></i>Histórico
                                 </button>
                             </div>
                         </div>
@@ -519,5 +522,80 @@ document.getElementById('withdraw_amount').addEventListener('input', function() 
     document.getElementById('totalToReceive').textContent = amount.toFixed(2);
 });
 </script>
+
+<!-- Token History Modal -->
+<div class="modal fade" id="tokenHistoryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-history me-2"></i>Histórico de Tokens
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                {% if token_transactions %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Tipo</th>
+                                    <th>Descrição</th>
+                                    <th>OS</th>
+                                    <th class="text-end">Quantidade</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for transacao in token_transactions %}
+                                <tr>
+                                    <td>
+                                        <small>{{ transacao.data_criacao.strftime('%d/%m/%y %H:%M') }}</small>
+                                    </td>
+                                    <td>
+                                        {% if transacao.tipo == 'credito' %}
+                                            <span class="badge bg-success">
+                                                <i class="fas fa-plus me-1"></i>Crédito
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-danger">
+                                                <i class="fas fa-minus me-1"></i>Débito
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <small>{{ transacao.descricao|truncate(40) }}</small>
+                                    </td>
+                                    <td>
+                                        {% if transacao.ordem_id %}
+                                            <small class="text-muted">#{{ transacao.ordem_id }}</small>
+                                        {% else %}
+                                            <small class="text-muted">-</small>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">
+                                        <span class="{{ 'text-success' if transacao.tipo == 'credito' else 'text-danger' }}">
+                                            {{ '+' if transacao.tipo == 'credito' else '-' }}{{ "%.2f"|format(transacao.quantidade) }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-history fa-3x text-muted mb-3"></i>
+                        <h6 class="text-muted">Nenhuma transação encontrada</h6>
+                        <small class="text-muted">Suas transações de tokens aparecerão aqui</small>
+                    </div>
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 {% endblock %}

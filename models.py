@@ -39,7 +39,7 @@ class User(db.Model):
         carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
         return carteira.saldo if carteira else 0.0
     
-    def add_tokens(self, quantidade, descricao=""):
+    def add_tokens(self, quantidade, descricao="", ordem_id=None):
         """Add tokens to user's wallet"""
         carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
         if not carteira:
@@ -53,13 +53,14 @@ class User(db.Model):
             user_id=self.id,
             tipo='credito',
             quantidade=quantidade,
-            descricao=descricao or f'Crédito de {quantidade} tokens'
+            descricao=descricao or f'Crédito de {quantidade} tokens',
+            ordem_id=ordem_id
         )
         db.session.add(transacao)
         db.session.commit()
         return carteira.saldo
     
-    def remove_tokens(self, quantidade, descricao=""):
+    def remove_tokens(self, quantidade, descricao="", ordem_id=None):
         """Remove tokens from user's wallet"""
         carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
         if not carteira or carteira.saldo < quantidade:
@@ -72,7 +73,8 @@ class User(db.Model):
             user_id=self.id,
             tipo='debito',
             quantidade=quantidade,
-            descricao=descricao or f'Débito de {quantidade} tokens'
+            descricao=descricao or f'Débito de {quantidade} tokens',
+            ordem_id=ordem_id
         )
         db.session.add(transacao)
         db.session.commit()

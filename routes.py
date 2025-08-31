@@ -202,7 +202,12 @@ def prestador():
     # Token information
     saldo_tokens = user.get_saldo_tokens()
     
-    return render_template('prestador.html', orders=orders, user=user, financial_data=financial_data, saldo_tokens=saldo_tokens)
+    # Get recent token transactions (last 20)
+    token_transactions = TransacaoToken.query.filter_by(user_id=user.id)\
+        .order_by(TransacaoToken.data_criacao.desc()).limit(20).all()
+    
+    return render_template('prestador.html', orders=orders, user=user, financial_data=financial_data, 
+                         saldo_tokens=saldo_tokens, token_transactions=token_transactions)
 
 @app.route('/cliente')
 def cliente():
@@ -410,18 +415,32 @@ def aceitar_os():
                 else:
                     logging.error(f"Failed to accept contract: {message}")
             
+            # Convert PIX payment to tokens for prestador
+            prestador = User.query.get(ordem.prestador_id)
+            if prestador:
+                # Add tokens to prestador's wallet (1:1 ratio with payment value)
+                valor_tokens = float(ordem.valor)
+                prestador.add_tokens(
+                    valor_tokens, 
+                    f'Pagamento recebido da OS #{ordem.id} - {ordem.descricao[:50]}',
+                    ordem.id
+                )
+                
+                # Update order status to reflect token payment
+                ordem.status = 'garantido'  # Payment guaranteed as tokens
+            
             # Create escrow transaction (simulated)
             transacao = Transacao(
                 ordem_id=ordem.id,
                 tipo='escrow',
                 valor=ordem.valor,
-                descricao='Valor garantido pelo cliente'
+                descricao='Valor convertido em Tokens Combinado para o prestador'
             )
             
             db.session.add(transacao)
             db.session.commit()
             
-            flash('Ordem de Serviço aceita! O pagamento foi garantido.', 'success')
+            flash(f'Ordem de Serviço aceita! O prestador recebeu {valor_tokens:.2f} Tokens Combinado.', 'success')
             
             # Auto-login client if not logged in
             if 'user_id' not in session:
@@ -476,37 +495,47 @@ def finalizar_servico():
         if ordem:
             ordem.status = 'finalizado'
             
-            # Calculate and save financial information
+            # Calculate platform fees from tokens (tokens already credited when client paid)
             taxa_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
             taxa_transacao = float(taxa_config.valor) / 100 if taxa_config else 0.035
-            valor_taxa = float(ordem.valor) * taxa_transacao
-            valor_prestador = float(ordem.valor) - valor_taxa
+            valor_taxa_tokens = float(ordem.valor) * taxa_transacao
             
-            # Update order with financial data
-            ordem.taxa_paga = valor_taxa
-            ordem.valor_recebido = valor_prestador
+            # Remove platform fee from prestador's tokens
+            prestador = User.query.get(ordem.prestador_id)
+            if prestador and prestador.has_sufficient_tokens(valor_taxa_tokens):
+                prestador.remove_tokens(
+                    valor_taxa_tokens, 
+                    f'Taxa da plataforma - OS #{ordem.id}',
+                    ordem.id
+                )
+                
+                # Update order with financial data
+                ordem.taxa_paga = valor_taxa_tokens
+                ordem.valor_recebido = float(ordem.valor) - valor_taxa_tokens
+                
+                # Fee transaction record
+                transacao_taxa = Transacao(
+                    ordem_id=ordem.id,
+                    tipo='taxa',
+                    valor=valor_taxa_tokens,
+                    descricao='Taxa da plataforma (deduzida dos tokens)'
+                )
+                db.session.add(transacao_taxa)
+                
+                flash(f'Serviço finalizado! Taxa de R$ {valor_taxa_tokens:.2f} deduzida dos seus tokens.', 'success')
+            else:
+                flash('Erro: Tokens insuficientes para taxa da plataforma. Finalize o serviço após adquirir mais tokens.', 'error')
+                return redirect(url_for('prestador'))
             
-            # Payment transaction
-            transacao_pagamento = Transacao(
+            # Service completion transaction
+            transacao_finalizacao = Transacao(
                 ordem_id=ordem.id,
                 tipo='pagamento',
-                valor=valor_prestador,
-                descricao='Pagamento ao prestador'
+                valor=ordem.valor_recebido or float(ordem.valor) - valor_taxa_tokens,
+                descricao='Serviço finalizado - tokens mantidos'
             )
-            
-            # Fee transaction
-            transacao_taxa = Transacao(
-                ordem_id=ordem.id,
-                tipo='taxa',
-                valor=valor_taxa,
-                descricao='Taxa da plataforma'
-            )
-            
-            db.session.add(transacao_pagamento)
-            db.session.add(transacao_taxa)
+            db.session.add(transacao_finalizacao)
             db.session.commit()
-            
-            flash('Serviço finalizado com sucesso!', 'success')
     except Exception as e:
         db.session.rollback()
         flash('Erro ao finalizar serviço', 'error')
