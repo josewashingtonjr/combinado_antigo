@@ -10,7 +10,7 @@ class User(db.Model):
     email = db.Column(db.String(255), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     phone = db.Column(db.String(20))
-    user_type = db.Column(db.Enum('admin', 'prestador', 'cliente', name='user_types'), nullable=False)
+    user_type = db.Column(db.Enum('admin', 'prestador', 'cliente', 'dual', name='user_types'), nullable=False)
     nome = db.Column(db.String(255), nullable=False)
     chave_pix = db.Column(db.String(255), nullable=True)  # Chave PIX para prestadores
     created_at = db.Column(db.DateTime, default=datetime.now)
@@ -30,10 +30,19 @@ class User(db.Model):
         return self.user_type == 'admin'
     
     def is_prestador(self):
-        return self.user_type == 'prestador'
+        return self.user_type in ['prestador', 'dual']
     
     def is_cliente(self):
-        return self.user_type == 'cliente'
+        return self.user_type in ['cliente', 'dual']
+    
+    def is_dual(self):
+        return self.user_type == 'dual'
+    
+    def can_be_prestador(self):
+        return self.user_type in ['prestador', 'dual']
+    
+    def can_be_cliente(self):
+        return self.user_type in ['cliente', 'dual']
     
     def get_saldo_tokens(self):
         """Get user's token balance"""

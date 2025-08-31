@@ -43,6 +43,22 @@
                             </a>
                             <ul class="dropdown-menu">
                                 <li><a class="dropdown-item" href="{{ url_for('dashboard') }}">Minha Conta</a></li>
+                                {% if session.user_type == 'dual' %}
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><h6 class="dropdown-header">Alternar Papel:</h6></li>
+                                    {% if session.current_role == 'prestador' %}
+                                        <li><a class="dropdown-item" href="{{ url_for('switch_role', role='cliente') }}">
+                                            <i class="fas fa-shopping-cart me-2"></i>Atuar como Cliente
+                                        </a></li>
+                                    {% else %}
+                                        <li><a class="dropdown-item" href="{{ url_for('switch_role', role='prestador') }}">
+                                            <i class="fas fa-tools me-2"></i>Atuar como Prestador
+                                        </a></li>
+                                    {% endif %}
+                                    <li><a class="dropdown-item" href="{{ url_for('select_role') }}">
+                                        <i class="fas fa-user-friends me-2"></i>Selecionar Papel
+                                    </a></li>
+                                {% endif %}
                                 <li><hr class="dropdown-divider"></li>
                                 <li><a class="dropdown-item" href="{{ url_for('logout') }}">Sair</a></li>
                             </ul>

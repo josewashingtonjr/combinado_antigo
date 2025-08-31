@@ -300,13 +300,24 @@
         const orderElements = document.querySelectorAll('[data-order-id]');
         
         if (orderElements.length > 0) {
-            // Check for updates every 30 seconds
+            // Check for updates every 15 seconds - otimizado
+            const updateInterval = 15000;
+            
+            // Primeira atualização imediata
+            setTimeout(() => {
+                orderElements.forEach(function(element) {
+                    const orderId = element.getAttribute('data-order-id');
+                    updateOrderStatus(orderId, element);
+                });
+            }, 2000);
+            
+            // Atualizações periódicas
             setInterval(function() {
                 orderElements.forEach(function(element) {
                     const orderId = element.getAttribute('data-order-id');
                     updateOrderStatus(orderId, element);
                 });
-            }, 30000);
+            }, updateInterval);
         }
     }
 

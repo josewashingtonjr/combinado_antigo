@@ -113,18 +113,32 @@
                                             {% endif %}
                                         </td>
                                         <td>
-                                            {% if order.status == 'aceito' or order.status == 'garantido' %}
-                                                <form method="post" action="{{ url_for('finalizar_servico') }}" style="display: inline;">
-                                                    <input type="hidden" name="ordem_id" value="{{ order.id }}">
-                                                    <button type="submit" class="btn btn-success btn-sm" 
-                                                            onclick="return confirm('Confirmar que o serviço foi concluído satisfatoriamente?')">
-                                                        <i class="fas fa-check"></i> Confirmar Conclusão
-                                                    </button>
-                                                </form>
+                                            {% if order.status == 'aguardando_confirmacao_cliente' %}
+                                                <!-- Confirmar e Avaliar -->
+                                                <button type="button" class="btn btn-success btn-sm me-1" data-bs-toggle="modal" data-bs-target="#confirmModal{{ order.id }}">
+                                                    <i class="fas fa-check"></i> Confirmar
+                                                </button>
+                                                <!-- Contestar -->
+                                                <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#contestModal{{ order.id }}">
+                                                    <i class="fas fa-exclamation-triangle"></i> Contestar
+                                                </button>
                                             {% elif order.status == 'finalizado' %}
                                                 <span class="text-success">
                                                     <i class="fas fa-check-circle"></i> Concluído
+                                                    {% if order.nota_cliente %}
+                                                        <small class="d-block">Nota: {% for i in range(order.nota_cliente) %}⭐{% endfor %}</small>
+                                                    {% endif %}
                                                 </span>
+                                            {% elif order.status == 'contestado' %}
+                                                <span class="text-warning">
+                                                    <i class="fas fa-exclamation-triangle"></i> Contestado
+                                                </span>
+                                            {% elif order.status == 'em_mediacao' %}
+                                                <span class="text-secondary">
+                                                    <i class="fas fa-gavel"></i> Em Mediação
+                                                </span>
+                                            {% else %}
+                                                <span class="text-muted">Aguardando</span>
                                             {% endif %}
                                         </td>
                                     </tr>
@@ -164,4 +178,126 @@
         </div>
     </div>
 </div>
+
+<!-- Modais para Confirmação e Contestação -->
+{% for order in orders %}
+    {% if order.status == 'aguardando_confirmacao_cliente' %}
+        <!-- Modal de Confirmação -->
+        <div class="modal fade" id="confirmModal{{ order.id }}" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="{{ url_for('confirmar_ordem') }}">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Confirmar Serviço #{{ order.id }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" name="ordem_id" value="{{ order.id }}">
+                            
+                            <div class="mb-3">
+                                <label class="form-label"><strong>Avalie o serviço prestado:</strong></label>
+                                <div class="rating-stars">
+                                    {% for i in range(1, 6) %}
+                                        <input type="radio" name="nota" id="star{{ order.id }}_{{ i }}" value="{{ i }}" required>
+                                        <label for="star{{ order.id }}_{{ i }}" class="star">⭐</label>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Comentários (opcional):</label>
+                                <textarea name="comentario" class="form-control" rows="3" 
+                                         placeholder="Conte como foi sua experiência com o prestador..."></textarea>
+                            </div>
+                            
+                            <div class="alert alert-success">
+                                <i class="fas fa-info-circle me-2"></i>
+                                Ao confirmar, você autoriza a liberação do pagamento de <strong>R$ {{ "%.2f"|format(order.valor) }}</strong> para o prestador.
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-check"></i> Confirmar e Liberar Pagamento
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal de Contestação -->
+        <div class="modal fade" id="contestModal{{ order.id }}" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="{{ url_for('contestar_ordem') }}">
+                        <div class="modal-header">
+                            <h5 class="modal-title text-warning">Contestar Serviço #{{ order.id }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" name="ordem_id" value="{{ order.id }}">
+                            
+                            <div class="alert alert-warning">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                <strong>Atenção:</strong> Ao contestar, o pagamento ficará bloqueado até resolução administrativa.
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label"><strong>Motivo da contestação:</strong></label>
+                                <select name="motivo_contestacao" class="form-select" required>
+                                    <option value="">Selecione o motivo</option>
+                                    <option value="servico_nao_realizado">Serviço não foi realizado</option>
+                                    <option value="servico_incompleto">Serviço realizado parcialmente</option>
+                                    <option value="qualidade_insatisfatoria">Qualidade insatisfatória</option>
+                                    <option value="prazo_nao_cumprido">Prazo não cumprido</option>
+                                    <option value="material_inadequado">Material inadequado utilizado</option>
+                                    <option value="outros">Outros motivos</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Descreva detalhadamente o problema:</label>
+                                <textarea name="descricao_contestacao" class="form-control" rows="4" required
+                                         placeholder="Explique em detalhes o que aconteceu e por que está contestando o serviço..."></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-warning">
+                                <i class="fas fa-exclamation-triangle"></i> Contestar Serviço
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+{% endfor %}
+
+<style>
+.rating-stars {
+    display: flex;
+    direction: ltr;
+    margin-bottom: 10px;
+}
+.rating-stars input[type="radio"] {
+    display: none;
+}
+.rating-stars label.star {
+    font-size: 2rem;
+    cursor: pointer;
+    margin-right: 5px;
+    filter: grayscale(100%);
+    transition: all 0.3s;
+}
+.rating-stars input[type="radio"]:checked ~ label.star,
+.rating-stars label.star:hover {
+    filter: grayscale(0%);
+}
+.rating-stars input[type="radio"]:checked ~ label.star {
+    text-shadow: 0 0 10px gold;
+}
+</style>
+
 {% endblock %}

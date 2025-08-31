@@ -177,17 +177,71 @@ def dashboard():
         return redirect(url_for('login'))
     
     user_type = session.get('user_type')
-    if user_type == 'prestador':
+    current_role = session.get('current_role', user_type)
+    
+    # Para usuários duais, redirecionar baseado no papel atual
+    if user_type == 'dual':
+        if current_role == 'prestador':
+            return redirect(url_for('prestador'))
+        elif current_role == 'cliente':
+            return redirect(url_for('cliente'))
+        else:
+            # Se não há papel definido, ir para seleção
+            return redirect(url_for('select_role'))
+    elif user_type == 'prestador':
         return redirect(url_for('prestador'))
     elif user_type == 'cliente':
         return redirect(url_for('cliente'))
     
     return render_template('dashboard.html')
 
+@app.route('/select_role')
+def select_role():
+    """Página para usuários duais selecionarem papel atual"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    user = User.query.get(session['user_id'])
+    if not user or not user.is_dual():
+        return redirect(url_for('dashboard'))
+    
+    return render_template('select_role.html', user=user)
+
+@app.route('/switch_role/<role>')
+def switch_role(role):
+    """Alternar entre papéis prestador/cliente para usuários duais"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    user = User.query.get(session['user_id'])
+    if not user or not user.is_dual():
+        flash('Usuário não tem permissão para alternar papéis', 'error')
+        return redirect(url_for('dashboard'))
+    
+    if role not in ['prestador', 'cliente']:
+        flash('Papel inválido', 'error')
+        return redirect(url_for('dashboard'))
+    
+    session['current_role'] = role
+    flash(f'Você está agora como {role.title()}', 'info')
+    
+    if role == 'prestador':
+        return redirect(url_for('prestador'))
+    else:
+        return redirect(url_for('cliente'))
+
 @app.route('/prestador')
 def prestador():
-    if 'user_id' not in session or session.get('user_type') != 'prestador':
+    if 'user_id' not in session:
         return redirect(url_for('login'))
+    
+    user = User.query.get(session['user_id'])
+    if not user or not user.can_be_prestador():
+        return redirect(url_for('login'))
+    
+    # Para usuários duais, verificar se estão no papel correto
+    if user.is_dual() and session.get('current_role') != 'prestador':
+        return redirect(url_for('select_role'))
     
     user_id = session['user_id']
     user = User.query.get(user_id)
@@ -228,18 +282,34 @@ def prestador():
 
 @app.route('/cliente')
 def cliente():
-    if 'user_id' not in session or session.get('user_type') != 'cliente':
+    if 'user_id' not in session:
         return redirect(url_for('login'))
+    
+    user = User.query.get(session['user_id'])
+    if not user or not user.can_be_cliente():
+        return redirect(url_for('login'))
+    
+    # Para usuários duais, verificar se estão no papel correto
+    if user.is_dual() and session.get('current_role') != 'cliente':
+        return redirect(url_for('select_role'))
     
     user_id = session['user_id']
     orders = OrdemServico.query.filter_by(cliente_id=user_id).order_by(OrdemServico.created_at.desc()).all()
     
-    return render_template('cliente.html', orders=orders)
+    return render_template('cliente.html', orders=orders, user=user)
 
 @app.route('/criar_os', methods=['GET', 'POST'])
 def criar_os():
-    if 'user_id' not in session or session.get('user_type') != 'prestador':
+    if 'user_id' not in session:
         return redirect(url_for('login'))
+    
+    user = User.query.get(session['user_id'])
+    if not user or not user.can_be_prestador():
+        return redirect(url_for('login'))
+    
+    # Para usuários duais, garantir que estão no papel prestador
+    if user.is_dual() and session.get('current_role') != 'prestador':
+        return redirect(url_for('select_role'))
     
     if request.method == 'POST':
         prestador_id = session['user_id']
