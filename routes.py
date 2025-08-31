@@ -1094,13 +1094,23 @@ def admin_dashboard():
     # Lista de usuários para modal de criação de tokens
     usuarios = User.query.order_by(User.nome).all()
     
+    # Get admin's token balance
+    admin_id = session['admin_id']
+    admin = AdminUser.query.get(admin_id)
+    admin_token_balance = 0
+    if admin:
+        admin_user = User.query.filter_by(email=admin.email).first()
+        if admin_user:
+            admin_token_balance = admin_user.get_saldo_tokens()
+    
     stats = {
         'total_users': total_users,
         'total_orders': total_orders,
         'active_orders': active_orders,
         'contestacoes_pendentes': contestacoes_pendentes,
         'tokens_circulacao': tokens_circulacao,
-        'tokens_bloqueados': tokens_bloqueados
+        'tokens_bloqueados': tokens_bloqueados,
+        'admin_token_balance': admin_token_balance
     }
     
     return render_template('admin_dashboard.html', 
@@ -1611,8 +1621,18 @@ def admin_tokens():
     if 'admin_id' not in session:
         return redirect(url_for('admin_login'))
     
-    # Buscar todas as transações de tokens
-    transacoes = Transacao.query.order_by(Transacao.created_at.desc()).limit(50).all()
+    # Get admin's token balance
+    admin_id = session['admin_id']
+    admin = AdminUser.query.get(admin_id)
+    admin_token_balance = 0
+    if admin:
+        admin_user = User.query.filter_by(email=admin.email).first()
+        if admin_user:
+            admin_token_balance = admin_user.get_saldo_tokens()
+    
+    # Buscar todas as transações de tokens (incluindo as específicas de tokens)
+    transacoes_gerais = Transacao.query.order_by(Transacao.created_at.desc()).limit(25).all()
+    transacoes_tokens = TransacaoToken.query.order_by(TransacaoToken.created_at.desc()).limit(25).all()
     
     # Estatísticas detalhadas
     stats = {
@@ -1625,21 +1645,24 @@ def admin_tokens():
         'total_bloqueado': db.session.query(db.func.sum(OrdemServico.valor)).filter(
             OrdemServico.status.in_(['garantido', 'contestado', 'em_mediacao'])
         ).scalar() or 0,
-        'total_transacoes': Transacao.query.count()
+        'total_transacoes': Transacao.query.count(),
+        'total_transacoes_tokens': TransacaoToken.query.count(),
+        'admin_token_balance': admin_token_balance
     }
     
-    return render_template('admin_tokens.html', transacoes=transacoes, stats=stats)
+    return render_template('admin_tokens.html', 
+                         transacoes_gerais=transacoes_gerais, 
+                         transacoes_tokens=transacoes_tokens,
+                         stats=stats)
 
 @app.route('/admin/criar_tokens', methods=['POST'])
 def admin_criar_tokens():
-    """Criar novos tokens"""
+    """Criar novos tokens na carteira do administrador"""
     if 'admin_id' not in session:
         return redirect(url_for('admin_login'))
     
     quantidade = request.form.get('quantidade')
-    destinatario_tipo = request.form.get('destinatario_tipo')
-    usuario_id = request.form.get('usuario_id')
-    descricao = request.form.get('descricao')
+    descricao = request.form.get('descricao', 'Criação de novos tokens')
     
     try:
         quantidade = float(quantidade)
@@ -1647,23 +1670,38 @@ def admin_criar_tokens():
             flash('Quantidade deve ser entre 1 e 1,000,000 tokens', 'error')
             return redirect(url_for('admin_dashboard'))
         
-        # Criar transação de criação de tokens
+        # Get current admin and their user account
+        admin_id = session['admin_id']
+        admin = AdminUser.query.get(admin_id)
+        if not admin:
+            flash('Erro: administrador não encontrado', 'error')
+            return redirect(url_for('admin_dashboard'))
+        
+        # Get admin's user account (where tokens will be stored)
+        admin_user = User.query.filter_by(email=admin.email).first()
+        if not admin_user:
+            flash('Erro: conta de usuário do administrador não encontrada', 'error')
+            return redirect(url_for('admin_dashboard'))
+        
+        # Add tokens directly to admin's wallet
+        admin_user.add_tokens(
+            quantidade,
+            f'Criação de tokens pelo admin: {descricao}',
+            None
+        )
+        
+        # Create transaction record for tracking
         transacao = Transacao(
             tipo='escrow',
             valor=quantidade,
-            descricao=f'Criação de tokens: {descricao}'
+            descricao=f'Criação de {quantidade} tokens pelo admin - {descricao}'
         )
-        
-        if destinatario_tipo == 'usuario' and usuario_id:
-            user = User.query.get(usuario_id)
-            if user:
-                transacao.user_id = user.id
-                transacao.descricao += f' para usuário {user.nome}'
-        
         db.session.add(transacao)
+        
         db.session.commit()
         
-        flash(f'✓ {quantidade:,.0f} tokens criados com sucesso!', 'success')
+        flash(f'✓ {quantidade:,.0f} tokens criados e adicionados à carteira administrativa!', 'success')
+        logging.info(f"Admin created {quantidade} tokens. Description: {descricao}")
         
     except ValueError:
         flash('Quantidade inválida', 'error')
@@ -1850,18 +1888,62 @@ def buy_tokens():
         amount = float(token_amount)
         if amount < 1 or amount > 10000:
             flash('Quantidade deve ser entre 1 e 10.000 tokens', 'error')
-            return redirect(url_for('prestador'))
+            if current_role == 'prestador':
+                return redirect(url_for('prestador'))
+            else:
+                return redirect(url_for('cliente'))
         
         user = User.query.get(user_id)
         
-        # Simulate token purchase - add tokens to user's wallet
-        new_balance = user.add_tokens(amount, f'Compra simulada de {amount} tokens')
+        # Get admin user to check token availability
+        admin = AdminUser.query.filter_by(papel='super_admin').first()
+        if not admin:
+            flash('Erro do sistema: administrador não encontrado', 'error')
+            if current_role == 'prestador':
+                return redirect(url_for('prestador'))
+            else:
+                return redirect(url_for('cliente'))
         
-        flash(f'Tokens adquiridos com sucesso! Novo saldo: {new_balance:.2f} Tokens', 'success')
+        # Get admin's user account (where admin tokens are stored)
+        admin_user = User.query.filter_by(email=admin.email).first()
+        if not admin_user:
+            flash('Erro: conta de administrador não encontrada', 'error')
+            if current_role == 'prestador':
+                return redirect(url_for('prestador'))
+            else:
+                return redirect(url_for('cliente'))
+        
+        # Check if admin has sufficient tokens to sell
+        admin_balance = admin_user.get_saldo_tokens()
+        if admin_balance < amount:
+            flash(f'Saldo insuficiente de tokens no sistema. Disponível: {admin_balance:.2f} tokens', 'error')
+            if current_role == 'prestador':
+                return redirect(url_for('prestador'))
+            else:
+                return redirect(url_for('cliente'))
+        
+        # Process token sale from admin to user
+        # 1. Remove tokens from admin wallet
+        admin_user.remove_tokens(
+            amount, 
+            f'Venda de tokens para {user.nome} (ID: {user.id})',
+            None
+        )
+        
+        # 2. Add tokens to user wallet
+        new_balance = user.add_tokens(
+            amount, 
+            f'Compra de {amount} tokens do administrador',
+            None
+        )
+        
+        flash(f'✓ {amount:.2f} tokens adquiridos com sucesso! Novo saldo: {new_balance:.2f} Tokens', 'success')
+        logging.info(f"Token purchase: User {user.nome} bought {amount} tokens from admin. New balance: {new_balance}")
         
     except ValueError:
         flash('Quantidade inválida', 'error')
     except Exception as e:
+        db.session.rollback()
         flash('Erro ao comprar tokens. Tente novamente.', 'error')
         logging.error(f"Error buying tokens: {e}")
     
