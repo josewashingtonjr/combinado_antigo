@@ -81,8 +81,82 @@ class User(db.Model):
         return carteira.saldo
     
     def has_sufficient_tokens(self, quantidade):
-        """Check if user has sufficient token balance"""
+        """Check if user has sufficient available token balance"""
         return self.get_saldo_tokens() >= quantidade
+    
+    def get_saldo_garantia(self):
+        """Get user's tokens in guarantee"""
+        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
+        return float(carteira.saldo_garantia) if carteira else 0.0
+    
+    def get_total_tokens(self):
+        """Get user's total tokens (available + guarantee)"""
+        return self.get_saldo_tokens() + self.get_saldo_garantia()
+    
+    def block_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
+        """Block tokens as guarantee"""
+        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
+        if not carteira or carteira.saldo < quantidade:
+            return False
+        
+        # Move tokens from available to guarantee
+        carteira.saldo -= quantidade
+        carteira.saldo_garantia += quantidade
+        
+        # Log the transaction
+        transacao = TransacaoToken(
+            user_id=self.id,
+            tipo='debito',
+            quantidade=quantidade,
+            descricao=f'Bloqueio em garantia: {descricao}' if descricao else f'Bloqueio de {quantidade} tokens em garantia',
+            ordem_id=ordem_id
+        )
+        db.session.add(transacao)
+        db.session.commit()
+        return float(carteira.saldo)
+    
+    def release_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
+        """Release tokens from guarantee back to available balance"""
+        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
+        if not carteira or carteira.saldo_garantia < quantidade:
+            return False
+        
+        # Move tokens from guarantee back to available
+        carteira.saldo_garantia -= quantidade
+        carteira.saldo += quantidade
+        
+        # Log the transaction
+        transacao = TransacaoToken(
+            user_id=self.id,
+            tipo='credito',
+            quantidade=quantidade,
+            descricao=f'Liberação de garantia: {descricao}' if descricao else f'Liberação de {quantidade} tokens da garantia',
+            ordem_id=ordem_id
+        )
+        db.session.add(transacao)
+        db.session.commit()
+        return float(carteira.saldo)
+    
+    def debit_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
+        """Debit tokens from guarantee (remove permanently)"""
+        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
+        if not carteira or carteira.saldo_garantia < quantidade:
+            return False
+        
+        # Remove tokens from guarantee (they're gone)
+        carteira.saldo_garantia -= quantidade
+        
+        # Log the transaction
+        transacao = TransacaoToken(
+            user_id=self.id,
+            tipo='debito',
+            quantidade=quantidade,
+            descricao=f'Débito de garantia: {descricao}' if descricao else f'Débito de {quantidade} tokens da garantia',
+            ordem_id=ordem_id
+        )
+        db.session.add(transacao)
+        db.session.commit()
+        return float(carteira.saldo_garantia)
 
 class AdminUser(db.Model):
     __tablename__ = 'admin_users'
@@ -168,7 +242,8 @@ class CarteiraToken(db.Model):
     
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    saldo = db.Column(db.Numeric(15, 2), nullable=False, default=0.0)  # Saldo em Tokens Combinado
+    saldo = db.Column(db.Numeric(15, 2), nullable=False, default=0.0)  # Saldo disponível em Tokens Combinado
+    saldo_garantia = db.Column(db.Numeric(15, 2), nullable=False, default=0.0)  # Tokens bloqueados em garantia
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
     
