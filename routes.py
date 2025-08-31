@@ -1999,6 +1999,43 @@ def admin_resolver_disputa():
     
     return redirect(url_for('admin_disputas'))
 
+def handle_redirect_after_purchase(return_to, link_id, current_role):
+    """Helper function to handle redirects after token purchase"""
+    if return_to == 'order_acceptance' and link_id:
+        return redirect(url_for('order_acceptance_page', link_id=link_id))
+    elif current_role == 'prestador':
+        return redirect(url_for('prestador'))
+    else:
+        return redirect(url_for('cliente'))
+
+@app.route('/comprar_tokens')
+def comprar_tokens():
+    """Página de compra de tokens"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    user = User.query.get(session['user_id'])
+    current_role = session.get('current_role', user.user_type)
+    
+    # Get query parameters for redirect after purchase
+    return_to = request.args.get('return_to')
+    link_id = request.args.get('link_id')
+    
+    # Get admin token balance for display
+    admin = AdminUser.query.filter_by(papel='admin').first()
+    admin_balance = 0
+    if admin:
+        admin_user = User.query.filter_by(email=admin.email).first()
+        if admin_user:
+            admin_balance = admin_user.get_saldo_tokens()
+    
+    return render_template('comprar_tokens.html', 
+                         user=user, 
+                         current_role=current_role,
+                         admin_balance=admin_balance,
+                         return_to=return_to,
+                         link_id=link_id)
+
 @app.route('/buy_tokens', methods=['POST'])
 def buy_tokens():
     if 'user_id' not in session:
@@ -2011,14 +2048,15 @@ def buy_tokens():
     user_id = session['user_id']
     token_amount = request.form.get('token_amount')
     
+    # Get redirect parameters
+    return_to = request.form.get('return_to')
+    link_id = request.form.get('link_id')
+    
     try:
         amount = float(token_amount)
         if amount < 1 or amount > 10000:
             flash('Quantidade deve ser entre 1 e 10.000 tokens', 'error')
-            if current_role == 'prestador':
-                return redirect(url_for('prestador'))
-            else:
-                return redirect(url_for('cliente'))
+            return handle_redirect_after_purchase(return_to, link_id, current_role)
         
         user = User.query.get(user_id)
         
@@ -2026,28 +2064,19 @@ def buy_tokens():
         admin = AdminUser.query.filter_by(papel='admin').first()
         if not admin:
             flash('Erro do sistema: administrador não encontrado', 'error')
-            if current_role == 'prestador':
-                return redirect(url_for('prestador'))
-            else:
-                return redirect(url_for('cliente'))
+            return handle_redirect_after_purchase(return_to, link_id, current_role)
         
         # Get admin's user account (where admin tokens are stored)
         admin_user = User.query.filter_by(email=admin.email).first()
         if not admin_user:
             flash('Erro: conta de administrador não encontrada', 'error')
-            if current_role == 'prestador':
-                return redirect(url_for('prestador'))
-            else:
-                return redirect(url_for('cliente'))
+            return handle_redirect_after_purchase(return_to, link_id, current_role)
         
         # Check if admin has sufficient tokens to sell
         admin_balance = admin_user.get_saldo_tokens()
         if admin_balance < amount:
             flash(f'Saldo insuficiente de tokens no sistema. Disponível: {admin_balance:.2f} tokens', 'error')
-            if current_role == 'prestador':
-                return redirect(url_for('prestador'))
-            else:
-                return redirect(url_for('cliente'))
+            return handle_redirect_after_purchase(return_to, link_id, current_role)
         
         # Process token sale from admin to user
         # 1. Remove tokens from admin wallet
@@ -2074,11 +2103,8 @@ def buy_tokens():
         flash('Erro ao comprar tokens. Tente novamente.', 'error')
         logging.error(f"Error buying tokens: {e}")
     
-    # Redirect back to the current role's dashboard
-    if current_role == 'prestador':
-        return redirect(url_for('prestador'))
-    else:
-        return redirect(url_for('cliente'))
+    # Redirect back based on return_to parameters or default dashboard
+    return handle_redirect_after_purchase(return_to, link_id, current_role)
 
 @app.route('/withdraw_tokens', methods=['POST'])
 def withdraw_tokens():

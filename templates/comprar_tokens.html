@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Comprar Tokens - Combinado{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <!-- Header -->
+            <div class="text-center mb-4">
+                <h2 class="display-6">
+                    <i class="fas fa-coins text-warning me-2"></i>Comprar Tokens
+                </h2>
+                <p class="text-muted">Adquira Tokens Combinado para utilizar na plataforma</p>
+            </div>
+
+            <!-- Current Balance -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body text-center">
+                    <h6 class="card-title text-muted mb-1">Seu Saldo Atual</h6>
+                    <h3 class="text-primary mb-0">{{ "%.2f"|format(user.get_saldo_tokens()) }} Tokens</h3>
+                    <small class="text-muted">1 Token = R$ 1,00</small>
+                </div>
+            </div>
+
+            <!-- Purchase Form -->
+            <div class="card border-0 shadow-lg">
+                <div class="card-header bg-warning text-dark text-center py-3">
+                    <h5 class="mb-0">
+                        <i class="fas fa-shopping-cart me-2"></i>Comprar Tokens
+                    </h5>
+                </div>
+                
+                <div class="card-body p-4">
+                    <form method="post" action="{{ url_for('buy_tokens') }}">
+                        <!-- Hidden fields for redirect -->
+                        <input type="hidden" name="return_to" value="{{ return_to or '' }}">
+                        <input type="hidden" name="link_id" value="{{ link_id or '' }}">
+                        
+                        <div class="mb-4">
+                            <label for="token_amount" class="form-label">
+                                <strong>Quantidade de Tokens</strong>
+                            </label>
+                            <div class="input-group input-group-lg">
+                                <input type="number" 
+                                       class="form-control" 
+                                       name="token_amount" 
+                                       id="token_amount" 
+                                       min="1" 
+                                       max="10000" 
+                                       step="0.01" 
+                                       placeholder="Ex: 100.00" 
+                                       required>
+                                <span class="input-group-text">Tokens</span>
+                            </div>
+                            <small class="text-muted">Mínimo: 1 token • Máximo: 10.000 tokens</small>
+                        </div>
+
+                        <!-- Preview -->
+                        <div class="alert alert-info">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>Valor a Pagar:</strong>
+                                    <span id="valor-preview">R$ 0,00</span>
+                                </div>
+                                <div>
+                                    <small class="text-muted">Taxa: R$ 0,00</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- System Balance Info -->
+                        <div class="alert alert-light border">
+                            <small class="text-muted">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Tokens disponíveis no sistema: {{ "%.2f"|format(admin_balance) }}
+                            </small>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-warning btn-lg">
+                                <i class="fas fa-credit-card me-2"></i>Comprar Tokens
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Info Card -->
+            <div class="card border-0 mt-4">
+                <div class="card-body">
+                    <h6 class="card-title">
+                        <i class="fas fa-shield-alt text-success me-2"></i>Como funciona?
+                    </h6>
+                    <ul class="list-unstyled mb-0">
+                        <li class="mb-2">
+                            <i class="fas fa-check text-success me-2"></i>
+                            <strong>1 Token = R$ 1,00:</strong> Conversão direta e transparente
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-check text-success me-2"></i>
+                            <strong>Proteção Total:</strong> Tokens ficam seguros até confirmação do serviço
+                        </li>
+                        <li class="mb-0">
+                            <i class="fas fa-check text-success me-2"></i>
+                            <strong>Sem Taxas:</strong> Não cobramos taxa adicional na compra
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Back Button -->
+            <div class="text-center mt-4">
+                {% if return_to == 'order_acceptance' and link_id %}
+                    <a href="{{ url_for('order_acceptance_page', link_id=link_id) }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-2"></i>Voltar para Ordem de Serviço
+                    </a>
+                {% elif current_role == 'prestador' %}
+                    <a href="{{ url_for('prestador') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-2"></i>Voltar ao Dashboard
+                    </a>
+                {% else %}
+                    <a href="{{ url_for('cliente') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-2"></i>Voltar ao Dashboard
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const tokenInput = document.getElementById('token_amount');
+    const valorPreview = document.getElementById('valor-preview');
+    
+    function updatePreview() {
+        const amount = parseFloat(tokenInput.value) || 0;
+        const valor = amount * 1; // 1 token = R$ 1,00
+        valorPreview.textContent = `R$ ${valor.toFixed(2).replace('.', ',')}`;
+    }
+    
+    tokenInput.addEventListener('input', updatePreview);
+    updatePreview(); // Initial call
+});
+</script>
+{% endblock %}
