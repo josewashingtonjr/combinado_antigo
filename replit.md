@@ -91,3 +91,11 @@ The application is structured to support future integrations with blockchain tec
 - **Novos Status de Ordem**: 'aguardando_confirmacao_cliente', 'contestado', 'em_mediacao'
 - **Proteção Financeira**: Tokens ficam bloqueados até resolução definitiva do serviço
 - **Histórico Completo**: Registro de todas avaliações, contestações e decisões administrativas
+
+## Agosto 2025 - Versão 0.7 (Segurança e Timeout de Sessão)
+- **Sistema de Timeout Automático**: Sessões expiram após 30 minutos de inatividade
+- **Middleware de Segurança**: Verificação automática de atividade em todas as requisições
+- **Logout Automático**: Usuários e administradores são deslogados automaticamente por inatividade
+- **Timestamps de Atividade**: Rastreamento preciso da última atividade de cada sessão
+- **Proteção de Sessão**: Sessões permanentes com renovação automática em atividade
+- **Mensagens Informativas**: Usuários são informados sobre expiração de sessão

@@ -2,7 +2,7 @@ import logging
 import uuid
 from decimal import Decimal
 from flask import render_template, request, redirect, url_for, session, flash, jsonify
-from datetime import datetime
+from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash
 from app import app, db
 from models import User, AdminUser, OrdemServico, Transacao, Configuracao, TransacaoToken, CarteiraToken
@@ -47,6 +47,50 @@ def init_default_data():
 with app.app_context():
     init_default_data()
 
+# Session timeout middleware
+@app.before_request
+def check_session_timeout():
+    """Check if user session has expired due to inactivity"""
+    # Skip timeout check for static files and login/logout routes
+    if request.endpoint in ['static', 'login', 'admin_login', 'logout', 'admin_logout', 'index']:
+        return
+    
+    # Check for user session timeout
+    if 'user_id' in session:
+        last_activity = session.get('last_activity')
+        if last_activity:
+            last_activity = datetime.fromisoformat(last_activity)
+            if datetime.now() - last_activity > timedelta(minutes=30):
+                # Session expired - clear all user data
+                session.pop('user_id', None)
+                session.pop('user_name', None)
+                session.pop('user_email', None)
+                session.pop('user_papel', None)
+                session.pop('last_activity', None)
+                flash('Sua sessão expirou por inatividade. Faça login novamente.', 'info')
+                return redirect(url_for('login'))
+        
+        # Update last activity timestamp
+        session['last_activity'] = datetime.now().isoformat()
+        session.permanent = True
+    
+    # Check for admin session timeout
+    if 'admin_id' in session:
+        last_activity = session.get('admin_last_activity')
+        if last_activity:
+            last_activity = datetime.fromisoformat(last_activity)
+            if datetime.now() - last_activity > timedelta(minutes=30):
+                # Admin session expired
+                session.pop('admin_id', None)
+                session.pop('admin_email', None)
+                session.pop('admin_last_activity', None)
+                flash('Sua sessão administrativa expirou por inatividade. Faça login novamente.', 'info')
+                return redirect(url_for('admin_login'))
+        
+        # Update admin last activity timestamp
+        session['admin_last_activity'] = datetime.now().isoformat()
+        session.permanent = True
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -64,6 +108,8 @@ def login():
                 session['user_id'] = user.id
                 session['user_type'] = user.user_type
                 session['user_name'] = user.nome
+                session['last_activity'] = datetime.now().isoformat()
+                session.permanent = True
                 
                 if user.is_prestador():
                     return redirect(url_for('prestador'))
@@ -90,6 +136,8 @@ def admin_login():
                 session['admin_id'] = admin.id
                 session['admin_email'] = admin.email
                 session['admin_papel'] = admin.papel
+                session['admin_last_activity'] = datetime.now().isoformat()
+                session.permanent = True
                 
                 return redirect(url_for('admin_dashboard'))
             else:
