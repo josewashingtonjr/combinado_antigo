@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db
 
@@ -46,7 +47,7 @@ class User(db.Model):
             carteira = CarteiraToken(user_id=self.id, saldo=0.0)
             db.session.add(carteira)
         
-        carteira.saldo += quantidade
+        carteira.saldo += Decimal(str(quantidade))
         
         # Log the transaction
         transacao = TransacaoToken(
@@ -66,7 +67,7 @@ class User(db.Model):
         if not carteira or carteira.saldo < quantidade:
             return False
         
-        carteira.saldo -= quantidade
+        carteira.saldo -= Decimal(str(quantidade))
         
         # Log the transaction
         transacao = TransacaoToken(
@@ -100,8 +101,8 @@ class User(db.Model):
             return False
         
         # Move tokens from available to guarantee
-        carteira.saldo -= quantidade
-        carteira.saldo_garantia += quantidade
+        carteira.saldo -= Decimal(str(quantidade))
+        carteira.saldo_garantia += Decimal(str(quantidade))
         
         # Log the transaction
         transacao = TransacaoToken(
@@ -122,8 +123,8 @@ class User(db.Model):
             return False
         
         # Move tokens from guarantee back to available
-        carteira.saldo_garantia -= quantidade
-        carteira.saldo += quantidade
+        carteira.saldo_garantia -= Decimal(str(quantidade))
+        carteira.saldo += Decimal(str(quantidade))
         
         # Log the transaction
         transacao = TransacaoToken(

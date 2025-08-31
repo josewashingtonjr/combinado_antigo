@@ -33,7 +33,6 @@ db = SQLAlchemy(app, model_class=Base)
 
 with app.app_context():
     import models  # noqa: F401
-    # Drop and recreate all tables to ensure schema is up to date
-    db.drop_all()
+    # Only create tables if they don't exist - preserves data
     db.create_all()
     logging.info("Database tables created")
