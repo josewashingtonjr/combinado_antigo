@@ -430,8 +430,19 @@ def prestador():
 @app.route('/cliente/criar_convite', methods=['GET', 'POST'])
 def cliente_criar_convite():
     """Cliente cria convite para prestador se cadastrar"""
-    if 'user_id' not in session or session.get('user_type') not in ['cliente', 'dual']:
+    if 'user_id' not in session:
         return redirect(url_for('login'))
+    
+    # Verificar se o usuário existe
+    user = User.query.get(session['user_id'])
+    if not user:
+        session.clear()
+        return redirect(url_for('login'))
+    
+    # Permitir acesso se o usuário pode atuar como cliente
+    if not user.is_cliente() and not user.is_dual():
+        flash('Você precisa ser cliente para criar convites', 'error')
+        return redirect(url_for('dashboard'))
     
     if request.method == 'POST':
         nome_prestador = request.form.get('nome_prestador', '').strip()
