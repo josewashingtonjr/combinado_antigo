@@ -183,6 +183,33 @@ def convite_prestador(codigo):
     
     return render_template('convite_prestador.html', convite=convite)
 
+@app.route('/recusar_convite/<codigo>', methods=['POST'])
+def recusar_convite(codigo):
+    """Handle invitation refusal"""
+    convite = ConvitePrestador.query.filter_by(codigo_convite=codigo).first()
+    
+    if not convite:
+        flash('Convite não encontrado', 'error')
+        return redirect(url_for('index'))
+    
+    if convite.status != 'ativo':
+        flash('Este convite não pode mais ser modificado', 'error')
+        return redirect(url_for('convite_prestador', codigo=codigo))
+    
+    try:
+        # Update invitation status to refused
+        convite.status = 'recusado'
+        db.session.commit()
+        
+        flash('Convite recusado com sucesso', 'success')
+        return render_template('convite_recusado.html', convite=convite)
+        
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Error refusing invitation: {e}")
+        flash('Erro ao recusar convite', 'error')
+        return redirect(url_for('convite_prestador', codigo=codigo))
+
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     # Verificar se veio de um convite

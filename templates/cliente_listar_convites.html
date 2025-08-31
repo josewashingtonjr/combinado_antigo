@@ -29,11 +29,13 @@
                 <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
                     <h6 class="mb-0 fw-bold">Convite {{ convite.codigo_convite }}</h6>
                     {% if convite.status == 'ativo' and convite.is_valid() %}
-                        <span class="badge bg-success">Ativo</span>
+                        <span class="badge bg-primary"><i class="fas fa-clock me-1"></i>Ativo</span>
                     {% elif convite.status == 'usado' %}
-                        <span class="badge bg-primary">Utilizado</span>
+                        <span class="badge bg-success"><i class="fas fa-check me-1"></i>Aceito</span>
+                    {% elif convite.status == 'recusado' %}
+                        <span class="badge bg-danger"><i class="fas fa-times me-1"></i>Recusado</span>
                     {% elif convite.status == 'expirado' or not convite.is_valid() %}
-                        <span class="badge bg-danger">Expirado</span>
+                        <span class="badge bg-secondary"><i class="fas fa-hourglass-end me-1"></i>Expirado</span>
                     {% else %}
                         <span class="badge bg-secondary">{{ convite.get_status_display() }}</span>
                     {% endif %}

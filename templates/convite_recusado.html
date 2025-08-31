@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}Convite Recusado - Combinado{% endblock %}
+
+{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="hero-section py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="text-center text-white">
+                    <div class="mb-4">
+                        <i class="fas fa-times-circle" style="font-size: 4rem; color: #ff4757;"></i>
+                    </div>
+                    <h1 class="display-4 fw-bold mb-3">Convite Recusado</h1>
+                    <p class="lead mb-0">O convite foi recusado com sucesso.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-lg border-0">
+                <div class="card-body p-5 text-center">
+                    <div class="mb-4">
+                        <i class="fas fa-info-circle text-muted" style="font-size: 3rem;"></i>
+                    </div>
+                    
+                    <h3 class="mb-4">Convite Recusado</h3>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Informação:</strong> Você recusou o convite para o serviço 
+                        "{{ convite.servico_solicitado }}" do cliente {{ convite.cliente.nome }}.
+                    </div>
+                    
+                    <div class="row text-center">
+                        <div class="col-md-6 mb-3">
+                            <div class="p-3 bg-light rounded">
+                                <h6 class="text-muted mb-2">Cliente</h6>
+                                <p class="fw-bold mb-0">{{ convite.cliente.nome }}</p>
+                                <small class="text-muted">{{ convite.cliente.telefone }}</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="p-3 bg-light rounded">
+                                <h6 class="text-muted mb-2">Serviço</h6>
+                                <p class="fw-bold mb-0">{{ convite.servico_solicitado }}</p>
+                                {% if convite.valor_estimado %}
+                                <small class="text-muted">R$ {{ "%.2f"|format(convite.valor_estimado) }}</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <hr class="my-4">
+                    
+                    <h5 class="mb-3">O que acontece agora?</h5>
+                    <div class="text-start">
+                        <ul class="list-unstyled">
+                            <li class="mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                O cliente será notificado que você recusou o convite
+                            </li>
+                            <li class="mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                Nenhuma cobrança ou compromisso foi gerado
+                            </li>
+                            <li class="mb-2">
+                                <i class="fas fa-check-circle text-success me-2"></i>
+                                O cliente pode convidar outro prestador se desejar
+                            </li>
+                        </ul>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <a href="{{ url_for('index') }}" class="btn btn-primary">
+                            <i class="fas fa-home me-2"></i>Voltar ao Início
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.hero-section {
+    background: linear-gradient(135deg, #ff4757 0%, #c44569 100%);
+    position: relative;
+}
+
+.hero-section::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.1);
+}
+
+.hero-section .container {
+    position: relative;
+    z-index: 1;
+}
+
+.card {
+    border-radius: 15px;
+}
+
+.bg-light {
+    background-color: #f8f9fa !important;
+    border-radius: 10px;
+}
+</style>
+{% endblock %}

@@ -183,11 +183,32 @@
                         </div>
                     </div>
                     
+                    {% if convite.status == 'recusado' %}
                     <div class="text-center mt-4">
-                        <a href="{{ url_for('register') }}?convite={{ convite.codigo_convite }}&tipo=prestador&nome={{ convite.nome_prestador | urlencode }}&telefone={{ convite.telefone_prestador | urlencode }}" 
-                           class="btn btn-primary btn-lg px-5 py-3">
-                            <i class="fas fa-user-plus me-2"></i>Aceitar Convite e Cadastrar como Prestador
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            <strong>Convite Recusado</strong><br>
+                            Este convite foi recusado e não pode mais ser aceito.
+                        </div>
+                        <a href="{{ url_for('index') }}" class="btn btn-secondary">
+                            <i class="fas fa-home me-2"></i>Voltar ao Início
                         </a>
+                    </div>
+                    {% else %}
+                    <div class="text-center mt-4">
+                        <div class="d-grid gap-3 d-md-flex justify-content-md-center">
+                            <a href="{{ url_for('register') }}?convite={{ convite.codigo_convite }}&tipo=prestador&nome={{ convite.nome_prestador | urlencode }}&telefone={{ convite.telefone_prestador | urlencode }}" 
+                               class="btn btn-primary btn-lg px-5 py-3">
+                                <i class="fas fa-user-plus me-2"></i>Aceitar Convite
+                            </a>
+                            
+                            <form method="POST" action="{{ url_for('recusar_convite', codigo=convite.codigo_convite) }}" class="d-inline">
+                                <button type="submit" class="btn btn-outline-danger btn-lg px-5 py-3" 
+                                        onclick="return confirm('Tem certeza que deseja recusar este convite?')">
+                                    <i class="fas fa-times me-2"></i>Recusar Convite
+                                </button>
+                            </form>
+                        </div>
                         
                         <p class="text-muted small mt-3 mb-0">
                             Já tem conta na plataforma? <a href="{{ url_for('login') }}?convite={{ convite.codigo_convite }}">Faça login aqui</a>
@@ -199,6 +220,7 @@
                             do cliente {{ convite.cliente.nome }} que pode aceitar ou recusar.
                         </div>
                     </div>
+                    {% endif %}
                 </div>
             </div>
         </div>

@@ -335,7 +335,7 @@ class ConvitePrestador(db.Model):
     servico_solicitado = db.Column(db.Text, nullable=False)
     valor_estimado = db.Column(db.Numeric(10, 2), nullable=True)
     data_agendada = db.Column(db.DateTime, nullable=True)
-    status = db.Column(db.Enum('ativo', 'usado', 'expirado', name='invite_status'), default='ativo')
+    status = db.Column(db.Enum('ativo', 'usado', 'expirado', 'recusado', name='invite_status'), default='ativo')
     prestador_cadastrado_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)  # ID do prestador que usou o convite
     data_expiracao = db.Column(db.DateTime, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.now)
@@ -351,8 +351,9 @@ class ConvitePrestador(db.Model):
     def get_status_display(self):
         status_map = {
             'ativo': 'Ativo',
-            'usado': 'Utilizado',
-            'expirado': 'Expirado'
+            'usado': 'Aceito',
+            'expirado': 'Expirado',
+            'recusado': 'Recusado'
         }
         return status_map.get(self.status, 'Desconhecido')
 
