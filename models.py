@@ -37,7 +37,7 @@ class User(db.Model):
     def get_saldo_tokens(self):
         """Get user's token balance"""
         carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
-        return carteira.saldo if carteira else 0.0
+        return float(carteira.saldo) if carteira else 0.0
     
     def add_tokens(self, quantidade, descricao="", ordem_id=None):
         """Add tokens to user's wallet"""
@@ -58,7 +58,7 @@ class User(db.Model):
         )
         db.session.add(transacao)
         db.session.commit()
-        return carteira.saldo
+        return float(carteira.saldo)
     
     def remove_tokens(self, quantidade, descricao="", ordem_id=None):
         """Remove tokens from user's wallet"""
@@ -78,7 +78,7 @@ class User(db.Model):
         )
         db.session.add(transacao)
         db.session.commit()
-        return carteira.saldo
+        return float(carteira.saldo)
     
     def has_sufficient_tokens(self, quantidade):
         """Check if user has sufficient available token balance"""
