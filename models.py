@@ -67,7 +67,7 @@ class User(db.Model):
             ordem_id=ordem_id
         )
         db.session.add(transacao)
-        db.session.commit()
+        # Note: commit is handled by caller
         return float(carteira.saldo)
     
     def remove_tokens(self, quantidade, descricao="", ordem_id=None):
@@ -87,7 +87,7 @@ class User(db.Model):
             ordem_id=ordem_id
         )
         db.session.add(transacao)
-        db.session.commit()
+        # Note: commit is handled by caller
         return float(carteira.saldo)
     
     def has_sufficient_tokens(self, quantidade):
@@ -105,26 +105,31 @@ class User(db.Model):
     
     def get_tokens_blocked_for_order(self, ordem_id):
         """Get amount of tokens blocked for a specific order"""
-        # Calculate the blocked amount based on order value and rates
         ordem = OrdemServico.query.get(ordem_id)
         if not ordem:
             return 0.0
         
-        # Get rates from configuration
-        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-        taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
-        
-        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-        taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
-        
-        # Calculate the blocked amount (same logic as when creating the order)
-        valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
-        valor_taxa_servico = float(ordem.valor) * taxa_servico
-        tokens_bloqueados = max(valor_taxa_desistencia, valor_taxa_servico)
-        
         # Check if order is still active (would have tokens blocked)
-        if ordem.status in ['aceito', 'garantido', 'aguardando_confirmacao_cliente', 'contestado', 'em_mediacao']:
-            return tokens_bloqueados
+        if ordem.status not in ['aceito', 'garantido', 'aguardando_confirmacao_cliente', 'contestado', 'em_mediacao']:
+            return 0.0
+        
+        # For CLIENTS: blocked amount is the full service value (payment guarantee)
+        if ordem.cliente_id == self.id:
+            return float(ordem.valor)
+        
+        # For SERVICE PROVIDERS: blocked amount is based on penalty/service fees
+        elif ordem.prestador_id == self.id:
+            # Get rates from configuration
+            taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+            taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+            
+            taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+            taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
+            
+            # Calculate the blocked amount (penalty/service fee guarantee)
+            valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
+            valor_taxa_servico = float(ordem.valor) * taxa_servico
+            return max(valor_taxa_desistencia, valor_taxa_servico)
         
         return 0.0
     
@@ -147,7 +152,7 @@ class User(db.Model):
             ordem_id=ordem_id
         )
         db.session.add(transacao)
-        db.session.commit()
+        # Note: commit is handled by caller
         return float(carteira.saldo)
     
     def release_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
