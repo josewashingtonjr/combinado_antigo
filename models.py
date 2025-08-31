@@ -174,7 +174,7 @@ class User(db.Model):
             ordem_id=ordem_id
         )
         db.session.add(transacao)
-        db.session.commit()
+        # Note: commit is handled by caller
         return float(carteira.saldo)
     
     def debit_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
@@ -195,7 +195,7 @@ class User(db.Model):
             ordem_id=ordem_id
         )
         db.session.add(transacao)
-        db.session.commit()
+        # Note: commit is handled by caller
         return float(carteira.saldo_garantia)
 
 class AdminUser(db.Model):
