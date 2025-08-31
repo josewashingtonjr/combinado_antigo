@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block title %}Aceitar Ordem de Serviço - Combinado{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <!-- Welcome Message -->
+            <div class="alert alert-success mb-4">
+                <h4 class="alert-heading">
+                    <i class="fas fa-check-circle me-2"></i>Bem-vindo ao Combinado!
+                </h4>
+                <p class="mb-0">Seu cadastro foi realizado com sucesso. Agora você pode aceitar a ordem de serviço abaixo.</p>
+            </div>
+
+            <!-- Order Details Card -->
+            <div class="card border-0 shadow-lg mb-4">
+                <div class="card-header bg-primary text-white text-center py-4">
+                    <h3 class="mb-0">
+                        <i class="fas fa-file-contract me-2"></i>Ordem de Serviço
+                    </h3>
+                    <p class="mb-0 mt-2">ID: #{{ ordem.id }}</p>
+                </div>
+                
+                <div class="card-body p-4">
+                    <div class="service-details">
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <div class="detail-item">
+                                    <i class="fas fa-user-tie text-primary me-2"></i>
+                                    <strong>Prestador:</strong>
+                                    <p class="mb-0">{{ prestador.nome }}</p>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="detail-item">
+                                    <i class="fas fa-phone text-success me-2"></i>
+                                    <strong>Contato:</strong>
+                                    <p class="mb-0">{{ prestador.phone or 'Não informado' }}</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <div class="detail-item">
+                                <i class="fas fa-clipboard-list text-info me-2"></i>
+                                <strong>Descrição do Serviço:</strong>
+                                <p class="mt-2">{{ ordem.descricao }}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <div class="detail-item">
+                                    <i class="fas fa-calendar-alt text-warning me-2"></i>
+                                    <strong>Data e Hora:</strong>
+                                    <p class="mb-0">{{ ordem.data_agendada.strftime('%d/%m/%Y às %H:%M') }}</p>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="detail-item">
+                                    <i class="fas fa-dollar-sign text-success me-2"></i>
+                                    <strong>Valor Total:</strong>
+                                    <p class="mb-0 h5 text-success">R$ {{ "%.2f"|format(ordem.valor) }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Instructions -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-coins me-2"></i>Instruções de Pagamento
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="payment-steps">
+                        <div class="step-item mb-3">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <strong>Pagamento Seguro:</strong>
+                                <p class="mb-0">Ao aceitar, você autoriza a compra automática de <strong>{{ "%.2f"|format(ordem.valor) }} Tokens Combinado</strong> (1 Token = R$ 1,00) que ficarão bloqueados como garantia de pagamento.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="step-item mb-3">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <strong>Proteção Total:</strong>
+                                <p class="mb-0">Seus tokens só serão liberados para o prestador após você confirmar que o serviço foi realizado satisfatoriamente.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="step-item">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <strong>Garantia de Qualidade:</strong>
+                                <p class="mb-0">Se houver problemas, você pode contestar o serviço e terá seus tokens devolvidos após mediação.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Wallet Balance -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <h6 class="mb-1">Seu Saldo Atual de Tokens</h6>
+                            <h4 class="mb-0 text-primary">{{ "%.2f"|format(cliente.get_saldo_tokens()) }} Tokens</h4>
+                            <small class="text-muted">Tokens disponíveis</small>
+                        </div>
+                        <div>
+                            <i class="fas fa-wallet text-primary" style="font-size: 3rem;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <form method="post" action="{{ url_for('process_order_acceptance') }}">
+                        <button type="submit" class="btn btn-success btn-lg w-100" onclick="return confirm('Confirma que deseja aceitar esta ordem? Serão adquiridos {{ \"%.2f\"|format(ordem.valor) }} tokens que ficarão bloqueados como garantia de pagamento.')">
+                            <i class="fas fa-check-circle me-2"></i>Aceitar e Garantir Pagamento
+                        </button>
+                    </form>
+                </div>
+                
+                <div class="col-md-6">
+                    <form method="post" action="{{ url_for('recusar_os') }}">
+                        <input type="hidden" name="link_id" value="{{ ordem.link_id }}">
+                        <button type="submit" class="btn btn-outline-danger btn-lg w-100" onclick="return confirm('Tem certeza que deseja recusar esta ordem de serviço?')">
+                            <i class="fas fa-times-circle me-2"></i>Não Aceitar
+                        </button>
+                    </form>
+                </div>
+            </div>
+            
+            <!-- Security Notice -->
+            <div class="alert alert-light mt-4">
+                <i class="fas fa-shield-alt text-success me-2"></i>
+                <strong>100% Seguro:</strong> Seus tokens ficam protegidos em nossa plataforma até que você confirme a conclusão satisfatória do serviço. Sem riscos para você!
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.step-item {
+    display: flex;
+    align-items: flex-start;
+}
+
+.step-number {
+    background: #17a2b8;
+    color: white;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    margin-right: 15px;
+    flex-shrink: 0;
+}
+
+.step-content {
+    flex: 1;
+}
+</style>
+{% endblock %}

@@ -99,3 +99,13 @@ The application is structured to support future integrations with blockchain tec
 - **Timestamps de Atividade**: Rastreamento preciso da última atividade de cada sessão
 - **Proteção de Sessão**: Sessões permanentes com renovação automática em atividade
 - **Mensagens Informativas**: Usuários são informados sobre expiração de sessão
+
+## Agosto 2025 - Versão 0.8 (Fluxo de Convites Simplificado e Distribuição de Taxas)
+- **Link Simplificado**: Removida taxa da plataforma dos termos, apenas botões aceitar/recusar
+- **Cadastro Direcionado**: Cliente se registra via link sem opção de escolher papel prestador
+- **Fluxo Automatizado de Tokens**: Compra automática e bloqueio de tokens ao aceitar ordem
+- **Distribuição de Taxas**: Taxas da plataforma são automaticamente creditadas na carteira administrativa
+- **Sistema de Penalidades para Admin**: Penalidades cobradas de prestadores vão para carteira admin
+- **Transações de Venda de Tokens**: Admin vende tokens para clientes via sistema automatizado
+- **Página de Aceitação**: Nova página pós-cadastro com instruções de compra de tokens
+- **Status "Rejeitado"**: Novo status para ordens recusadas pelo cliente via link

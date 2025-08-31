@@ -49,6 +49,7 @@
                                    id="password" name="password" required minlength="6">
                         </div>
                         
+                        {% if not session.get('accepting_order_id') %}
                         <div class="mb-4">
                             <label class="form-label">
                                 <i class="fas fa-user-tag me-2"></i>Tipo de Conta
@@ -79,6 +80,14 @@
                                 </div>
                             </div>
                         </div>
+                        {% else %}
+                        <!-- Cadastro via convite - forçar tipo cliente -->
+                        <input type="hidden" name="user_type" value="cliente">
+                        <div class="alert alert-info mb-4">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>Cadastro via Convite:</strong> Você está se cadastrando para aceitar uma ordem de serviço como cliente.
+                        </div>
+                        {% endif %}
                         
                         <!-- Chave PIX obrigatória para todos -->
                         <div class="mb-3" id="pix-field">

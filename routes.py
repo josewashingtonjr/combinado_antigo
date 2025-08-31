@@ -203,6 +203,11 @@ def register():
             
             flash('Cadastro realizado com sucesso!', 'success')
             
+            # Check if this is registration from order invitation
+            if session.get('accepting_order_id'):
+                # Redirect to order acceptance page instead of dashboard
+                return redirect(url_for('order_acceptance_page'))
+            
             if user.is_prestador():
                 return redirect(url_for('prestador'))
             else:
@@ -705,6 +710,134 @@ def complete_order_acceptance():
         flash('Erro ao processar aceite da ordem', 'error')
         return redirect(url_for('cliente'))
 
+@app.route('/order_acceptance_page')
+def order_acceptance_page():
+    """Show order details and token purchase instructions after registration via invitation"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    # Get order info from session
+    order_id = session.get('accepting_order_id')
+    if not order_id:
+        flash('Nenhuma ordem para processar', 'error')
+        return redirect(url_for('cliente'))
+    
+    ordem = OrdemServico.query.get(order_id)
+    if not ordem:
+        flash('Ordem de Serviço não encontrada', 'error')
+        return redirect(url_for('cliente'))
+    
+    prestador = User.query.get(ordem.prestador_id)
+    cliente = User.query.get(session['user_id'])
+    
+    return render_template('order_acceptance.html', 
+                         ordem=ordem, 
+                         prestador=prestador,
+                         cliente=cliente)
+
+@app.route('/process_order_acceptance', methods=['POST'])
+def process_order_acceptance():
+    """Process order acceptance with token purchase and blocking"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    order_id = session.get('accepting_order_id')
+    if not order_id:
+        flash('Nenhuma ordem para processar', 'error')
+        return redirect(url_for('cliente'))
+    
+    try:
+        ordem = OrdemServico.query.get(order_id)
+        cliente = User.query.get(session['user_id'])
+        prestador = User.query.get(ordem.prestador_id)
+        admin = AdminUser.query.filter_by(papel='super_admin').first()
+        
+        if not ordem or not cliente:
+            flash('Erro ao processar ordem', 'error')
+            return redirect(url_for('cliente'))
+        
+        valor_servico = float(ordem.valor)
+        
+        # Get admin from database (need admin wallet for token operations)
+        if not admin:
+            flash('Erro do sistema: administrador não encontrado', 'error')
+            return redirect(url_for('cliente'))
+        
+        # Check if admin has tokens to sell
+        admin_user = User.query.filter_by(email=admin.email).first()
+        if not admin_user or admin_user.get_saldo_tokens() < valor_servico:
+            flash('Erro: tokens insuficientes no sistema para esta operação', 'error')
+            return redirect(url_for('order_acceptance_page'))
+        
+        # 1. Remove tokens from admin wallet (sale)
+        admin_user.remove_tokens(valor_servico, f'Venda de tokens para cliente - OS #{ordem.id}', ordem.id)
+        
+        # 2. Add tokens to client wallet  
+        cliente.add_tokens(valor_servico, f'Compra de tokens para pagamento - OS #{ordem.id}', ordem.id)
+        
+        # 3. Block tokens from client as payment guarantee
+        cliente.block_tokens_guarantee(valor_servico, f'Pagamento garantido - OS #{ordem.id}', ordem.id)
+        
+        # 4. Update order status and link client
+        ordem.status = 'aceito'
+        ordem.cliente_id = cliente.id
+        
+        # 5. Add tokens to prestador (these will be blocked for fees)
+        # Calculate guarantee tokens needed for prestador
+        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+        taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+        
+        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+        taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
+        
+        valor_taxa_desistencia = valor_servico * taxa_desistencia
+        valor_taxa_servico = valor_servico * taxa_servico
+        tokens_garantia_prestador = max(valor_taxa_desistencia, valor_taxa_servico)
+        
+        # Remove additional tokens from admin for prestador's guarantee
+        admin_user.remove_tokens(tokens_garantia_prestador, f'Tokens para garantia do prestador - OS #{ordem.id}', ordem.id)
+        
+        # Add and block tokens in prestador's wallet for guarantee
+        prestador.add_tokens(tokens_garantia_prestador, f'Tokens para garantia de taxas - OS #{ordem.id}', ordem.id)
+        prestador.block_tokens_guarantee(tokens_garantia_prestador, f'Garantia para taxas - OS #{ordem.id}', ordem.id)
+        
+        # 6. Update order to guaranteed status
+        ordem.status = 'garantido'
+        
+        # 7. Create transactions for tracking
+        transacao_venda = Transacao(
+            ordem_id=ordem.id,
+            tipo='escrow',
+            valor=valor_servico,
+            descricao=f'Pagamento garantido via tokens - OS #{ordem.id}'
+        )
+        db.session.add(transacao_venda)
+        
+        # 8. Smart contract acceptance
+        contract_id, contract = smart_contract_service.get_contract_by_order_id(ordem.id)
+        if contract_id:
+            success, message = smart_contract_service.accept_contract(contract_id)
+            if success:
+                logging.info(f"Contract {contract_id} accepted")
+            else:
+                logging.error(f"Failed to accept contract: {message}")
+        
+        db.session.commit()
+        
+        # Clear session variables
+        session.pop('accepting_order_id', None)
+        session.pop('accepting_order_link', None)
+        session.pop('redirect_after_login', None)
+        
+        flash(f'Ordem aceita com sucesso! Pagamento de {valor_servico:.2f} tokens garantido. O prestador foi notificado.', 'success')
+        return redirect(url_for('cliente'))
+        
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Error processing order acceptance: {e}")
+        flash('Erro ao processar aceite da ordem', 'error')
+        return redirect(url_for('order_acceptance_page'))
+
 @app.route('/recusar_os', methods=['POST'])
 def recusar_os():
     link_id = request.form.get('link_id')
@@ -834,6 +967,17 @@ def confirmar_servico():
                 # Update order with financial data
                 ordem.taxa_paga = valor_taxa_servico
                 ordem.valor_recebido = float(ordem.valor) - valor_taxa_servico
+                
+                # Credit service fee to admin wallet
+                admin = AdminUser.query.filter_by(papel='super_admin').first()
+                if admin:
+                    admin_user = User.query.filter_by(email=admin.email).first()
+                    if admin_user:
+                        admin_user.add_tokens(
+                            valor_taxa_servico,
+                            f'Taxa de serviço recebida - OS #{ordem.id}',
+                            ordem.id
+                        )
                 
                 # Fee transaction record
                 transacao_taxa = Transacao(
@@ -1607,6 +1751,17 @@ def admin_resolver_disputa():
                         ordem.id
                     )
                 
+                # Credit service fee to admin wallet
+                admin = AdminUser.query.filter_by(papel='super_admin').first()
+                if admin:
+                    admin_user = User.query.filter_by(email=admin.email).first()
+                    if admin_user:
+                        admin_user.add_tokens(
+                            valor_taxa_servico,
+                            f'Taxa de serviço recebida (resolução admin) - OS #{ordem.id}',
+                            ordem.id
+                        )
+                
                 # Update financial data
                 ordem.taxa_paga = valor_taxa_servico
                 ordem.valor_recebido = float(ordem.valor) - valor_taxa_servico
@@ -1644,6 +1799,17 @@ def admin_resolver_disputa():
                     f'Penalidade por decisão administrativa a favor do cliente - OS #{ordem.id}',
                     ordem.id
                 )
+                
+                # Credit penalty tokens to admin wallet
+                admin = AdminUser.query.filter_by(papel='super_admin').first()
+                if admin:
+                    admin_user = User.query.filter_by(email=admin.email).first()
+                    if admin_user:
+                        admin_user.add_tokens(
+                            tokens_garantia_bloqueados,
+                            f'Penalidade recebida (decisão admin a favor do cliente) - OS #{ordem.id}',
+                            ordem.id
+                        )
                 
                 # Record penalty transaction
                 transacao_penalidade = Transacao(
