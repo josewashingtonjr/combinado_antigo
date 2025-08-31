@@ -28,17 +28,36 @@
                     </div>
                     
                     <form method="POST">
-                        <div class="mb-3">
-                            <label for="nome_prestador" class="form-label fw-bold">
-                                <i class="fas fa-user me-2"></i>Nome do Prestador *
-                            </label>
-                            <input type="text" 
-                                   class="form-control form-control-lg" 
-                                   id="nome_prestador" 
-                                   name="nome_prestador" 
-                                   required
-                                   placeholder="Ex: João Silva, Empresa ABC, etc.">
-                            <small class="text-muted">Nome da pessoa ou empresa que você quer convidar</small>
+                        <div class="row">
+                            <div class="col-md-7">
+                                <div class="mb-3">
+                                    <label for="nome_prestador" class="form-label fw-bold">
+                                        <i class="fas fa-user me-2"></i>Nome do Prestador *
+                                    </label>
+                                    <input type="text" 
+                                           class="form-control form-control-lg" 
+                                           id="nome_prestador" 
+                                           name="nome_prestador" 
+                                           required
+                                           placeholder="Ex: João Silva, Empresa ABC, etc.">
+                                    <small class="text-muted">Nome da pessoa ou empresa que você quer convidar</small>
+                                </div>
+                            </div>
+                            <div class="col-md-5">
+                                <div class="mb-3">
+                                    <label for="telefone_prestador" class="form-label fw-bold">
+                                        <i class="fas fa-phone me-2"></i>Telefone *
+                                    </label>
+                                    <input type="tel" 
+                                           class="form-control form-control-lg" 
+                                           id="telefone_prestador" 
+                                           name="telefone_prestador" 
+                                           required
+                                           placeholder="(11) 99999-9999"
+                                           onkeyup="formatPhone(this)">
+                                    <small class="text-muted">Telefone para contato</small>
+                                </div>
+                            </div>
                         </div>
                         
                         <div class="mb-3">
@@ -136,6 +155,23 @@ function formatCurrency(input) {
     value = value.replace('.', ',');
     value = value.replace(/(\d)(\d{3})(\d{3}),/g, '$1.$2.$3,');
     value = value.replace(/(\d)(\d{3}),/g, '$1.$2,');
+    input.value = value;
+}
+
+function formatPhone(input) {
+    let value = input.value.replace(/\D/g, '');
+    if (value.length > 11) value = value.slice(0, 11);
+    
+    if (value.length > 10) {
+        value = value.replace(/^(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3');
+    } else if (value.length > 6) {
+        value = value.replace(/^(\d{2})(\d{4})(\d{0,4})$/, '($1) $2-$3');
+    } else if (value.length > 2) {
+        value = value.replace(/^(\d{2})(\d{0,5})$/, '($1) $2');
+    } else if (value.length > 0) {
+        value = value.replace(/^(\d{0,2})$/, '($1');
+    }
+    
     input.value = value;
 }
 </script>

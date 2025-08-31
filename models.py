@@ -331,6 +331,7 @@ class ConvitePrestador(db.Model):
     cliente_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     codigo_convite = db.Column(db.String(255), unique=True, nullable=False)
     nome_prestador = db.Column(db.String(255), nullable=False)
+    telefone_prestador = db.Column(db.String(20), nullable=False)  # Telefone do prestador convidado
     servico_solicitado = db.Column(db.Text, nullable=False)
     valor_estimado = db.Column(db.Numeric(10, 2), nullable=True)
     data_agendada = db.Column(db.DateTime, nullable=True)

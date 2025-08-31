@@ -15,12 +15,23 @@
                 
                 <div class="card-body p-4">
                     <form method="POST">
+                        {% if codigo_convite %}
+                            <!-- Campos hidden para convite -->
+                            <input type="hidden" name="codigo_convite" value="{{ codigo_convite }}">
+                            
+                            <div class="alert alert-info mb-4">
+                                <i class="fas fa-envelope me-2"></i>
+                                <strong>Cadastro via convite:</strong> Você está se cadastrando como prestador através de um convite personalizado.
+                            </div>
+                        {% endif %}
+                        
                         <div class="mb-3">
                             <label for="nome" class="form-label">
                                 <i class="fas fa-user me-2"></i>Nome Completo
                             </label>
                             <input type="text" class="form-control form-control-lg" 
-                                   id="nome" name="nome" required>
+                                   id="nome" name="nome" required 
+                                   value="{{ nome_sugerido if nome_sugerido else '' }}">
                         </div>
                         
                         <div class="mb-3">
@@ -28,7 +39,9 @@
                                 <i class="fas fa-phone me-2"></i>Telefone <span class="text-danger">*</span>
                             </label>
                             <input type="tel" class="form-control form-control-lg" 
-                                   id="phone" name="phone" placeholder="(11) 99999-9999" required>
+                                   id="phone" name="phone" placeholder="(11) 99999-9999" required
+                                   value="{{ telefone_sugerido if telefone_sugerido else '' }}"
+                                   onkeyup="formatPhone(this)">
                             <div class="form-text">Telefone de contato (obrigatório)</div>
                         </div>
                         

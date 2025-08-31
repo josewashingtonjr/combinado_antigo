@@ -185,6 +185,12 @@ def convite_prestador(codigo):
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
+    # Verificar se veio de um convite
+    codigo_convite = request.args.get('convite')
+    tipo_forcado = request.args.get('tipo')
+    nome_sugerido = request.args.get('nome', '')
+    telefone_sugerido = request.args.get('telefone', '')
+    
     if request.method == 'POST':
         email = request.form.get('email', '').strip()
         password = request.form.get('password')
@@ -192,6 +198,7 @@ def register():
         nome = request.form.get('nome')
         user_type = request.form.get('user_type', 'cliente')
         chave_pix = request.form.get('chave_pix') or None
+        codigo_convite = request.form.get('codigo_convite')  # Campo hidden
         
         # Validate required fields
         if not email:
@@ -202,10 +209,17 @@ def register():
             flash('Telefone é obrigatório', 'error')
             return render_template('register.html')
         
+        # Se veio de convite, forçar tipo prestador
+        if codigo_convite:
+            user_type = 'prestador'
+        
         # Validate PIX key for all users (required to receive funds)
         if not chave_pix:
             flash('Chave PIX é obrigatória para receber fundos na plataforma', 'error')
-            return render_template('register.html')
+            return render_template('register.html', 
+                                 codigo_convite=codigo_convite,
+                                 nome_sugerido=nome_sugerido,
+                                 telefone_sugerido=telefone_sugerido)
         
         # Check if phone already exists
         existing_user = User.query.filter_by(phone=phone).first()
@@ -231,11 +245,46 @@ def register():
         
         try:
             db.session.add(user)
+            db.session.flush()  # Para obter o ID do usuário
+            
+            # Criar carteira de tokens
+            carteira = CarteiraToken(user_id=user.id, saldo=0.0, saldo_garantia=0.0)
+            db.session.add(carteira)
+            
+            # Se cadastrou via convite, processar convite
+            if codigo_convite:
+                convite = ConvitePrestador.query.filter_by(codigo_convite=codigo_convite).first()
+                if convite and convite.is_valid():
+                    # Marcar convite como usado
+                    convite.status = 'usado'
+                    convite.prestador_cadastrado_id = user.id
+                    convite.used_at = datetime.now()
+                    
+                    # Criar ordem de serviço automaticamente
+                    nova_ordem = OrdemServico(
+                        cliente_id=convite.cliente_id,
+                        prestador_id=user.id,
+                        descricao=convite.servico_solicitado,
+                        valor=float(convite.valor_estimado) if convite.valor_estimado else 100.0,
+                        data_agendada=convite.data_agendada or datetime.now() + timedelta(days=7),
+                        status='aguardando_prestador'
+                    )
+                    
+                    db.session.add(nova_ordem)
+                    db.session.flush()
+                    
+                    # Associar ordem ao convite
+                    convite.ordem_gerada_id = nova_ordem.id
+                    
+                    flash(f'Convite aceito! Você recebeu uma proposta de serviço do cliente {convite.cliente.nome}.', 'success')
+            
             db.session.commit()
             
             session['user_id'] = user.id
             session['user_type'] = user.user_type
             session['user_name'] = user.nome
+            session['last_activity'] = datetime.now().isoformat()
+            session.permanent = True
             
             # Auto-associar ordens pendentes criadas para este telefone
             auto_associate_pending_orders(user)
@@ -256,7 +305,11 @@ def register():
             flash('Erro ao criar conta', 'error')
             logging.error(f"Error creating user: {e}")
     
-    return render_template('register.html')
+    return render_template('register.html', 
+                         codigo_convite=codigo_convite,
+                         tipo_forcado=tipo_forcado,
+                         nome_sugerido=nome_sugerido,
+                         telefone_sugerido=telefone_sugerido)
 
 @app.route('/logout')
 def logout():
@@ -382,13 +435,14 @@ def cliente_criar_convite():
     
     if request.method == 'POST':
         nome_prestador = request.form.get('nome_prestador', '').strip()
+        telefone_prestador = request.form.get('telefone_prestador', '').strip()
         servico_solicitado = request.form.get('servico_solicitado', '').strip()
         valor_estimado = request.form.get('valor_estimado', '').strip()
         data_agendada_str = request.form.get('data_agendada', '').strip()
         
         # Validações
-        if not nome_prestador or not servico_solicitado:
-            flash('Nome do prestador e descrição do serviço são obrigatórios', 'error')
+        if not nome_prestador or not telefone_prestador or not servico_solicitado:
+            flash('Nome, telefone do prestador e descrição do serviço são obrigatórios', 'error')
             return render_template('cliente_criar_convite.html')
         
         try:
@@ -414,6 +468,7 @@ def cliente_criar_convite():
                 cliente_id=session['user_id'],
                 codigo_convite=codigo_convite,
                 nome_prestador=nome_prestador,
+                telefone_prestador=telefone_prestador,
                 servico_solicitado=servico_solicitado,
                 valor_estimado=valor_estimado_float,
                 data_agendada=data_agendada_dt,

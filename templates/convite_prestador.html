@@ -54,6 +54,16 @@
                                         <p class="mb-0 fs-5">{{ convite.cliente.nome }}</p>
                                     </div>
                                     
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">Seu Nome:</label>
+                                        <p class="mb-0 fs-5">{{ convite.nome_prestador }}</p>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">Seu Telefone:</label>
+                                        <p class="mb-0 fs-5">{{ convite.telefone_prestador }}</p>
+                                    </div>
+                                    
                                     {% if convite.valor_estimado %}
                                     <div class="mb-3">
                                         <label class="form-label fw-bold">Valor Estimado:</label>
@@ -174,13 +184,20 @@
                     </div>
                     
                     <div class="text-center mt-4">
-                        <a href="{{ url_for('register') }}?convite={{ convite.codigo_convite }}" class="btn btn-primary btn-lg px-5 py-3">
-                            <i class="fas fa-user-plus me-2"></i>Começar Agora - Cadastrar na Plataforma
+                        <a href="{{ url_for('register') }}?convite={{ convite.codigo_convite }}&tipo=prestador&nome={{ convite.nome_prestador | urlencode }}&telefone={{ convite.telefone_prestador | urlencode }}" 
+                           class="btn btn-primary btn-lg px-5 py-3">
+                            <i class="fas fa-user-plus me-2"></i>Aceitar Convite e Cadastrar como Prestador
                         </a>
                         
                         <p class="text-muted small mt-3 mb-0">
-                            Já tem conta? <a href="{{ url_for('login') }}?convite={{ convite.codigo_convite }}">Faça login aqui</a>
+                            Já tem conta na plataforma? <a href="{{ url_for('login') }}?convite={{ convite.codigo_convite }}">Faça login aqui</a>
                         </p>
+                        
+                        <div class="alert alert-info mt-3">
+                            <i class="fas fa-lightbulb me-2"></i>
+                            <strong>Próximos passos:</strong> Ao se cadastrar, você automaticamente receberá uma proposta de serviço 
+                            do cliente {{ convite.cliente.nome }} que pode aceitar ou recusar.
+                        </div>
                     </div>
                 </div>
             </div>
