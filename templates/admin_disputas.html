@@ -138,7 +138,8 @@
                                                     <h5 class="modal-title">Resolver Disputa #{{ disputa.id }}</h5>
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                                 </div>
-                                                <form method="POST" action="{{ url_for('admin_resolver_disputa', ordem_id=disputa.id) }}">
+                                                <form method="POST" action="{{ url_for('admin_resolver_disputa') }}">
+                                                    <input type="hidden" name="ordem_id" value="{{ disputa.id }}">
                                                     <div class="modal-body">
                                                         <div class="mb-3">
                                                             <label class="form-label">Decisão</label>
@@ -150,7 +151,7 @@
                                                         </div>
                                                         <div class="mb-3">
                                                             <label class="form-label">Justificativa</label>
-                                                            <textarea name="justificativa" class="form-control" rows="4" 
+                                                            <textarea name="resolucao_admin" class="form-control" rows="4" 
                                                                     placeholder="Explique os motivos da decisão..." required></textarea>
                                                         </div>
                                                     </div>
