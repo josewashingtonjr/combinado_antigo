@@ -2093,6 +2093,9 @@ def buy_tokens():
             None
         )
         
+        # 3. Commit the transaction to save changes
+        db.session.commit()
+        
         flash(f'✓ {amount:.2f} tokens adquiridos com sucesso! Novo saldo: {new_balance:.2f} Tokens', 'success')
         logging.info(f"Token purchase: User {user.nome} bought {amount} tokens from admin. New balance: {new_balance}")
         
@@ -2144,6 +2147,9 @@ def withdraw_tokens():
         if new_balance is False:
             flash('Erro ao processar saque. Verifique seu saldo.', 'error')
             return redirect(url_for('prestador'))
+        
+        # Commit the transaction to save changes
+        db.session.commit()
         
         flash(f'Saque processado! R$ {amount:.2f} serão enviados para sua chave PIX. Novo saldo: {new_balance:.2f} Tokens', 'success')
         
