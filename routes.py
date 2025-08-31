@@ -1192,6 +1192,20 @@ def admin_dashboard():
     # Lista de usuários para modal de criação de tokens
     usuarios = User.query.order_by(User.nome).all()
     
+    # Calcular receitas de taxas diretamente das ordens finalizadas
+    receitas_taxas = db.session.query(db.func.sum(OrdemServico.taxa_paga)).filter(
+        OrdemServico.status == 'finalizado',
+        OrdemServico.taxa_paga.isnot(None)
+    ).scalar() or 0
+    
+    # Calcular penalidades de contestações (ordens canceladas com penalidade)
+    receitas_penalidades = db.session.query(db.func.sum(Transacao.valor)).filter(
+        Transacao.tipo == 'penalidade'
+    ).scalar() or 0
+    
+    # Total de receitas da plataforma
+    receitas_totais = float(receitas_taxas) + float(receitas_penalidades)
+    
     # Get admin's token balance
     admin_id = session['admin_id']
     admin = AdminUser.query.get(admin_id)
@@ -1220,7 +1234,10 @@ def admin_dashboard():
         'contestacoes_pendentes': contestacoes_pendentes,
         'tokens_circulacao': tokens_circulacao,
         'tokens_bloqueados': tokens_bloqueados,
-        'admin_token_balance': admin_token_balance
+        'admin_token_balance': admin_token_balance,
+        'receitas_taxas': receitas_taxas,
+        'receitas_penalidades': receitas_penalidades,
+        'receitas_totais': receitas_totais
     }
     
     return render_template('admin_dashboard.html', 

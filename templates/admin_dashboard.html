@@ -168,11 +168,29 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center">
                         <div class="flex-grow-1">
-                            <h6 class="card-title">Receita Taxa</h6>
-                            <h2 class="mb-0">R$ 0,00</h2>
+                            <h6 class="card-title">Receitas Totais</h6>
+                            <h2 class="mb-0">{{ "{:,.2f}".format(stats.receitas_totais or 0) }} TC</h2>
+                            <small class="opacity-75">Taxas: {{ "{:,.2f}".format(stats.receitas_taxas or 0) }} • Penalidades: {{ "{:,.2f}".format(stats.receitas_penalidades or 0) }}</small>
                         </div>
                         <div class="stat-icon">
                             <i class="fas fa-dollar-sign"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card bg-secondary text-white border-0">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title">Saldo Admin</h6>
+                            <h2 class="mb-0">{{ "{:,.2f}".format(stats.admin_token_balance or 0) }} TC</h2>
+                            <small class="opacity-75">Carteira da plataforma</small>
+                        </div>
+                        <div class="stat-icon">
+                            <i class="fas fa-wallet"></i>
                         </div>
                     </div>
                 </div>
