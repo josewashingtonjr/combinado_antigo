@@ -44,7 +44,7 @@ class User(db.Model):
         """Add tokens to user's wallet"""
         carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
         if not carteira:
-            carteira = CarteiraToken(user_id=self.id, saldo=0.0)
+            carteira = CarteiraToken(user_id=self.id, saldo=Decimal('0.0'), saldo_garantia=Decimal('0.0'))
             db.session.add(carteira)
         
         carteira.saldo += Decimal(str(quantidade))
