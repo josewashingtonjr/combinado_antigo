@@ -1225,11 +1225,22 @@ def admin_delete_user():
             user_name = user.nome
             
             # Delete related data first (cascade)
-            # Delete transactions related to user's orders
-            orders = OrdemServico.query.filter_by(prestador_id=user.id).all()
-            for order in orders:
-                # Delete transactions for this order
+            # Get all orders for this user (as prestador and cliente)
+            orders_prestador = OrdemServico.query.filter_by(prestador_id=user.id).all()
+            orders_cliente = OrdemServico.query.filter_by(cliente_id=user.id).all()
+            all_orders = orders_prestador + orders_cliente
+            
+            for order in all_orders:
+                # Delete token transactions for this order
+                TransacaoToken.query.filter_by(ordem_id=order.id).delete()
+                # Delete regular transactions for this order
                 Transacao.query.filter_by(ordem_id=order.id).delete()
+            
+            # Delete user's token transactions (not related to orders)
+            TransacaoToken.query.filter_by(user_id=user.id).delete()
+            
+            # Delete user's wallet
+            CarteiraToken.query.filter_by(user_id=user.id).delete()
             
             # Delete orders where user is prestador
             OrdemServico.query.filter_by(prestador_id=user.id).delete()
