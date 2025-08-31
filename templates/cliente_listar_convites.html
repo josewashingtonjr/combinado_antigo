@@ -96,7 +96,7 @@
                         
                         {% if convite.is_valid() %}
                         <button class="btn btn-outline-success btn-sm" 
-                                onclick="copyInviteLink('{{ url_for('convite_prestador', codigo=convite.codigo_convite, _external=True) }}', event)">
+                                onclick="copyInviteLink(event, '{{ url_for('convite_prestador', codigo=convite.codigo_convite, _external=True) }}')">
                             <i class="fas fa-copy me-1"></i>Copiar Link
                         </button>
                         {% endif %}
@@ -163,7 +163,7 @@
 </div>
 
 <script>
-function copyInviteLink(link, event) {
+function copyInviteLink(event, link) {
     const button = event.target.closest('button');
     
     if (navigator.clipboard && navigator.clipboard.writeText) {
