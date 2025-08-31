@@ -96,7 +96,7 @@
                         
                         {% if convite.is_valid() %}
                         <button class="btn btn-outline-success btn-sm" 
-                                onclick="copyInviteLink('{{ url_for('convite_prestador', codigo=convite.codigo_convite, _external=True) }}')">
+                                onclick="copyInviteLink('{{ url_for('convite_prestador', codigo=convite.codigo_convite, _external=True) }}', event)">
                             <i class="fas fa-copy me-1"></i>Copiar Link
                         </button>
                         {% endif %}
@@ -163,31 +163,35 @@
 </div>
 
 <script>
-function copyInviteLink(link) {
+function copyInviteLink(link, event) {
+    const button = event.target.closest('button');
+    
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(link).then(function() {
-            // Feedback visual
-            const button = event.target.closest('button');
-            const originalHTML = button.innerHTML;
-            button.innerHTML = '<i class="fas fa-check me-1"></i>Copiado!';
-            button.classList.add('btn-success');
-            button.classList.remove('btn-outline-success');
-            
-            setTimeout(function() {
-                button.innerHTML = originalHTML;
-                button.classList.add('btn-outline-success');
-                button.classList.remove('btn-success');
-            }, 2000);
+            showCopySuccessInList(button);
         }).catch(function(err) {
             console.error('Erro ao copiar:', err);
-            fallbackCopyTextToClipboard(link);
+            fallbackCopyTextToClipboard(link, button);
         });
     } else {
-        fallbackCopyTextToClipboard(link);
+        fallbackCopyTextToClipboard(link, button);
     }
 }
 
-function fallbackCopyTextToClipboard(text) {
+function showCopySuccessInList(button) {
+    const originalHTML = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-check me-1"></i>Copiado!';
+    button.classList.add('btn-success');
+    button.classList.remove('btn-outline-success');
+    
+    setTimeout(function() {
+        button.innerHTML = originalHTML;
+        button.classList.add('btn-outline-success');
+        button.classList.remove('btn-success');
+    }, 2000);
+}
+
+function fallbackCopyTextToClipboard(text, button) {
     const textArea = document.createElement("textarea");
     textArea.value = text;
     
@@ -203,17 +207,7 @@ function fallbackCopyTextToClipboard(text) {
     try {
         const successful = document.execCommand('copy');
         if (successful) {
-            const button = event.target.closest('button');
-            const originalHTML = button.innerHTML;
-            button.innerHTML = '<i class="fas fa-check me-1"></i>Copiado!';
-            button.classList.add('btn-success');
-            button.classList.remove('btn-outline-success');
-            
-            setTimeout(function() {
-                button.innerHTML = originalHTML;
-                button.classList.add('btn-outline-success');
-                button.classList.remove('btn-success');
-            }, 2000);
+            showCopySuccessInList(button);
         } else {
             alert('Não foi possível copiar automaticamente. Copie o link manualmente:\n' + text);
         }

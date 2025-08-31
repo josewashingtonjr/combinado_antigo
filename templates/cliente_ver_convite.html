@@ -20,7 +20,7 @@
                 <div class="card-body p-4">
                     <div class="input-group input-group-lg mb-3">
                         <input type="text" class="form-control" id="linkConvite" value="{{ link_convite }}" readonly>
-                        <button class="btn btn-primary" type="button" onclick="copyToClipboard()">
+                        <button class="btn btn-primary" type="button" onclick="copyToClipboard(event)">
                             <i class="fas fa-copy"></i> Copiar
                         </button>
                     </div>
@@ -113,24 +113,24 @@
 </div>
 
 <script>
-function copyToClipboard() {
+function copyToClipboard(event) {
     const linkInput = document.getElementById('linkConvite');
     const linkValue = linkInput.value;
+    const button = event.target.closest('button');
     
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(linkValue).then(function() {
-            showCopySuccess();
+            showCopySuccess(button);
         }).catch(function(err) {
             console.error('Erro ao copiar:', err);
-            fallbackCopy(linkInput);
+            fallbackCopy(linkInput, button);
         });
     } else {
-        fallbackCopy(linkInput);
+        fallbackCopy(linkInput, button);
     }
 }
 
-function showCopySuccess() {
-    const button = event.target.closest('button');
+function showCopySuccess(button) {
     const originalHTML = button.innerHTML;
     button.innerHTML = '<i class="fas fa-check"></i> Copiado!';
     button.classList.add('btn-success');
@@ -143,14 +143,14 @@ function showCopySuccess() {
     }, 2000);
 }
 
-function fallbackCopy(linkInput) {
+function fallbackCopy(linkInput, button) {
     linkInput.select();
     linkInput.setSelectionRange(0, 99999); // Para mobile
     
     try {
         const successful = document.execCommand('copy');
         if (successful) {
-            showCopySuccess();
+            showCopySuccess(button);
         } else {
             alert('Não foi possível copiar automaticamente. Copie o link manualmente:\n' + linkInput.value);
         }
