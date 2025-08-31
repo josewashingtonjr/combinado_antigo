@@ -225,7 +225,7 @@ class OrdemServico(db.Model):
     valor = db.Column(db.Numeric(10, 2), nullable=False)
     data_agendada = db.Column(db.DateTime, nullable=False)
     plataforma_envio = db.Column(db.Enum('whatsapp', 'telegram', 'manual', name='platform_types'), nullable=False)
-    status = db.Column(db.Enum('pendente', 'aceito', 'garantido', 'finalizado', 'aguardando_confirmacao_cliente', 'contestado', 'em_mediacao', 'cancelado', 'rejeitado', 'em_disputa', name='order_status'), default='pendente')
+    status = db.Column(db.Enum('pendente', 'aceito', 'garantido', 'finalizado', 'aguardando_confirmacao_cliente', 'contestado', 'em_mediacao', 'cancelado', 'rejeitado', 'em_disputa', 'aguardando_prestador', name='order_status'), default='pendente')
     link_id = db.Column(db.String(255), unique=True, nullable=False)
     
     # Campos financeiros
