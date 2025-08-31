@@ -1412,13 +1412,17 @@ def admin_transacoes():
     
     # Aplicar busca
     if busca:
-        query = query.filter(
-            db.or_(
-                Transacao.descricao.ilike(f'%{busca}%'),
-                Transacao.observacoes.ilike(f'%{busca}%'),
-                Transacao.id.like(f'%{busca}%')
-            )
-        )
+        # Para busca por ID, verificar se é numérico
+        busca_conditions = [
+            Transacao.descricao.ilike(f'%{busca}%'),
+            Transacao.observacoes.ilike(f'%{busca}%')
+        ]
+        
+        # Se a busca for numérica, incluir busca por ID
+        if busca.isdigit():
+            busca_conditions.append(Transacao.id == int(busca))
+        
+        query = query.filter(db.or_(*busca_conditions))
     
     # Ordenar por mais recentes
     query = query.order_by(Transacao.created_at.desc())
