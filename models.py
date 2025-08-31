@@ -103,6 +103,31 @@ class User(db.Model):
         """Get user's total tokens (available + guarantee)"""
         return self.get_saldo_tokens() + self.get_saldo_garantia()
     
+    def get_tokens_blocked_for_order(self, ordem_id):
+        """Get amount of tokens blocked for a specific order"""
+        # Calculate the blocked amount based on order value and rates
+        ordem = OrdemServico.query.get(ordem_id)
+        if not ordem:
+            return 0.0
+        
+        # Get rates from configuration
+        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+        taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+        
+        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+        taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
+        
+        # Calculate the blocked amount (same logic as when creating the order)
+        valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
+        valor_taxa_servico = float(ordem.valor) * taxa_servico
+        tokens_bloqueados = max(valor_taxa_desistencia, valor_taxa_servico)
+        
+        # Check if order is still active (would have tokens blocked)
+        if ordem.status in ['aceito', 'garantido', 'aguardando_confirmacao_cliente', 'contestado', 'em_mediacao']:
+            return tokens_bloqueados
+        
+        return 0.0
+    
     def block_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
         """Block tokens as guarantee"""
         carteira = CarteiraToken.query.filter_by(user_id=self.id).first()

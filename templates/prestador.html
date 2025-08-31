@@ -233,6 +233,7 @@
                                         <th>Descrição</th>
                                         <th>Cliente</th>
                                         <th>Valor</th>
+                                        <th>Tokens Bloqueados</th>
                                         <th>Data</th>
                                         <th>Status</th>
                                         <th>Financeiro</th>
@@ -252,6 +253,14 @@
                                             {% endif %}
                                         </td>
                                         <td class="fw-bold">R$ {{ "%.2f"|format(order.valor) }}</td>
+                                        <td>
+                                            {% set tokens_bloqueados = user.get_tokens_blocked_for_order(order.id) %}
+                                            {% if tokens_bloqueados > 0 %}
+                                                <span class="badge bg-warning text-dark">{{ "%.2f"|format(tokens_bloqueados) }} Tokens</span>
+                                            {% else %}
+                                                <span class="text-muted">-</span>
+                                            {% endif %}
+                                        </td>
                                         <td>{{ order.data_agendada.strftime('%d/%m/%Y %H:%M') }}</td>
                                         <td>
                                             {% if order.status == 'pendente' %}

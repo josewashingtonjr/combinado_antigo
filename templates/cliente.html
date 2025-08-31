@@ -100,6 +100,19 @@
                             </div>
                         </div>
                         
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center">
+                                <div class="me-3">
+                                    <i class="fas fa-lock text-warning" style="font-size: 2rem;"></i>
+                                </div>
+                                <div>
+                                    <h6 class="mb-1">Saldo Bloqueado</h6>
+                                    <h3 class="mb-0 text-warning">{{ "%.2f"|format(user.get_saldo_garantia()) }} Tokens</h3>
+                                    <small class="text-muted">Tokens em garantia</small>
+                                </div>
+                            </div>
+                        </div>
+                        
                         <div class="col-md-8">
                             <div class="row">
                                 <div class="col-md-8">
@@ -152,6 +165,7 @@
                                         <th>Serviço</th>
                                         <th>Prestador</th>
                                         <th>Valor</th>
+                                        <th>Tokens Bloqueados</th>
                                         <th>Data Agendada</th>
                                         <th>Status</th>
                                         <th>Ações</th>
@@ -167,6 +181,14 @@
                                             Prestador #{{ order.prestador_id }}
                                         </td>
                                         <td class="fw-bold text-success">R$ {{ "%.2f"|format(order.valor) }}</td>
+                                        <td>
+                                            {% set tokens_bloqueados = user.get_tokens_blocked_for_order(order.id) %}
+                                            {% if tokens_bloqueados > 0 %}
+                                                <span class="badge bg-warning text-dark">{{ "%.2f"|format(tokens_bloqueados) }} Tokens</span>
+                                            {% else %}
+                                                <span class="text-muted">-</span>
+                                            {% endif %}
+                                        </td>
                                         <td>{{ order.data_agendada.strftime('%d/%m/%Y %H:%M') }}</td>
                                         <td>
                                             {% if order.status == 'aceito' %}
