@@ -205,6 +205,8 @@
                                                 <span class="badge bg-secondary">Em Mediação</span>
                                             {% elif order.status == 'cancelado' %}
                                                 <span class="badge bg-danger">Cancelado</span>
+                                            {% elif order.status == 'rejeitado' %}
+                                                <span class="badge bg-secondary">Rejeitado</span>
                                             {% else %}
                                                 <span class="badge bg-light text-dark">{{ order.status.title() }}</span>
                                             {% endif %}

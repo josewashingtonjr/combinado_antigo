@@ -77,10 +77,6 @@
                                 <strong>Pagamento Garantido:</strong> Seu pagamento fica protegido até a conclusão satisfatória do serviço.
                             </div>
                             
-                            <div class="term-item mb-3">
-                                <i class="fas fa-percentage text-success me-2"></i>
-                                <strong>Taxa da Plataforma:</strong> {{ taxa_transacao }}% sobre o valor (pago pelo prestador).
-                            </div>
                             
                             <div class="term-item mb-3">
                                 <i class="fas fa-exclamation-triangle text-warning me-2"></i>
@@ -95,57 +91,27 @@
                     </div>
                 </div>
 
-                <!-- Client Information Form -->
-                <div class="card border-0 shadow-sm mb-4">
-                    <div class="card-header bg-success text-white">
-                        <h5 class="mb-0">
-                            <i class="fas fa-user me-2"></i>Seus Dados para Aceitar
-                        </h5>
-                    </div>
-                    <div class="card-body">
-                        <form id="acceptForm">
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <label for="cliente_nome" class="form-label">Nome Completo *</label>
-                                    <input type="text" class="form-control form-control-lg" 
-                                           id="cliente_nome" name="cliente_nome" required>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="cliente_email" class="form-label">Email *</label>
-                                    <input type="email" class="form-control form-control-lg" 
-                                           id="cliente_email" name="cliente_email" required>
-                                </div>
-                            </div>
-                            
-                            <div class="form-check mb-4">
-                                <input class="form-check-input" type="checkbox" id="acceptTerms" required>
-                                <label class="form-check-label" for="acceptTerms">
-                                    Eu concordo com os termos e condições acima e autorizo o pagamento após a conclusão satisfatória do serviço.
-                                </label>
-                            </div>
-                        </form>
-                    </div>
-                </div>
 
                 <!-- Action Buttons -->
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <form method="post" action="{{ url_for('aceitar_os') }}" id="acceptOrderForm">
+                        <form method="post" action="{{ url_for('aceitar_os') }}">
                             <input type="hidden" name="link_id" value="{{ ordem.link_id }}">
-                            <input type="hidden" name="cliente_email" id="hidden_email">
-                            <input type="hidden" name="cliente_nome" id="hidden_nome">
                             
-                            <button type="button" class="btn btn-success btn-lg w-100" onclick="confirmAccept()">
-                                <i class="fas fa-check-circle me-2"></i>Aceitar e Garantir Pagamento
+                            <button type="submit" class="btn btn-success btn-lg w-100" onclick="return confirm('Confirma que deseja aceitar esta ordem de serviço? Você será redirecionado para se cadastrar e garantir o pagamento.')">
+                                <i class="fas fa-check-circle me-2"></i>Aceitar Serviço
                             </button>
                         </form>
                     </div>
                     
                     <div class="col-md-6">
-                        <button type="button" class="btn btn-outline-danger btn-lg w-100" 
-                                onclick="showRejectModal()">
-                            <i class="fas fa-times-circle me-2"></i>Recusar Serviço
-                        </button>
+                        <form method="post" action="{{ url_for('recusar_os') }}">
+                            <input type="hidden" name="link_id" value="{{ ordem.link_id }}">
+                            
+                            <button type="submit" class="btn btn-outline-danger btn-lg w-100" onclick="return confirm('Tem certeza que deseja recusar esta ordem de serviço?')">
+                                <i class="fas fa-times-circle me-2"></i>Recusar Serviço
+                            </button>
+                        </form>
                     </div>
                 </div>
 
@@ -161,6 +127,10 @@
                             <i class="fas fa-times-circle text-danger mb-4" style="font-size: 4rem;"></i>
                             <h3 class="text-danger">Ordem de Serviço Cancelada</h3>
                             <p class="lead">Esta ordem foi cancelada e não está mais disponível.</p>
+                        {% elif ordem.status == 'rejeitado' %}
+                            <i class="fas fa-heart text-primary mb-4" style="font-size: 4rem;"></i>
+                            <h3 class="text-primary">Obrigado!</h3>
+                            <p class="lead">Obrigado por considerar nosso serviço. Até uma próxima oportunidade!</p>
                         {% elif ordem.status == 'finalizado' %}
                             <i class="fas fa-star text-warning mb-4" style="font-size: 4rem;"></i>
                             <h3 class="text-success">Serviço Finalizado!</h3>
@@ -179,53 +149,5 @@
     </div>
 </div>
 
-<!-- Reject Modal -->
-<div class="modal fade" id="rejectModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title">Recusar Ordem de Serviço</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <form method="post" action="{{ url_for('recusar_os') }}">
-                <div class="modal-body">
-                    <input type="hidden" name="link_id" value="{{ ordem.link_id }}">
-                    <p>Tem certeza que deseja recusar esta ordem de serviço?</p>
-                    <div class="mb-3">
-                        <label for="motivo" class="form-label">Motivo da recusa (opcional):</label>
-                        <textarea class="form-control" id="motivo" name="motivo" rows="3"
-                                 placeholder="Explique o motivo da recusa..."></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-danger">Confirmar Recusa</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
 
-<script>
-function confirmAccept() {
-    const nome = document.getElementById('cliente_nome').value;
-    const email = document.getElementById('cliente_email').value;
-    const terms = document.getElementById('acceptTerms').checked;
-    
-    if (!nome || !email || !terms) {
-        alert('Por favor, preencha todos os campos e aceite os termos.');
-        return;
-    }
-    
-    if (confirm('Confirma que deseja aceitar esta ordem de serviço? O pagamento será garantido.')) {
-        document.getElementById('hidden_email').value = email;
-        document.getElementById('hidden_nome').value = nome;
-        document.getElementById('acceptOrderForm').submit();
-    }
-}
-
-function showRejectModal() {
-    new bootstrap.Modal(document.getElementById('rejectModal')).show();
-}
-</script>
 {% endblock %}

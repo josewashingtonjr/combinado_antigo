@@ -273,6 +273,8 @@
                                                 <span class="badge bg-info">Finalizado</span>
                                             {% elif order.status == 'cancelado' %}
                                                 <span class="badge bg-danger">Cancelado</span>
+                                            {% elif order.status == 'rejeitado' %}
+                                                <span class="badge bg-secondary">Rejeitado</span>
                                             {% endif %}
                                         </td>
                                         <td>

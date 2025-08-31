@@ -619,126 +619,116 @@ def visualizar_os(link_id):
 @app.route('/aceitar_os', methods=['POST'])
 def aceitar_os():
     link_id = request.form.get('link_id')
-    cliente_email = request.form.get('cliente_email')
-    cliente_nome = request.form.get('cliente_nome')
     
     ordem = OrdemServico.query.filter_by(link_id=link_id).first()
     if not ordem:
         flash('Ordem de Serviço não encontrada', 'error')
         return redirect(url_for('index'))
     
-    # Check if client is logged in or create account
-    cliente_id = None
-    if 'user_id' in session:
-        cliente_id = session['user_id']
-    else:
-        # Try to find existing client
-        cliente = User.query.filter_by(email=cliente_email).first()
-        if not cliente:
-            # Create new client account with a temporary password
-            import secrets
-            temp_password = secrets.token_urlsafe(8)
-            cliente = User(
-                email=cliente_email,
-                phone=ordem.cliente_phone,
-                user_type='cliente',
-                nome=cliente_nome
-            )
-            cliente.set_password(temp_password)
-            
-            try:
-                db.session.add(cliente)
-                db.session.commit()
-                cliente_id = cliente.id
-                # TODO: Send email/SMS with login credentials
-            except Exception as e:
-                db.session.rollback()
-                logging.error(f"Error creating client: {e}")
-        else:
-            cliente_id = cliente.id
+    # Store order info in session and redirect to registration
+    session['accepting_order_id'] = ordem.id
+    session['accepting_order_link'] = link_id
+    session['redirect_after_login'] = url_for('complete_order_acceptance')
     
-    if cliente_id:
-        try:
-            # Update order status and link client
-            ordem.status = 'aceito'
-            ordem.cliente_id = cliente_id
-            
-            # Find and accept smart contract
-            contract_id, contract = smart_contract_service.get_contract_by_order_id(ordem.id)
-            if contract_id:
-                success, message = smart_contract_service.accept_contract(contract_id)
-                if success:
-                    logging.info(f"Contract {contract_id} accepted")
-                else:
-                    logging.error(f"Failed to accept contract: {message}")
-            
-            # Convert PIX payment to tokens for prestador
-            prestador = User.query.get(ordem.prestador_id)
-            if prestador:
-                # Add tokens to prestador's wallet (1:1 ratio with payment value)
-                valor_tokens = float(ordem.valor)
-                prestador.add_tokens(
-                    valor_tokens, 
-                    f'Pagamento recebido da OS #{ordem.id} - {ordem.descricao[:50]}',
-                    ordem.id
-                )
-                
-                # Update order status to reflect token payment
-                ordem.status = 'garantido'  # Payment guaranteed as tokens
-            
-            # Create escrow transaction (simulated)
-            transacao = Transacao(
-                ordem_id=ordem.id,
-                tipo='escrow',
-                valor=ordem.valor,
-                descricao='Valor convertido em Tokens Combinado para o prestador'
-            )
-            
-            db.session.add(transacao)
-            db.session.commit()
-            
-            flash(f'Ordem de Serviço aceita! O prestador recebeu {valor_tokens:.2f} Tokens Combinado.', 'success')
-            
-            # Auto-login client if not logged in
-            if 'user_id' not in session:
-                session['user_id'] = cliente_id
-                session['user_type'] = 'cliente'
-                session['user_name'] = cliente_nome
-            
+    # Redirect to registration page
+    return redirect(url_for('register'))
+
+@app.route('/complete_order_acceptance')
+def complete_order_acceptance():
+    """Complete order acceptance after user registration/login"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    # Get order info from session
+    order_id = session.get('accepting_order_id')
+    link_id = session.get('accepting_order_link')
+    
+    if not order_id:
+        flash('Nenhuma ordem para processar', 'error')
+        return redirect(url_for('cliente'))
+    
+    try:
+        ordem = OrdemServico.query.get(order_id)
+        if not ordem:
+            flash('Ordem de Serviço não encontrada', 'error')
             return redirect(url_for('cliente'))
-        except Exception as e:
-            db.session.rollback()
-            logging.error(f"Error accepting order: {e}")
-    
-    flash('Erro ao processar aceite', 'error')
-    return redirect(url_for('visualizar_os', link_id=link_id))
+        
+        # Update order status and link client
+        ordem.status = 'aceito'
+        ordem.cliente_id = session['user_id']
+        
+        # Find and accept smart contract
+        contract_id, contract = smart_contract_service.get_contract_by_order_id(ordem.id)
+        if contract_id:
+            success, message = smart_contract_service.accept_contract(contract_id)
+            if success:
+                logging.info(f"Contract {contract_id} accepted")
+            else:
+                logging.error(f"Failed to accept contract: {message}")
+        
+        # Convert PIX payment to tokens for prestador
+        prestador = User.query.get(ordem.prestador_id)
+        if prestador:
+            # Add tokens to prestador's wallet (1:1 ratio with payment value)
+            valor_tokens = float(ordem.valor)
+            prestador.add_tokens(
+                valor_tokens, 
+                f'Pagamento recebido da OS #{ordem.id} - {ordem.descricao[:50]}',
+                ordem.id
+            )
+            
+            # Update order status to reflect token payment
+            ordem.status = 'garantido'  # Payment guaranteed as tokens
+        
+        # Create escrow transaction (simulated)
+        transacao = Transacao(
+            ordem_id=ordem.id,
+            tipo='escrow',
+            valor=ordem.valor,
+            descricao='Valor convertido em Tokens Combinado para o prestador'
+        )
+        
+        db.session.add(transacao)
+        db.session.commit()
+        
+        # Clear session variables
+        session.pop('accepting_order_id', None)
+        session.pop('accepting_order_link', None)
+        session.pop('redirect_after_login', None)
+        
+        flash(f'Ordem de Serviço aceita! O prestador recebeu {valor_tokens:.2f} Tokens Combinado.', 'success')
+        return redirect(url_for('cliente'))
+        
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Error completing order acceptance: {e}")
+        flash('Erro ao processar aceite da ordem', 'error')
+        return redirect(url_for('cliente'))
 
 @app.route('/recusar_os', methods=['POST'])
 def recusar_os():
     link_id = request.form.get('link_id')
-    motivo = request.form.get('motivo', '')
     
     ordem = OrdemServico.query.filter_by(link_id=link_id).first()
     if ordem:
         try:
-            ordem.status = 'cancelado'
+            ordem.status = 'rejeitado'
             
             transacao = Transacao(
                 ordem_id=ordem.id,
-                tipo='penalidade',
+                tipo='rejeicao',
                 valor=0,
-                descricao=f'Ordem recusada pelo cliente. Motivo: {motivo}'
+                descricao=f'Ordem rejeitada pelo cliente'
             )
             
             db.session.add(transacao)
             db.session.commit()
             
-            flash('Ordem de Serviço recusada', 'info')
         except Exception as e:
             db.session.rollback()
             logging.error(f"Error rejecting order: {e}")
     
-    return redirect(url_for('index'))
+    return redirect(url_for('visualizar_os', link_id=link_id))
 
 @app.route('/finalizar_servico', methods=['POST'])
 def finalizar_servico():
