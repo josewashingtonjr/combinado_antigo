@@ -533,6 +533,15 @@ document.getElementById('withdraw_amount').addEventListener('input', function() 
     const amount = parseFloat(this.value) || 0;
     document.getElementById('totalToReceive').textContent = amount.toFixed(2);
 });
+
+// Auto-open buy tokens modal if coming from insufficient tokens error
+document.addEventListener('DOMContentLoaded', function() {
+    if (sessionStorage.getItem('openBuyTokensModal') === 'true') {
+        sessionStorage.removeItem('openBuyTokensModal');
+        const buyTokensModal = new bootstrap.Modal(document.getElementById('buyTokensModal'));
+        buyTokensModal.show();
+    }
+});
 </script>
 
 <!-- Token History Modal -->

@@ -265,6 +265,9 @@ def criar_os():
             # Check if prestador has sufficient tokens for guarantee
             if not prestador.has_sufficient_tokens(tokens_garantia_necessarios):
                 flash(f'Tokens insuficientes! Você precisa de pelo menos {tokens_garantia_necessarios:.2f} tokens para cobrir as taxas. Saldo atual: {prestador.get_saldo_tokens():.2f} tokens.', 'error')
+                # Add session flag to show buy tokens button
+                session['show_buy_tokens_button'] = True
+                session['tokens_needed'] = tokens_garantia_necessarios
                 return render_template('criar_os.html')
             
             # Create the order first
@@ -312,6 +315,10 @@ def criar_os():
             db.session.rollback()
             flash('Erro ao criar ordem de serviço', 'error')
             logging.error(f"Error creating order: {e}")
+    
+    # Clear any existing buy tokens flags when accessing the form normally
+    session.pop('show_buy_tokens_button', None)
+    session.pop('tokens_needed', None)
     
     return render_template('criar_os.html')
 
