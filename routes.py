@@ -439,16 +439,8 @@ def cliente_criar_convite():
         session.clear()
         return redirect(url_for('login'))
     
-    # Debug: verificar tipo de usuário
-    print(f"DEBUG: user.user_type = {user.user_type}")
-    print(f"DEBUG: is_cliente = {user.is_cliente()}")
-    print(f"DEBUG: is_dual = {user.is_dual()}")
-    
-    # Permitir acesso para clientes e usuários duais
-    # Também permitir acesso temporário para debug
-    if user.user_type not in ['cliente', 'dual']:
-        flash(f'Acesso negado. Seu tipo de usuário: {user.user_type}. Necessário: cliente ou dual', 'error')
-        return redirect(url_for('dashboard'))
+    # No sistema Combinado, qualquer usuário pode criar convites para contratar serviços
+    # Quando um prestador cria convite, está atuando como cliente naquele momento
     
     if request.method == 'POST':
         nome_prestador = request.form.get('nome_prestador', '').strip()
@@ -520,8 +512,14 @@ def cliente_ver_convite(codigo):
 
 @app.route('/cliente/convites')
 def cliente_listar_convites():
-    """Lista todos os convites criados pelo cliente"""
-    if 'user_id' not in session or session.get('user_type') not in ['cliente', 'dual']:
+    """Lista todos os convites criados pelo usuário"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    # Verificar se o usuário existe
+    user = User.query.get(session['user_id'])
+    if not user:
+        session.clear()
         return redirect(url_for('login'))
     
     convites = ConvitePrestador.query.filter_by(cliente_id=session['user_id']).order_by(ConvitePrestador.created_at.desc()).all()
