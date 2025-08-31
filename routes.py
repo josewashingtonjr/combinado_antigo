@@ -184,6 +184,13 @@ def prestador():
     
     user_id = session['user_id']
     user = User.query.get(user_id)
+    
+    # If user doesn't exist (database was reset), clear session and redirect to login
+    if not user:
+        session.clear()
+        flash('Sua sessão expirou. Faça login novamente.', 'error')
+        return redirect(url_for('login'))
+    
     orders = OrdemServico.query.filter_by(prestador_id=user_id).order_by(OrdemServico.created_at.desc()).all()
     
     # Calculate financial totals
