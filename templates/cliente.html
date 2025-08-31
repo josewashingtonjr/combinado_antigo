@@ -76,6 +76,63 @@
         </div>
     </div>
     
+    <!-- Token Wallet Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-coins me-2"></i>Carteira de Tokens
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center">
+                                <div class="me-3">
+                                    <i class="fas fa-wallet text-success" style="font-size: 2rem;"></i>
+                                </div>
+                                <div>
+                                    <h6 class="mb-1">Saldo Disponível</h6>
+                                    <h3 class="mb-0 text-success">{{ "%.2f"|format(user.get_saldo_tokens()) }} Tokens</h3>
+                                    <small class="text-muted">Tokens para pagamentos</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-8">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <form method="POST" action="{{ url_for('buy_tokens') }}" class="d-flex align-items-end gap-3">
+                                        <div class="flex-grow-1">
+                                            <label for="token_amount" class="form-label">Comprar Tokens</label>
+                                            <input type="number" class="form-control" id="token_amount" name="token_amount" 
+                                                   min="1" max="10000" step="1" required placeholder="Ex: 100">
+                                            <div class="form-text">1 Token = R$ 1,00 | Mín: 1 | Máx: 10.000</div>
+                                        </div>
+                                        <button type="submit" class="btn btn-success">
+                                            <i class="fas fa-plus me-1"></i>Comprar
+                                        </button>
+                                    </form>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="text-muted small">
+                                        <i class="fas fa-info-circle me-1"></i>
+                                        <strong>Para que servem os tokens?</strong><br>
+                                        • Pagar serviços contratados<br>
+                                        • Garantir pagamentos seguros<br>
+                                        • Receber devoluções<br>
+                                        • Mesma carteira para prestador/cliente
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
     <!-- Orders List -->
     <div class="row">
         <div class="col-12">

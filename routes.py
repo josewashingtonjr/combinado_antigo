@@ -1683,13 +1683,9 @@ def buy_tokens():
     if 'user_id' not in session:
         return redirect(url_for('login'))
     
-    # Check current role instead of user_type for role-switching support
+    # Anyone can buy tokens - both clients and service providers need them
     user = User.query.get(session['user_id'])
     current_role = session.get('current_role', user.user_type)
-    
-    if current_role != 'prestador':
-        flash('Você precisa estar no papel de Prestador para comprar tokens', 'warning')
-        return redirect(url_for('cliente'))
     
     user_id = session['user_id']
     token_amount = request.form.get('token_amount')
@@ -1713,7 +1709,11 @@ def buy_tokens():
         flash('Erro ao comprar tokens. Tente novamente.', 'error')
         logging.error(f"Error buying tokens: {e}")
     
-    return redirect(url_for('prestador'))
+    # Redirect back to the current role's dashboard
+    if current_role == 'prestador':
+        return redirect(url_for('prestador'))
+    else:
+        return redirect(url_for('cliente'))
 
 @app.route('/withdraw_tokens', methods=['POST'])
 def withdraw_tokens():
