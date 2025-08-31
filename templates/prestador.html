@@ -22,10 +22,61 @@
         </div>
     </div>
     
-    <!-- Quick Stats -->
-    <div class="row g-4 mb-5">
+    <!-- Financial Stats Row -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="stat-card-small bg-success text-white">
+                <div class="stat-content">
+                    <i class="fas fa-dollar-sign stat-icon"></i>
+                    <div>
+                        <h6>Total Recebido</h6>
+                        <h4>R$ {{ "%.2f"|format(financial_data.total_recebido) }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
         <div class="col-md-3">
             <div class="stat-card-small bg-primary text-white">
+                <div class="stat-content">
+                    <i class="fas fa-chart-line stat-icon"></i>
+                    <div>
+                        <h6>Faturamento</h6>
+                        <h4>R$ {{ "%.2f"|format(financial_data.total_faturamento) }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card-small bg-warning text-white">
+                <div class="stat-content">
+                    <i class="fas fa-receipt stat-icon"></i>
+                    <div>
+                        <h6>Taxas Pagas</h6>
+                        <h4>R$ {{ "%.2f"|format(financial_data.total_taxas_pagas) }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card-small bg-info text-white">
+                <div class="stat-content">
+                    <i class="fas fa-check-circle stat-icon"></i>
+                    <div>
+                        <h6>Serviços</h6>
+                        <h4>{{ financial_data.total_servicos }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Status Stats Row -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="stat-card-small bg-secondary text-white">
                 <div class="stat-content">
                     <i class="fas fa-clock stat-icon"></i>
                     <div>
@@ -39,7 +90,7 @@
         <div class="col-md-3">
             <div class="stat-card-small bg-success text-white">
                 <div class="stat-content">
-                    <i class="fas fa-check stat-icon"></i>
+                    <i class="fas fa-handshake stat-icon"></i>
                     <div>
                         <h6>Aceitas</h6>
                         <h4>{{ orders|selectattr("status", "equalto", "aceito")|list|length }}</h4>
@@ -61,12 +112,44 @@
         </div>
         
         <div class="col-md-3">
-            <div class="stat-card-small bg-info text-white">
+            <div class="stat-card-small bg-danger text-white">
                 <div class="stat-content">
-                    <i class="fas fa-dollar-sign stat-icon"></i>
+                    <i class="fas fa-times stat-icon"></i>
                     <div>
-                        <h6>Finalizadas</h6>
-                        <h4>{{ orders|selectattr("status", "equalto", "finalizado")|list|length }}</h4>
+                        <h6>Canceladas</h6>
+                        <h4>{{ orders|selectattr("status", "equalto", "cancelado")|list|length }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- PIX Info Card -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h6 class="card-title mb-0">
+                        <i class="fas fa-credit-card me-2"></i>Informações de Pagamento
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <strong>Chave PIX:</strong> 
+                            <span class="text-muted">{{ user.chave_pix or 'Não cadastrada' }}</span>
+                            {% if not user.chave_pix %}
+                                <small class="text-danger d-block">
+                                    <i class="fas fa-exclamation-triangle me-1"></i>
+                                    Cadastre sua chave PIX para receber pagamentos
+                                </small>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <button class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-edit me-1"></i>Atualizar PIX
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -94,6 +177,7 @@
                                         <th>Valor</th>
                                         <th>Data</th>
                                         <th>Status</th>
+                                        <th>Financeiro</th>
                                         <th>Ações</th>
                                     </tr>
                                 </thead>
@@ -122,6 +206,21 @@
                                                 <span class="badge bg-info">Finalizado</span>
                                             {% elif order.status == 'cancelado' %}
                                                 <span class="badge bg-danger">Cancelado</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if order.status == 'finalizado' and order.valor_recebido %}
+                                                <div class="financial-info">
+                                                    <small class="text-success d-block">
+                                                        <i class="fas fa-check-circle me-1"></i>
+                                                        Recebido: <strong>R$ {{ "%.2f"|format(order.valor_recebido) }}</strong>
+                                                    </small>
+                                                    <small class="text-muted">
+                                                        Taxa: R$ {{ "%.2f"|format(order.taxa_paga or 0) }}
+                                                    </small>
+                                                </div>
+                                            {% else %}
+                                                <small class="text-muted">-</small>
                                             {% endif %}
                                         </td>
                                         <td>

@@ -11,6 +11,7 @@ class User(db.Model):
     phone = db.Column(db.String(20))
     user_type = db.Column(db.Enum('admin', 'prestador', 'cliente', name='user_types'), nullable=False)
     nome = db.Column(db.String(255), nullable=False)
+    chave_pix = db.Column(db.String(255), nullable=True)  # Chave PIX para prestadores
     created_at = db.Column(db.DateTime, default=datetime.now)
     active = db.Column(db.Boolean, default=True)
 
@@ -59,9 +60,14 @@ class OrdemServico(db.Model):
     descricao = db.Column(db.Text, nullable=False)
     valor = db.Column(db.Numeric(10, 2), nullable=False)
     data_agendada = db.Column(db.DateTime, nullable=False)
-    plataforma_envio = db.Column(db.Enum('whatsapp', 'telegram', name='platform_types'), nullable=False)
+    plataforma_envio = db.Column(db.Enum('whatsapp', 'telegram', 'manual', name='platform_types'), nullable=False)
     status = db.Column(db.Enum('pendente', 'aceito', 'garantido', 'finalizado', 'cancelado', 'em_disputa', name='order_status'), default='pendente')
     link_id = db.Column(db.String(255), unique=True, nullable=False)
+    
+    # Campos financeiros
+    taxa_paga = db.Column(db.Numeric(10, 2), nullable=True, default=0)  # Taxa que o prestador pagou
+    valor_recebido = db.Column(db.Numeric(10, 2), nullable=True)  # Valor líquido recebido pelo prestador
+    
     created_at = db.Column(db.DateTime, default=datetime.now)
 
     # Relationships

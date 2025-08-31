@@ -100,10 +100,16 @@ def register():
         phone = request.form.get('phone')
         nome = request.form.get('nome')
         user_type = request.form.get('user_type', 'cliente')
+        chave_pix = request.form.get('chave_pix') or None
         
         # Validate required fields
         if not phone:
             flash('Telefone é obrigatório', 'error')
+            return render_template('register.html')
+        
+        # Validate PIX key for service providers
+        if user_type == 'prestador' and not chave_pix:
+            flash('Chave PIX é obrigatória para prestadores de serviço', 'error')
             return render_template('register.html')
         
         # Check if phone already exists
@@ -124,7 +130,8 @@ def register():
             email=email,
             phone=phone,
             user_type=user_type,
-            nome=nome
+            nome=nome,
+            chave_pix=chave_pix
         )
         user.set_password(password)
         
@@ -173,9 +180,23 @@ def prestador():
         return redirect(url_for('login'))
     
     user_id = session['user_id']
+    user = User.query.get(user_id)
     orders = OrdemServico.query.filter_by(prestador_id=user_id).order_by(OrdemServico.created_at.desc()).all()
     
-    return render_template('prestador.html', orders=orders)
+    # Calculate financial totals
+    total_servicos = len([o for o in orders if o.status == 'finalizado'])
+    total_faturamento = sum([float(o.valor) for o in orders if o.status == 'finalizado'])
+    total_taxas_pagas = sum([float(o.taxa_paga or 0) for o in orders if o.status == 'finalizado'])
+    total_recebido = sum([float(o.valor_recebido or 0) for o in orders if o.status == 'finalizado'])
+    
+    financial_data = {
+        'total_servicos': total_servicos,
+        'total_faturamento': total_faturamento,
+        'total_taxas_pagas': total_taxas_pagas,
+        'total_recebido': total_recebido
+    }
+    
+    return render_template('prestador.html', orders=orders, user=user, financial_data=financial_data)
 
 @app.route('/cliente')
 def cliente():
@@ -449,11 +470,15 @@ def finalizar_servico():
         if ordem:
             ordem.status = 'finalizado'
             
-            # Calculate and create payment and fee transactions
+            # Calculate and save financial information
             taxa_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
             taxa_transacao = float(taxa_config.valor) / 100 if taxa_config else 0.035
             valor_taxa = float(ordem.valor) * taxa_transacao
             valor_prestador = float(ordem.valor) - valor_taxa
+            
+            # Update order with financial data
+            ordem.taxa_paga = valor_taxa
+            ordem.valor_recebido = valor_prestador
             
             # Payment transaction
             transacao_pagamento = Transacao(
