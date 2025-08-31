@@ -141,15 +141,7 @@
                                         </td>
                                         <td>{{ transacao.descricao[:50] }}{% if transacao.descricao|length > 50 %}...{% endif %}</td>
                                         <td>
-                                            {% if transacao.status == 'concluido' %}
-                                                <span class="badge bg-success">Concluído</span>
-                                            {% elif transacao.status == 'pendente' %}
-                                                <span class="badge bg-warning">Pendente</span>
-                                            {% elif transacao.status == 'falhou' %}
-                                                <span class="badge bg-danger">Falhou</span>
-                                            {% else %}
-                                                <span class="badge bg-secondary">{{ transacao.status.title() }}</span>
-                                            {% endif %}
+                                            <span class="badge bg-success">Concluído</span>
                                         </td>
                                         <td>{{ transacao.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
                                     </tr>

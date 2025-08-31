@@ -1428,8 +1428,7 @@ def admin_criar_tokens():
         transacao = Transacao(
             tipo='escrow',
             valor=quantidade,
-            descricao=f'Criação de tokens: {descricao}',
-            status='concluido'
+            descricao=f'Criação de tokens: {descricao}'
         )
         
         if destinatario_tipo == 'usuario' and usuario_id:
