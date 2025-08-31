@@ -717,6 +717,118 @@ def admin_create_user():
     
     return redirect(url_for('admin_users'))
 
+@app.route('/admin/edit_user', methods=['POST'])
+def admin_edit_user():
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    user_id = request.form.get('user_id')
+    nome = request.form.get('nome')
+    email = request.form.get('email') or None
+    phone = request.form.get('phone')
+    active = 'active' in request.form
+    
+    try:
+        user = User.query.get(user_id)
+        if user:
+            user.nome = nome
+            user.email = email
+            user.phone = phone
+            user.active = active
+            
+            db.session.commit()
+            flash('Usuário atualizado com sucesso!', 'success')
+        else:
+            flash('Usuário não encontrado', 'error')
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao atualizar usuário', 'error')
+        logging.error(f"Error updating user: {e}")
+    
+    return redirect(url_for('admin_users'))
+
+@app.route('/admin/toggle_user', methods=['POST'])
+def admin_toggle_user():
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    user_id = request.form.get('user_id')
+    
+    try:
+        user = User.query.get(user_id)
+        if user:
+            user.active = not user.active
+            db.session.commit()
+            
+            status = 'ativado' if user.active else 'desativado'
+            flash(f'Usuário {status} com sucesso!', 'success')
+        else:
+            flash('Usuário não encontrado', 'error')
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao alterar status do usuário', 'error')
+        logging.error(f"Error toggling user: {e}")
+    
+    return redirect(url_for('admin_users'))
+
+@app.route('/admin/toggle_admin_user', methods=['POST'])
+def admin_toggle_admin_user():
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    admin_id = request.form.get('admin_id')
+    current_admin_id = session.get('admin_id')
+    
+    # Prevent self-deactivation
+    if str(admin_id) == str(current_admin_id):
+        flash('Você não pode desativar sua própria conta', 'error')
+        return redirect(url_for('admin_users'))
+    
+    try:
+        admin_user = AdminUser.query.get(admin_id)
+        if admin_user:
+            admin_user.active = not admin_user.active
+            db.session.commit()
+            
+            status = 'ativado' if admin_user.active else 'desativado'
+            flash(f'Administrador {status} com sucesso!', 'success')
+        else:
+            flash('Administrador não encontrado', 'error')
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao alterar status do administrador', 'error')
+        logging.error(f"Error toggling admin: {e}")
+    
+    return redirect(url_for('admin_users'))
+
+@app.route('/admin/reset_password', methods=['POST'])
+def admin_reset_password():
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    admin_id = request.form.get('admin_id')
+    
+    try:
+        admin_user = AdminUser.query.get(admin_id)
+        if admin_user:
+            # Generate temporary password
+            import string
+            import random
+            temp_password = ''.join(random.choices(string.ascii_letters + string.digits, k=12))
+            
+            admin_user.set_password(temp_password)
+            db.session.commit()
+            
+            flash(f'Senha resetada! Nova senha temporária: {temp_password}', 'warning')
+        else:
+            flash('Administrador não encontrado', 'error')
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao resetar senha', 'error')
+        logging.error(f"Error resetting password: {e}")
+    
+    return redirect(url_for('admin_users'))
+
 # API endpoints for AJAX requests
 @app.route('/api/order_status/<int:order_id>')
 def api_order_status(order_id):
