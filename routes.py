@@ -813,31 +813,22 @@ def process_order_acceptance():
         
         valor_servico = float(ordem.valor)
         
-        # Get admin from database (need admin wallet for token operations)
-        if not admin:
-            flash('Erro do sistema: administrador não encontrado', 'error')
-            return redirect(url_for('cliente'))
+        # 1. Check if client has sufficient available tokens
+        if not cliente.has_sufficient_tokens(valor_servico):
+            flash(f'Saldo insuficiente! Você precisa de {valor_servico:.2f} tokens, mas possui apenas {cliente.get_saldo_tokens():.2f} tokens disponíveis.', 'error')
+            return redirect(url_for('order_acceptance_page', link_id=ordem.link_id))
         
-        # Check if admin has tokens to sell
-        admin_user = User.query.filter_by(email=admin.email).first()
-        if not admin_user or admin_user.get_saldo_tokens() < valor_servico:
-            flash('Erro: tokens insuficientes no sistema para esta operação', 'error')
-            return redirect(url_for('order_acceptance_page'))
+        # 2. Block tokens from client as payment guarantee
+        resultado_bloqueio = cliente.block_tokens_guarantee(valor_servico, f'Pagamento garantido - OS #{ordem.id}', ordem.id)
+        if resultado_bloqueio is False:
+            flash('Erro ao bloquear tokens para garantia. Tente novamente.', 'error')
+            return redirect(url_for('order_acceptance_page', link_id=ordem.link_id))
         
-        # 1. Remove tokens from admin wallet (sale)
-        admin_user.remove_tokens(valor_servico, f'Venda de tokens para cliente - OS #{ordem.id}', ordem.id)
-        
-        # 2. Add tokens to client wallet  
-        cliente.add_tokens(valor_servico, f'Compra de tokens para pagamento - OS #{ordem.id}', ordem.id)
-        
-        # 3. Block tokens from client as payment guarantee
-        cliente.block_tokens_guarantee(valor_servico, f'Pagamento garantido - OS #{ordem.id}', ordem.id)
-        
-        # 4. Update order status and link client
+        # 3. Update order status and link client
         ordem.status = 'aceito'
         ordem.cliente_id = cliente.id
         
-        # 5. Add tokens to prestador (these will be blocked for fees)
+        # 4. Handle prestador guarantee tokens
         # Calculate guarantee tokens needed for prestador
         taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
         taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
@@ -849,17 +840,26 @@ def process_order_acceptance():
         valor_taxa_servico = valor_servico * taxa_servico
         tokens_garantia_prestador = max(valor_taxa_desistencia, valor_taxa_servico)
         
-        # Remove additional tokens from admin for prestador's guarantee
-        admin_user.remove_tokens(tokens_garantia_prestador, f'Tokens para garantia do prestador - OS #{ordem.id}', ordem.id)
+        # Get admin for prestador's guarantee tokens
+        admin = AdminUser.query.filter_by(papel='admin').first()
+        if not admin:
+            flash('Erro do sistema: administrador não encontrado', 'error')
+            return redirect(url_for('cliente'))
         
-        # Add and block tokens in prestador's wallet for guarantee
+        admin_user = User.query.filter_by(email=admin.email).first()
+        if not admin_user or admin_user.get_saldo_tokens() < tokens_garantia_prestador:
+            flash('Erro: tokens insuficientes no sistema para garantia do prestador', 'error')
+            return redirect(url_for('order_acceptance_page', link_id=ordem.link_id))
+        
+        # Provide guarantee tokens to prestador (from admin)
+        admin_user.remove_tokens(tokens_garantia_prestador, f'Tokens para garantia do prestador - OS #{ordem.id}', ordem.id)
         prestador.add_tokens(tokens_garantia_prestador, f'Tokens para garantia de taxas - OS #{ordem.id}', ordem.id)
         prestador.block_tokens_guarantee(tokens_garantia_prestador, f'Garantia para taxas - OS #{ordem.id}', ordem.id)
         
-        # 6. Update order to guaranteed status
+        # 5. Update order to guaranteed status
         ordem.status = 'garantido'
         
-        # 7. Create transactions for tracking
+        # 6. Create transactions for tracking
         transacao_venda = Transacao(
             ordem_id=ordem.id,
             tipo='escrow',
