@@ -1100,8 +1100,20 @@ def admin_dashboard():
     admin_token_balance = 0
     if admin:
         admin_user = User.query.filter_by(email=admin.email).first()
-        if admin_user:
-            admin_token_balance = admin_user.get_saldo_tokens()
+        if not admin_user:
+            # Create user account for admin automatically
+            admin_user = User(
+                email=admin.email,
+                phone='(00) 00000-0000',
+                user_type='dual',
+                nome='Administrador do Sistema',
+                chave_pix='admin@sistema.com'
+            )
+            admin_user.set_password('admin123')
+            db.session.add(admin_user)
+            db.session.commit()
+            logging.info(f"Created user account for admin: {admin.email}")
+        admin_token_balance = admin_user.get_saldo_tokens()
     
     stats = {
         'total_users': total_users,
@@ -1627,8 +1639,20 @@ def admin_tokens():
     admin_token_balance = 0
     if admin:
         admin_user = User.query.filter_by(email=admin.email).first()
-        if admin_user:
-            admin_token_balance = admin_user.get_saldo_tokens()
+        if not admin_user:
+            # Create user account for admin automatically
+            admin_user = User(
+                email=admin.email,
+                phone='(00) 00000-0000',
+                user_type='dual',
+                nome='Administrador do Sistema',
+                chave_pix='admin@sistema.com'
+            )
+            admin_user.set_password('admin123')
+            db.session.add(admin_user)
+            db.session.commit()
+            logging.info(f"Created user account for admin: {admin.email}")
+        admin_token_balance = admin_user.get_saldo_tokens()
     
     # Buscar todas as transações de tokens (incluindo as específicas de tokens)
     transacoes_gerais = Transacao.query.order_by(Transacao.created_at.desc()).limit(25).all()
@@ -1677,11 +1701,21 @@ def admin_criar_tokens():
             flash('Erro: administrador não encontrado', 'error')
             return redirect(url_for('admin_dashboard'))
         
-        # Get admin's user account (where tokens will be stored)
+        # Get or create admin's user account (where tokens will be stored)
         admin_user = User.query.filter_by(email=admin.email).first()
         if not admin_user:
-            flash('Erro: conta de usuário do administrador não encontrada', 'error')
-            return redirect(url_for('admin_dashboard'))
+            # Create user account for admin automatically
+            admin_user = User(
+                email=admin.email,
+                phone='(00) 00000-0000',  # Admin phone placeholder
+                user_type='dual',  # Admin can act as both client and prestador
+                nome='Administrador do Sistema',
+                chave_pix='admin@sistema.com'  # Admin PIX key placeholder
+            )
+            admin_user.set_password('admin123')  # Default admin password
+            db.session.add(admin_user)
+            db.session.commit()
+            logging.info(f"Created user account for admin: {admin.email}")
         
         # Add tokens directly to admin's wallet
         admin_user.add_tokens(
