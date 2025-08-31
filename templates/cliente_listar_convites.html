@@ -164,20 +164,64 @@
 
 <script>
 function copyInviteLink(link) {
-    navigator.clipboard.writeText(link).then(function() {
-        // Feedback visual
-        const button = event.target.closest('button');
-        const originalHTML = button.innerHTML;
-        button.innerHTML = '<i class="fas fa-check me-1"></i>Copiado!';
-        button.classList.add('btn-success');
-        button.classList.remove('btn-outline-success');
-        
-        setTimeout(function() {
-            button.innerHTML = originalHTML;
-            button.classList.add('btn-outline-success');
-            button.classList.remove('btn-success');
-        }, 2000);
-    });
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(function() {
+            // Feedback visual
+            const button = event.target.closest('button');
+            const originalHTML = button.innerHTML;
+            button.innerHTML = '<i class="fas fa-check me-1"></i>Copiado!';
+            button.classList.add('btn-success');
+            button.classList.remove('btn-outline-success');
+            
+            setTimeout(function() {
+                button.innerHTML = originalHTML;
+                button.classList.add('btn-outline-success');
+                button.classList.remove('btn-success');
+            }, 2000);
+        }).catch(function(err) {
+            console.error('Erro ao copiar:', err);
+            fallbackCopyTextToClipboard(link);
+        });
+    } else {
+        fallbackCopyTextToClipboard(link);
+    }
+}
+
+function fallbackCopyTextToClipboard(text) {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    
+    // Avoid scrolling to bottom
+    textArea.style.top = "0";
+    textArea.style.left = "0";
+    textArea.style.position = "fixed";
+
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+
+    try {
+        const successful = document.execCommand('copy');
+        if (successful) {
+            const button = event.target.closest('button');
+            const originalHTML = button.innerHTML;
+            button.innerHTML = '<i class="fas fa-check me-1"></i>Copiado!';
+            button.classList.add('btn-success');
+            button.classList.remove('btn-outline-success');
+            
+            setTimeout(function() {
+                button.innerHTML = originalHTML;
+                button.classList.add('btn-outline-success');
+                button.classList.remove('btn-success');
+            }, 2000);
+        } else {
+            alert('Não foi possível copiar automaticamente. Copie o link manualmente:\n' + text);
+        }
+    } catch (err) {
+        alert('Não foi possível copiar automaticamente. Copie o link manualmente:\n' + text);
+    }
+
+    document.body.removeChild(textArea);
 }
 </script>
 {% endblock %}
