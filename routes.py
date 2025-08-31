@@ -236,12 +236,14 @@ def prestador():
         return redirect(url_for('login'))
     
     user = User.query.get(session['user_id'])
-    if not user or not user.can_be_prestador():
+    if not user:
         return redirect(url_for('login'))
     
-    # Para usuários duais, verificar se estão no papel correto
-    if user.is_dual() and session.get('current_role') != 'prestador':
-        return redirect(url_for('select_role'))
+    # Permitir acesso se o usuário escolheu atuar como prestador
+    current_role = session.get('current_role', user.user_type)
+    if current_role != 'prestador' and user.user_type not in ['prestador', 'dual']:
+        flash('Você precisa trocar para o papel de Prestador para acessar esta área', 'warning')
+        return redirect(url_for('cliente'))
     
     user_id = session['user_id']
     user = User.query.get(user_id)
@@ -286,12 +288,14 @@ def cliente():
         return redirect(url_for('login'))
     
     user = User.query.get(session['user_id'])
-    if not user or not user.can_be_cliente():
+    if not user:
         return redirect(url_for('login'))
     
-    # Para usuários duais, verificar se estão no papel correto
-    if user.is_dual() and session.get('current_role') != 'cliente':
-        return redirect(url_for('select_role'))
+    # Permitir acesso se o usuário escolheu atuar como cliente
+    current_role = session.get('current_role', user.user_type)
+    if current_role != 'cliente' and user.user_type not in ['cliente', 'dual']:
+        flash('Você precisa trocar para o papel de Cliente para acessar esta área', 'warning')
+        return redirect(url_for('prestador'))
     
     user_id = session['user_id']
     orders = OrdemServico.query.filter_by(cliente_id=user_id).order_by(OrdemServico.created_at.desc()).all()
@@ -304,12 +308,14 @@ def criar_os():
         return redirect(url_for('login'))
     
     user = User.query.get(session['user_id'])
-    if not user or not user.can_be_prestador():
+    if not user:
         return redirect(url_for('login'))
     
-    # Para usuários duais, garantir que estão no papel prestador
-    if user.is_dual() and session.get('current_role') != 'prestador':
-        return redirect(url_for('select_role'))
+    # Verificar se está atuando como prestador
+    current_role = session.get('current_role', user.user_type)
+    if current_role != 'prestador':
+        flash('Você precisa estar atuando como Prestador para criar ordens de serviço', 'warning')
+        return redirect(url_for('switch_role'))
     
     if request.method == 'POST':
         prestador_id = session['user_id']
