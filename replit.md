@@ -74,3 +74,11 @@ The application is structured to support future integrations with blockchain tec
 - **Templates Completos**: Todas as páginas em português com interface intuitiva para usuários não-técnicos
 - **Experiência do Usuário**: Navegação específica por tipo de usuário, feedback visual e mensagens claras
 - **Migração para PostgreSQL**: Sistema atualizado para usar PostgreSQL em vez de MySQL para melhor compatibilidade
+
+## Agosto 2025 - Versão 0.4 (Integrações e Contratos Inteligentes)
+- **Integração WhatsApp Business**: Serviço completo de envio automático de mensagens formatadas
+- **Sistema de Contratos Inteligentes**: Implementação de escrow automatizado com milestones
+- **Área de Configuração de APIs**: Interface administrativa para configurar WhatsApp, Telegram e Blockchain
+- **Testes de Integração**: Botões de teste para validar conexões com APIs externas
+- **Notificações Automáticas**: Mensagens em tempo real para todas as etapas do processo
+- **Sistema de Penalidades**: Cálculo automático de penalidades por cancelamento

@@ -5,6 +5,8 @@ from datetime import datetime
 from werkzeug.security import generate_password_hash
 from app import app, db
 from models import User, AdminUser, OrdemServico, Transacao, Configuracao
+from messaging_service import messaging_service
+from smart_contract_service import smart_contract_service
 
 # Initialize default data
 def init_default_data():
@@ -203,9 +205,33 @@ def criar_os():
             db.session.add(ordem)
             db.session.commit()
             
+            # Get prestador info
+            prestador = User.query.get(prestador_id)
+            
             # Generate link for client
             client_link = url_for('visualizar_os', link_id=ordem.link_id, _external=True)
-            flash(f'Ordem de Serviço criada! Link: {client_link}', 'success')
+            
+            # Create smart contract
+            contract = smart_contract_service.create_escrow_contract(ordem, prestador, cliente_phone)
+            if contract:
+                logging.info(f"Smart contract created: {contract['contract_id']}")
+            
+            # Send notification via selected platform
+            try:
+                if plataforma_envio == 'whatsapp':
+                    message_sent = messaging_service.send_order_notification(
+                        ordem, prestador, cliente_phone, client_link, 'whatsapp'
+                    )
+                    if message_sent:
+                        flash('Ordem criada e enviada via WhatsApp!', 'success')
+                    else:
+                        flash(f'Ordem criada! Link: {client_link} (WhatsApp não configurado)', 'warning')
+                else:
+                    flash(f'Ordem de Serviço criada! Link: {client_link}', 'success')
+            except Exception as e:
+                logging.error(f"Error sending notification: {e}")
+                flash(f'Ordem criada! Link: {client_link} (Erro no envio)', 'warning')
+            
             return redirect(url_for('prestador'))
             
         except Exception as e:
@@ -284,6 +310,15 @@ def aceitar_os():
             # Update order status and link client
             ordem.status = 'aceito'
             ordem.cliente_id = cliente_id
+            
+            # Find and accept smart contract
+            contract_id, contract = smart_contract_service.get_contract_by_order_id(ordem.id)
+            if contract_id:
+                success, message = smart_contract_service.accept_contract(contract_id)
+                if success:
+                    logging.info(f"Contract {contract_id} accepted")
+                else:
+                    logging.error(f"Failed to accept contract: {message}")
             
             # Create escrow transaction (simulated)
             transacao = Transacao(
@@ -515,6 +550,50 @@ def admin_configuracoes():
         configs[key] = Configuracao.get_config(key, '')
     
     return render_template('admin_configuracoes.html', configs=configs)
+
+@app.route('/admin/test_integrations', methods=['POST'])
+def admin_test_integrations():
+    if 'admin_id' not in session:
+        return redirect(url_for('admin_login'))
+    
+    test_type = request.form.get('test_type')
+    results = {}
+    
+    try:
+        if test_type == 'whatsapp':
+            success, message = messaging_service.test_whatsapp_connection()
+            results = {'whatsapp': {'success': success, 'message': message}}
+            
+        elif test_type == 'telegram':
+            success, message = messaging_service.test_telegram_connection()
+            results = {'telegram': {'success': success, 'message': message}}
+            
+        elif test_type == 'blockchain':
+            network_status = smart_contract_service.get_network_status()
+            success = network_status['status'] == 'connected'
+            message = f"Rede: {network_status['network']}, Status: {network_status['status']}"
+            results = {'blockchain': {'success': success, 'message': message}}
+            
+        elif test_type == 'all':
+            # Test all integrations
+            whatsapp_success, whatsapp_msg = messaging_service.test_whatsapp_connection()
+            telegram_success, telegram_msg = messaging_service.test_telegram_connection()
+            blockchain_status = smart_contract_service.get_network_status()
+            blockchain_success = blockchain_status['status'] == 'connected'
+            blockchain_msg = f"Rede: {blockchain_status['network']}, Contratos: {blockchain_status['contracts_deployed']}"
+            
+            results = {
+                'whatsapp': {'success': whatsapp_success, 'message': whatsapp_msg},
+                'telegram': {'success': telegram_success, 'message': telegram_msg},
+                'blockchain': {'success': blockchain_success, 'message': blockchain_msg}
+            }
+    
+    except Exception as e:
+        logging.error(f"Error testing integrations: {e}")
+        flash('Erro ao testar integrações', 'error')
+        return redirect(url_for('admin_configuracoes'))
+    
+    return jsonify(results)
 
 @app.route('/admin/create_user', methods=['POST'])
 def admin_create_user():

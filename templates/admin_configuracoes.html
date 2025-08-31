@@ -140,9 +140,14 @@
                                     </ol>
                                 </div>
 
-                                <button type="submit" class="btn btn-success">
-                                    <i class="fas fa-save"></i> Salvar Configurações WhatsApp
-                                </button>
+                                <div class="d-flex gap-2">
+                                    <button type="submit" class="btn btn-success">
+                                        <i class="fas fa-save"></i> Salvar Configurações
+                                    </button>
+                                    <button type="button" class="btn btn-outline-success" onclick="testIntegration('whatsapp')">
+                                        <i class="fas fa-check"></i> Testar WhatsApp
+                                    </button>
+                                </div>
                             </form>
                         </div>
 
@@ -195,9 +200,14 @@
                                     </ol>
                                 </div>
 
-                                <button type="submit" class="btn btn-info">
-                                    <i class="fas fa-save"></i> Salvar Configurações Telegram
-                                </button>
+                                <div class="d-flex gap-2">
+                                    <button type="submit" class="btn btn-info">
+                                        <i class="fas fa-save"></i> Salvar Configurações
+                                    </button>
+                                    <button type="button" class="btn btn-outline-info" onclick="testIntegration('telegram')">
+                                        <i class="fas fa-check"></i> Testar Telegram
+                                    </button>
+                                </div>
                             </form>
                         </div>
 
@@ -260,9 +270,14 @@
                                     Mantenha as chaves privadas sempre seguras e nunca as compartilhe.</p>
                                 </div>
 
-                                <button type="submit" class="btn btn-warning">
-                                    <i class="fas fa-save"></i> Salvar Configurações Blockchain
-                                </button>
+                                <div class="d-flex gap-2">
+                                    <button type="submit" class="btn btn-warning">
+                                        <i class="fas fa-save"></i> Salvar Configurações
+                                    </button>
+                                    <button type="button" class="btn btn-outline-warning" onclick="testIntegration('blockchain')">
+                                        <i class="fas fa-check"></i> Testar Blockchain
+                                    </button>
+                                </div>
                             </form>
                         </div>
 
@@ -327,9 +342,15 @@
                                     </div>
                                 </div>
 
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="fas fa-save"></i> Salvar Configurações de Pagamento
-                                </button>
+                                <div class="d-flex gap-2">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save"></i> Salvar Configurações
+                                    </button>
+                                    <button type="button" class="btn btn-outline-primary" onclick="testIntegration('payment')" disabled>
+                                        <i class="fas fa-check"></i> Testar Gateway
+                                        <small>(Em breve)</small>
+                                    </button>
+                                </div>
                             </form>
                         </div>
 
@@ -427,5 +448,104 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
+
+// Test integration function
+function testIntegration(type) {
+    const button = event.target;
+    const originalHtml = button.innerHTML;
+    
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Testando...';
+    button.disabled = true;
+    
+    const formData = new FormData();
+    formData.append('test_type', type);
+    
+    fetch('/admin/test_integrations', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        button.innerHTML = originalHtml;
+        button.disabled = false;
+        
+        const result = data[type];
+        if (result) {
+            if (result.success) {
+                showAlert('success', `✅ ${type.toUpperCase()}: ${result.message}`);
+            } else {
+                showAlert('danger', `❌ ${type.toUpperCase()}: ${result.message}`);
+            }
+        }
+    })
+    .catch(error => {
+        button.innerHTML = originalHtml;
+        button.disabled = false;
+        showAlert('danger', `❌ Erro ao testar ${type}: ${error.message}`);
+    });
+}
+
+// Test all integrations
+function testAllIntegrations() {
+    const button = document.getElementById('testAllBtn');
+    if (button) {
+        const originalHtml = button.innerHTML;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Testando...';
+        button.disabled = true;
+        
+        const formData = new FormData();
+        formData.append('test_type', 'all');
+        
+        fetch('/admin/test_integrations', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            button.innerHTML = originalHtml;
+            button.disabled = false;
+            
+            let messages = [];
+            Object.keys(data).forEach(key => {
+                const result = data[key];
+                const icon = result.success ? '✅' : '❌';
+                messages.push(`${icon} ${key.toUpperCase()}: ${result.message}`);
+            });
+            
+            showAlert('info', messages.join('<br>'));
+        })
+        .catch(error => {
+            button.innerHTML = originalHtml;
+            button.disabled = false;
+            showAlert('danger', `❌ Erro nos testes: ${error.message}`);
+        });
+    }
+}
+
+// Show alert function
+function showAlert(type, message) {
+    const alertsContainer = document.querySelector('.container-fluid');
+    const alert = document.createElement('div');
+    alert.className = `alert alert-${type} alert-dismissible fade show mt-3`;
+    alert.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    // Insert after the page header
+    const header = document.querySelector('h1');
+    if (header && header.parentNode) {
+        header.parentNode.insertBefore(alert, header.nextSibling);
+    } else {
+        alertsContainer.insertBefore(alert, alertsContainer.firstChild);
+    }
+    
+    // Auto-remove after 10 seconds
+    setTimeout(() => {
+        if (alert.parentNode) {
+            alert.remove();
+        }
+    }, 10000);
+}
 </script>
 {% endblock %}
