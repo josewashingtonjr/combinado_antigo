@@ -13,9 +13,15 @@
                     </h2>
                     <p class="text-muted mb-0">Gerencie seus serviços e receba pagamentos garantidos</p>
                 </div>
-                <div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('switch_role') }}" class="btn btn-outline-info" title="Trocar para Cliente">
+                        <i class="fas fa-exchange-alt me-1"></i>Virar Cliente
+                    </a>
                     <a href="{{ url_for('criar_os') }}" class="btn btn-primary btn-lg">
                         <i class="fas fa-plus me-2"></i>Nova Ordem de Serviço
+                    </a>
+                    <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">
+                        <i class="fas fa-sign-out-alt me-1"></i>Sair
                     </a>
                 </div>
             </div>

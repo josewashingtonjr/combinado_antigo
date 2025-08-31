@@ -171,6 +171,28 @@ def logout():
     session.clear()
     return redirect(url_for('index'))
 
+@app.route('/switch_role')
+def switch_role():
+    """Alternar entre papéis de cliente e prestador"""
+    if 'user_id' not in session:
+        flash('Você precisa estar logado para trocar de papel', 'error')
+        return redirect(url_for('login'))
+    
+    # Verificar o papel atual na sessão
+    current_role = session.get('current_role', session.get('user_type', 'cliente'))
+    
+    # Alternar o papel
+    if current_role == 'cliente':
+        new_role = 'prestador'
+        session['current_role'] = 'prestador'
+        flash('Agora você está atuando como Prestador de Serviço!', 'success')
+        return redirect(url_for('prestador'))
+    else:
+        new_role = 'cliente'
+        session['current_role'] = 'cliente'
+        flash('Agora você está atuando como Cliente!', 'success')
+        return redirect(url_for('cliente'))
+
 @app.route('/dashboard')
 def dashboard():
     if 'user_id' not in session:
@@ -207,28 +229,6 @@ def select_role():
     
     return render_template('select_role.html', user=user)
 
-@app.route('/switch_role/<role>')
-def switch_role(role):
-    """Alternar entre papéis prestador/cliente para usuários duais"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    user = User.query.get(session['user_id'])
-    if not user or not user.is_dual():
-        flash('Usuário não tem permissão para alternar papéis', 'error')
-        return redirect(url_for('dashboard'))
-    
-    if role not in ['prestador', 'cliente']:
-        flash('Papel inválido', 'error')
-        return redirect(url_for('dashboard'))
-    
-    session['current_role'] = role
-    flash(f'Você está agora como {role.title()}', 'info')
-    
-    if role == 'prestador':
-        return redirect(url_for('prestador'))
-    else:
-        return redirect(url_for('cliente'))
 
 @app.route('/prestador')
 def prestador():
