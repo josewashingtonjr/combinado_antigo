@@ -166,9 +166,9 @@ def register():
             flash('Telefone é obrigatório', 'error')
             return render_template('register.html')
         
-        # Validate PIX key for service providers
-        if user_type == 'prestador' and not chave_pix:
-            flash('Chave PIX é obrigatória para prestadores de serviço', 'error')
+        # Validate PIX key for all users (required to receive funds)
+        if not chave_pix:
+            flash('Chave PIX é obrigatória para receber fundos na plataforma', 'error')
             return render_template('register.html')
         
         # Check if phone already exists

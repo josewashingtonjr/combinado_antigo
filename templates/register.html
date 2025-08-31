@@ -80,14 +80,14 @@
                             </div>
                         </div>
                         
-                        <!-- Chave PIX para Prestadores -->
-                        <div class="mb-3" id="pix-field" style="display: none;">
+                        <!-- Chave PIX obrigatória para todos -->
+                        <div class="mb-3" id="pix-field">
                             <label for="chave_pix" class="form-label">
                                 <i class="fas fa-credit-card me-2"></i>Chave PIX <span class="text-danger">*</span>
                             </label>
                             <input type="text" class="form-control form-control-lg" 
-                                   id="chave_pix" name="chave_pix" placeholder="CPF, e-mail, telefone ou chave aleatória">
-                            <div class="form-text">Necessário para receber pagamentos dos serviços</div>
+                                   id="chave_pix" name="chave_pix" placeholder="CPF, e-mail, telefone ou chave aleatória" required>
+                            <div class="form-text">Obrigatório para receber fundos na plataforma (devoluções, pagamentos, etc.)</div>
                         </div>
                         
                         <button type="submit" class="btn btn-success btn-lg w-100 mb-3">
@@ -114,25 +114,6 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const prestadorRadio = document.getElementById('prestador');
-    const clienteRadio = document.getElementById('cliente');
-    const pixField = document.getElementById('pix-field');
-    const pixInput = document.getElementById('chave_pix');
-    
-    function togglePixField() {
-        if (prestadorRadio.checked) {
-            pixField.style.display = 'block';
-            pixInput.required = true;
-        } else {
-            pixField.style.display = 'none';
-            pixInput.required = false;
-            pixInput.value = '';
-        }
-    }
-    
-    prestadorRadio.addEventListener('change', togglePixField);
-    clienteRadio.addEventListener('change', togglePixField);
-    
     // Format phone number
     document.getElementById('phone').addEventListener('input', function(e) {
         let value = e.target.value.replace(/\D/g, '');
