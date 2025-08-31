@@ -33,6 +33,54 @@ class User(db.Model):
     
     def is_cliente(self):
         return self.user_type == 'cliente'
+    
+    def get_saldo_tokens(self):
+        """Get user's token balance"""
+        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
+        return carteira.saldo if carteira else 0.0
+    
+    def add_tokens(self, quantidade, descricao=""):
+        """Add tokens to user's wallet"""
+        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
+        if not carteira:
+            carteira = CarteiraToken(user_id=self.id, saldo=0.0)
+            db.session.add(carteira)
+        
+        carteira.saldo += quantidade
+        
+        # Log the transaction
+        transacao = TransacaoToken(
+            user_id=self.id,
+            tipo='credito',
+            quantidade=quantidade,
+            descricao=descricao or f'Crédito de {quantidade} tokens'
+        )
+        db.session.add(transacao)
+        db.session.commit()
+        return carteira.saldo
+    
+    def remove_tokens(self, quantidade, descricao=""):
+        """Remove tokens from user's wallet"""
+        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
+        if not carteira or carteira.saldo < quantidade:
+            return False
+        
+        carteira.saldo -= quantidade
+        
+        # Log the transaction
+        transacao = TransacaoToken(
+            user_id=self.id,
+            tipo='debito',
+            quantidade=quantidade,
+            descricao=descricao or f'Débito de {quantidade} tokens'
+        )
+        db.session.add(transacao)
+        db.session.commit()
+        return carteira.saldo
+    
+    def has_sufficient_tokens(self, quantidade):
+        """Check if user has sufficient token balance"""
+        return self.get_saldo_tokens() >= quantidade
 
 class AdminUser(db.Model):
     __tablename__ = 'admin_users'
@@ -112,3 +160,36 @@ class Configuracao(db.Model):
             db.session.add(config)
         db.session.commit()
         return config
+
+class CarteiraToken(db.Model):
+    __tablename__ = 'carteira_tokens'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    saldo = db.Column(db.Numeric(15, 2), nullable=False, default=0.0)  # Saldo em Tokens Combinado
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    
+    # Relationships
+    user = db.relationship('User', backref='carteira_token')
+    
+    def __repr__(self):
+        return f'<CarteiraToken user_id={self.user_id}, saldo={self.saldo}>'
+
+class TransacaoToken(db.Model):
+    __tablename__ = 'transacoes_tokens'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    tipo = db.Column(db.Enum('credito', 'debito', 'compra', 'saque', 'multa', 'bonus', name='token_transaction_types'), nullable=False)
+    quantidade = db.Column(db.Numeric(15, 2), nullable=False)
+    descricao = db.Column(db.Text)
+    ordem_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=True)  # Link to service order if applicable
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    
+    # Relationships
+    user = db.relationship('User', backref='transacoes_tokens')
+    ordem = db.relationship('OrdemServico', backref='transacoes_tokens')
+    
+    def __repr__(self):
+        return f'<TransacaoToken user_id={self.user_id}, tipo={self.tipo}, quantidade={self.quantidade}>'

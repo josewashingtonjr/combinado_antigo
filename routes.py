@@ -199,7 +199,10 @@ def prestador():
         'total_recebido': total_recebido
     }
     
-    return render_template('prestador.html', orders=orders, user=user, financial_data=financial_data)
+    # Token information
+    saldo_tokens = user.get_saldo_tokens()
+    
+    return render_template('prestador.html', orders=orders, user=user, financial_data=financial_data, saldo_tokens=saldo_tokens)
 
 @app.route('/cliente')
 def cliente():
@@ -1007,6 +1010,76 @@ def admin_change_user_password():
         logging.error(f"Error changing user password: {e}")
     
     return redirect(url_for('admin_users'))
+
+@app.route('/buy_tokens', methods=['POST'])
+def buy_tokens():
+    if 'user_id' not in session or session.get('user_type') != 'prestador':
+        return redirect(url_for('login'))
+    
+    user_id = session['user_id']
+    token_amount = request.form.get('token_amount')
+    
+    try:
+        amount = float(token_amount)
+        if amount < 1 or amount > 10000:
+            flash('Quantidade deve ser entre 1 e 10.000 tokens', 'error')
+            return redirect(url_for('prestador'))
+        
+        user = User.query.get(user_id)
+        
+        # Simulate token purchase - add tokens to user's wallet
+        new_balance = user.add_tokens(amount, f'Compra simulada de {amount} tokens')
+        
+        flash(f'Tokens adquiridos com sucesso! Novo saldo: {new_balance:.2f} Tokens', 'success')
+        
+    except ValueError:
+        flash('Quantidade inválida', 'error')
+    except Exception as e:
+        flash('Erro ao comprar tokens. Tente novamente.', 'error')
+        logging.error(f"Error buying tokens: {e}")
+    
+    return redirect(url_for('prestador'))
+
+@app.route('/withdraw_tokens', methods=['POST'])
+def withdraw_tokens():
+    if 'user_id' not in session or session.get('user_type') != 'prestador':
+        return redirect(url_for('login'))
+    
+    user_id = session['user_id']
+    withdraw_amount = request.form.get('withdraw_amount')
+    
+    try:
+        amount = float(withdraw_amount)
+        user = User.query.get(user_id)
+        
+        if not user.chave_pix:
+            flash('Cadastre uma chave PIX antes de sacar tokens', 'error')
+            return redirect(url_for('prestador'))
+        
+        if amount < 1:
+            flash('Quantidade mínima para saque é 1 token', 'error')
+            return redirect(url_for('prestador'))
+        
+        if not user.has_sufficient_tokens(amount):
+            flash('Saldo insuficiente de tokens', 'error')
+            return redirect(url_for('prestador'))
+        
+        # Remove tokens from user's wallet
+        new_balance = user.remove_tokens(amount, f'Saque de {amount} tokens via PIX')
+        
+        if new_balance is False:
+            flash('Erro ao processar saque. Verifique seu saldo.', 'error')
+            return redirect(url_for('prestador'))
+        
+        flash(f'Saque processado! R$ {amount:.2f} serão enviados para sua chave PIX. Novo saldo: {new_balance:.2f} Tokens', 'success')
+        
+    except ValueError:
+        flash('Quantidade inválida', 'error')
+    except Exception as e:
+        flash('Erro ao sacar tokens. Tente novamente.', 'error')
+        logging.error(f"Error withdrawing tokens: {e}")
+    
+    return redirect(url_for('prestador'))
 
 # API endpoints for AJAX requests
 @app.route('/api/order_status/<int:order_id>')

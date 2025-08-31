@@ -124,6 +124,35 @@
         </div>
     </div>
     
+    <!-- Tokens Balance Card -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                <div class="card-body text-white">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <h5 class="mb-1">
+                                <i class="fas fa-coins me-2"></i>Saldo de Tokens Combinado
+                            </h5>
+                            <h2 class="mb-0">{{ "%.2f"|format(saldo_tokens) }} Tokens</h2>
+                            <small class="opacity-75">1 Token = R$ 1,00 (Proporção 1:1)</small>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#buyTokensModal">
+                                    <i class="fas fa-plus me-1"></i>Comprar Tokens
+                                </button>
+                                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#withdrawTokensModal">
+                                    <i class="fas fa-money-bill-wave me-1"></i>Sacar Tokens
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
     <!-- PIX Info Card -->
     <div class="row mb-4">
         <div class="col-12">
@@ -381,4 +410,114 @@ document.getElementById('confirmDelete').addEventListener('input', function() {
     }
 });
 </script>
+
+<!-- Buy Tokens Modal -->
+<div class="modal fade" id="buyTokensModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-plus me-2"></i>Comprar Tokens Combinado
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{{ url_for('buy_tokens') }}">
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Token Combinado:</strong> 1 Token = R$ 1,00 (Proporção 1:1)
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="token_amount" class="form-label">Quantidade de Tokens</label>
+                        <input type="number" class="form-control" id="token_amount" name="token_amount" 
+                               min="1" max="10000" step="0.01" required placeholder="Ex: 100.00">
+                        <div class="form-text">Quantidade mínima: 1 Token | Máxima: 10.000 Tokens</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <strong>Valor a Pagar:</strong> 
+                        <span class="text-success fs-5">R$ <span id="totalToPay">0.00</span></span>
+                    </div>
+                    
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Simulação:</strong> Por enquanto, os tokens serão creditados automaticamente para testes.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-credit-card me-2"></i>Comprar Tokens
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Withdraw Tokens Modal -->
+<div class="modal fade" id="withdrawTokensModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-money-bill-wave me-2"></i>Sacar Tokens
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{{ url_for('withdraw_tokens') }}">
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-wallet me-2"></i>
+                        <strong>Saldo Disponível:</strong> {{ "%.2f"|format(saldo_tokens) }} Tokens
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="withdraw_amount" class="form-label">Quantidade a Sacar</label>
+                        <input type="number" class="form-control" id="withdraw_amount" name="withdraw_amount" 
+                               min="1" max="{{ saldo_tokens }}" step="0.01" required placeholder="Ex: 50.00">
+                        <div class="form-text">Quantidade disponível: {{ "%.2f"|format(saldo_tokens) }} Tokens</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <strong>Valor a Receber via PIX:</strong> 
+                        <span class="text-success fs-5">R$ <span id="totalToReceive">0.00</span></span>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <strong>Chave PIX:</strong> {{ user.chave_pix or 'Não cadastrada' }}
+                        {% if not user.chave_pix %}
+                        <div class="alert alert-danger mt-2">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Você precisa cadastrar uma chave PIX antes de sacar tokens.
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning" {{ 'disabled' if not user.chave_pix }}>
+                        <i class="fas fa-money-bill-wave me-2"></i>Sacar Tokens
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Update total to pay when token amount changes
+document.getElementById('token_amount').addEventListener('input', function() {
+    const amount = parseFloat(this.value) || 0;
+    document.getElementById('totalToPay').textContent = amount.toFixed(2);
+});
+
+// Update total to receive when withdraw amount changes
+document.getElementById('withdraw_amount').addEventListener('input', function() {
+    const amount = parseFloat(this.value) || 0;
+    document.getElementById('totalToReceive').textContent = amount.toFixed(2);
+});
+</script>
+
 {% endblock %}
