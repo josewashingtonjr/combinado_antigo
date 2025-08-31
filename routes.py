@@ -554,9 +554,11 @@ def admin_configuracoes():
 @app.route('/admin/test_integrations', methods=['POST'])
 def admin_test_integrations():
     if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
+        logging.warning("Test integration called without admin session")
+        return jsonify({'error': 'Não autorizado'}), 401
     
     test_type = request.form.get('test_type')
+    logging.info(f"Testing integration: {test_type}")
     results = {}
     
     try:
@@ -565,7 +567,9 @@ def admin_test_integrations():
             results = {'whatsapp': {'success': success, 'message': message}}
             
         elif test_type == 'telegram':
+            logging.info("Starting Telegram test...")
             success, message = messaging_service.test_telegram_connection()
+            logging.info(f"Telegram test result: success={success}, message={message}")
             results = {'telegram': {'success': success, 'message': message}}
             
         elif test_type == 'blockchain':
@@ -587,12 +591,15 @@ def admin_test_integrations():
                 'telegram': {'success': telegram_success, 'message': telegram_msg},
                 'blockchain': {'success': blockchain_success, 'message': blockchain_msg}
             }
+        else:
+            logging.warning(f"Unknown test type: {test_type}")
+            results = {'error': f'Tipo de teste desconhecido: {test_type}'}
     
     except Exception as e:
         logging.error(f"Error testing integrations: {e}")
-        flash('Erro ao testar integrações', 'error')
-        return redirect(url_for('admin_configuracoes'))
+        results = {'error': f'Erro interno: {str(e)}'}
     
+    logging.info(f"Test results: {results}")
     return jsonify(results)
 
 @app.route('/admin/create_user', methods=['POST'])

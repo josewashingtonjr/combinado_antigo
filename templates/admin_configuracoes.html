@@ -454,6 +454,8 @@ function testIntegration(type) {
     const button = event.target;
     const originalHtml = button.innerHTML;
     
+    console.log('Iniciando teste para:', type);
+    
     button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Testando...';
     button.disabled = true;
     
@@ -462,10 +464,20 @@ function testIntegration(type) {
     
     fetch('/admin/test_integrations', {
         method: 'POST',
-        body: formData
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
     })
-    .then(response => response.json())
+    .then(response => {
+        console.log('Response status:', response.status);
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        return response.json();
+    })
     .then(data => {
+        console.log('Response data:', data);
         button.innerHTML = originalHtml;
         button.disabled = false;
         
@@ -476,9 +488,12 @@ function testIntegration(type) {
             } else {
                 showAlert('danger', `❌ ${type.toUpperCase()}: ${result.message}`);
             }
+        } else {
+            showAlert('warning', `⚠️ ${type.toUpperCase()}: Resposta inesperada do servidor`);
         }
     })
     .catch(error => {
+        console.error('Erro no teste:', error);
         button.innerHTML = originalHtml;
         button.disabled = false;
         showAlert('danger', `❌ Erro ao testar ${type}: ${error.message}`);
