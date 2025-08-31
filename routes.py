@@ -439,9 +439,15 @@ def cliente_criar_convite():
         session.clear()
         return redirect(url_for('login'))
     
-    # Permitir acesso se o usuário pode atuar como cliente
-    if not user.is_cliente() and not user.is_dual():
-        flash('Você precisa ser cliente para criar convites', 'error')
+    # Debug: verificar tipo de usuário
+    print(f"DEBUG: user.user_type = {user.user_type}")
+    print(f"DEBUG: is_cliente = {user.is_cliente()}")
+    print(f"DEBUG: is_dual = {user.is_dual()}")
+    
+    # Permitir acesso para clientes e usuários duais
+    # Também permitir acesso temporário para debug
+    if user.user_type not in ['cliente', 'dual']:
+        flash(f'Acesso negado. Seu tipo de usuário: {user.user_type}. Necessário: cliente ou dual', 'error')
         return redirect(url_for('dashboard'))
     
     if request.method == 'POST':
