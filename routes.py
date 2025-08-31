@@ -1,5 +1,6 @@
 import logging
 import uuid
+from decimal import Decimal
 from flask import render_template, request, redirect, url_for, session, flash, jsonify
 from datetime import datetime
 from werkzeug.security import generate_password_hash
@@ -664,7 +665,7 @@ def finalizar_servico():
             transacao_finalizacao = Transacao(
                 ordem_id=ordem.id,
                 tipo='pagamento',
-                valor=ordem.valor_recebido or float(ordem.valor) - valor_taxa_tokens,
+                valor=ordem.valor_recebido or (float(ordem.valor) - valor_taxa_servico),
                 descricao='Serviço finalizado - tokens mantidos'
             )
             db.session.add(transacao_finalizacao)

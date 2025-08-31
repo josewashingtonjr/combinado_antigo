@@ -145,7 +145,7 @@ class User(db.Model):
             return False
         
         # Remove tokens from guarantee (they're gone)
-        carteira.saldo_garantia -= quantidade
+        carteira.saldo_garantia -= Decimal(str(quantidade))
         
         # Log the transaction
         transacao = TransacaoToken(
