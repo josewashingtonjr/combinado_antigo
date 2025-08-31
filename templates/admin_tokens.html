@@ -118,12 +118,12 @@
                                     <tr>
                                         <td class="fw-bold">#{{ transacao.id }}</td>
                                         <td>
-                                            {% if transacao.tipo == 'criacao' %}
-                                                <span class="badge bg-primary">Criação</span>
-                                            {% elif transacao.tipo == 'deposito' %}
-                                                <span class="badge bg-success">Depósito</span>
-                                            {% elif transacao.tipo == 'liberacao' %}
-                                                <span class="badge bg-info">Liberação</span>
+                                            {% if transacao.tipo == 'escrow' %}
+                                                <span class="badge bg-primary">Escrow</span>
+                                            {% elif transacao.tipo == 'pagamento' %}
+                                                <span class="badge bg-success">Pagamento</span>
+                                            {% elif transacao.tipo == 'taxa' %}
+                                                <span class="badge bg-info">Taxa</span>
                                             {% elif transacao.tipo == 'penalidade' %}
                                                 <span class="badge bg-danger">Penalidade</span>
                                             {% else %}

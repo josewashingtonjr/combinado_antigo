@@ -876,7 +876,7 @@ def admin_dashboard():
     # Estatísticas de tokens
     total_transacoes = Transacao.query.count()
     tokens_circulacao = db.session.query(db.func.sum(Transacao.valor)).filter(
-        Transacao.tipo.in_(['deposito', 'liberacao'])
+        Transacao.tipo.in_(['pagamento', 'liberacao', 'criacao'])
     ).scalar() or 0
     tokens_bloqueados = db.session.query(db.func.sum(OrdemServico.valor)).filter(
         OrdemServico.status.in_(['garantido', 'contestado', 'em_mediacao'])
@@ -1394,10 +1394,10 @@ def admin_tokens():
     # Estatísticas detalhadas
     stats = {
         'total_criado': db.session.query(db.func.sum(Transacao.valor)).filter(
-            Transacao.tipo == 'criacao'
+            Transacao.tipo == 'escrow'
         ).scalar() or 0,
         'total_circulacao': db.session.query(db.func.sum(Transacao.valor)).filter(
-            Transacao.tipo.in_(['deposito', 'liberacao'])
+            Transacao.tipo.in_(['pagamento', 'escrow'])
         ).scalar() or 0,
         'total_bloqueado': db.session.query(db.func.sum(OrdemServico.valor)).filter(
             OrdemServico.status.in_(['garantido', 'contestado', 'em_mediacao'])
@@ -1426,7 +1426,7 @@ def admin_criar_tokens():
         
         # Criar transação de criação de tokens
         transacao = Transacao(
-            tipo='criacao',
+            tipo='escrow',
             valor=quantidade,
             descricao=f'Criação de tokens: {descricao}',
             status='concluido'
