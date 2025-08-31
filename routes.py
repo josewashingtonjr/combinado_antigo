@@ -876,7 +876,7 @@ def admin_dashboard():
     # Estatísticas de tokens
     total_transacoes = Transacao.query.count()
     tokens_circulacao = db.session.query(db.func.sum(Transacao.valor)).filter(
-        Transacao.tipo.in_(['pagamento', 'liberacao', 'criacao'])
+        Transacao.tipo.in_(['pagamento', 'escrow'])
     ).scalar() or 0
     tokens_bloqueados = db.session.query(db.func.sum(OrdemServico.valor)).filter(
         OrdemServico.status.in_(['garantido', 'contestado', 'em_mediacao'])
