@@ -1172,13 +1172,24 @@ def order_acceptance_page():
     if 'user_id' not in session:
         return redirect(url_for('login'))
     
-    # Get order info from session
+    # Get order info from URL parameter or session
+    link_id = request.args.get('link_id')
     order_id = session.get('accepting_order_id')
-    if not order_id:
+    
+    if link_id:
+        # Find order by link_id and set it in session
+        ordem = OrdemServico.query.filter_by(link_id=link_id).first()
+        if ordem:
+            session['accepting_order_id'] = ordem.id
+            order_id = ordem.id
+    elif order_id:
+        ordem = OrdemServico.query.get(order_id)
+    else:
         flash('Nenhuma ordem para processar', 'error')
         return redirect(url_for('cliente'))
     
-    ordem = OrdemServico.query.get(order_id)
+    if not ordem:
+        ordem = OrdemServico.query.get(order_id)
     if not ordem:
         flash('Ordem de Serviço não encontrada', 'error')
         return redirect(url_for('cliente'))
