@@ -109,22 +109,38 @@ def require_admin(f):
     return decorated_function
 
 def require_prestador(f):
-    """Decorator to require prestador role"""
+    """Decorator to require prestador role - DEPRECATED: Use @require_role(['prestador']) instead"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if 'user_id' not in session or session.get('user_type') != 'prestador':
-            flash('Acesso negado. Apenas prestadores de serviço podem acessar esta área.', 'danger')
+        # Import aqui para evitar circular imports
+        from auth.session_manager import SessionManager
+        
+        if not SessionManager.is_logged_in():
+            flash('Você precisa fazer login para acessar esta página.', 'warning')
             return redirect(url_for('login'))
+            
+        if not SessionManager.can_access_role('prestador'):
+            flash('Para acessar esta área, você precisa alternar para o papel de prestador', 'warning')
+            return redirect(url_for('dashboard'))
+            
         return f(*args, **kwargs)
     return decorated_function
 
 def require_cliente(f):
-    """Decorator to require cliente role"""
+    """Decorator to require cliente role - DEPRECATED: Use @require_role(['cliente']) instead"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if 'user_id' not in session or session.get('user_type') != 'cliente':
-            flash('Acesso negado. Apenas clientes podem acessar esta área.', 'danger')
+        # Import aqui para evitar circular imports
+        from auth.session_manager import SessionManager
+        
+        if not SessionManager.is_logged_in():
+            flash('Você precisa fazer login para acessar esta página.', 'warning')
             return redirect(url_for('login'))
+            
+        if not SessionManager.can_access_role('cliente'):
+            flash('Para acessar esta área, você precisa alternar para o papel de cliente', 'warning')
+            return redirect(url_for('dashboard'))
+            
         return f(*args, **kwargs)
     return decorated_function
 

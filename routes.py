@@ -257,9 +257,8 @@ def register():
             flash('Telefone é obrigatório', 'error')
             return render_template('register.html')
         
-        # Se veio de convite, forçar tipo prestador
-        if codigo_convite:
-            user_type = 'prestador'
+        # Todos os usuários são dual independente de convite
+        user_type = 'dual'
         
         # Validate PIX key for all users (required to receive funds)
         if not chave_pix:
@@ -281,11 +280,11 @@ def register():
             flash('Email já cadastrado', 'error')
             return render_template('register.html')
         
-        # Create user
+        # Create user - TODOS os usuários são dual (podem alternar entre cliente e prestador)
         user = User(
             email=email,
             phone=phone,
-            user_type=user_type,
+            user_type='dual',  # Sempre dual - todos podem ser cliente E prestador
             nome=nome,
             chave_pix=chave_pix
         )
@@ -321,17 +320,15 @@ def register():
             # Auto-associar ordens pendentes criadas para este telefone
             auto_associate_pending_orders(user)
             
-            flash('Cadastro realizado com sucesso!', 'success')
+            flash('Cadastro realizado com sucesso! Você pode atuar tanto como cliente quanto como prestador.', 'success')
             
             # Check if this is registration from order invitation
             if session.get('accepting_order_id'):
                 # Redirect to order acceptance page instead of dashboard
                 return redirect(url_for('order_acceptance_page'))
             
-            if user.is_prestador():
-                return redirect(url_for('prestador'))
-            else:
-                return redirect(url_for('cliente'))
+            # Todos são dual - redirecionar para dashboard para escolher papel inicial
+            return redirect(url_for('dashboard'))
         except Exception as e:
             db.session.rollback()
             flash('Erro ao criar conta', 'error')
@@ -354,9 +351,9 @@ def switch_role():
     """Alternar entre papéis de cliente e prestador"""
     user = SessionManager.get_current_user()
     
-    # Verificar se usuário pode alternar papéis
-    if not user or user.user_type != 'dual':
-        flash('Apenas usuários com perfil dual podem alternar papéis', 'error')
+    # Todos os usuários podem alternar papéis (todos são dual)
+    if not user:
+        flash('Usuário não encontrado', 'error')
         return redirect(url_for('dashboard'))
     
     # Obter papel atual
