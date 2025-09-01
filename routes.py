@@ -14,8 +14,8 @@ from auth.session_manager import SessionManager
 from auth.decorators import require_login, require_role, require_cliente, require_prestador, admin_required
 
 # System version configuration
-SYSTEM_VERSION = "0.9"
-SYSTEM_VERSION_NAME = "Sistema Configurável"
+SYSTEM_VERSION = "1.0"
+SYSTEM_VERSION_NAME = "Sistema Completo"
 
 @app.context_processor
 def inject_system_info():

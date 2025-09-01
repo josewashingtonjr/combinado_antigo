@@ -117,3 +117,13 @@ The application is structured to support future integrations with blockchain tec
 - **Versão Dinâmica**: Sistema exibe versão atual automaticamente em todas as páginas
 - **Interface Administrativa Aprimorada**: Controle direto do percentual de bloqueio de garantia
 - **JavaScript Otimizado**: Atualização em tempo real dos valores quando admin altera configurações
+
+## Setembro 2025 - Versão 1.0 (Sistema Completo)
+- **BUG CRÍTICO DE DUPLICAÇÃO ELIMINADO**: Corrigido problema de saldo incorreto e criação indevida de tokens
+- **SISTEMA DE RASTREABILIDADE COMPLETO**: Implementado rastreamento total com códigos únicos para auditoria
+- **REGRAS RIGOROSAS DE AQUISIÇÃO**: Sistema valida que tokens só podem ser obtidos via compra oficial
+- **ARQUIVO DE REGRAS CRIADO**: Documento REGRAS_DO_SISTEMA.md estabelecido como guia obrigatório
+- **PRECISÃO MONETÁRIA IMPLEMENTADA**: Regra de 2 casas decimais obrigatórias para paridade 1:1 com Real
+- **POP-UP INTELIGENTE**: Adicionado checkbox "Não mostrar novamente" no pop-up de boas-vindas
+- **BANCO LIMPO**: Sistema resetado mantendo apenas administrador para novos testes e demonstrações
+- **INTEGRIDADE FINANCEIRA TOTAL**: Sistema de auditoria detecta inconsistências e garante rastreabilidade completa
