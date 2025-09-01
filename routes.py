@@ -9,6 +9,10 @@ from models import User, AdminUser, OrdemServico, Transacao, Configuracao, Trans
 from messaging_service import messaging_service
 from smart_contract_service import smart_contract_service
 
+# Novos imports para sistema unificado de autenticação
+from auth.session_manager import SessionManager
+from auth.decorators import require_login, require_role, require_cliente, require_prestador, admin_required
+
 def auto_associate_pending_orders(user):
     """Automatically associate pending orders created for this user's phone"""
     if not user.phone:
@@ -339,47 +343,39 @@ def logout():
     return redirect(url_for('index'))
 
 @app.route('/switch_role')
+@require_login
 def switch_role():
     """Alternar entre papéis de cliente e prestador"""
-    if 'user_id' not in session:
-        flash('Você precisa estar logado para trocar de papel', 'error')
-        return redirect(url_for('login'))
+    user = SessionManager.get_current_user()
     
-    user = User.query.get(session['user_id'])
-    if not user:
-        return redirect(url_for('login'))
+    # Verificar se usuário pode alternar papéis
+    if not user or user.user_type != 'dual':
+        flash('Apenas usuários com perfil dual podem alternar papéis', 'error')
+        return redirect(url_for('dashboard'))
     
-    # Verificar o papel atual na sessão
-    current_role = session.get('current_role', session.get('user_type', 'cliente'))
+    # Obter papel atual
+    current_role = SessionManager.get_current_role()
     
-    # Alternar o papel
+    # Alternar o papel usando SessionManager
     if current_role == 'cliente':
         new_role = 'prestador'
-        session['current_role'] = 'prestador'
-        # Salvar preferência do usuário
-        user.preferred_role = 'prestador'
-        db.session.commit()
+        SessionManager.switch_role('prestador')
         flash('Agora você está atuando como Prestador de Serviço!', 'success')
         return redirect(url_for('prestador'))
     else:
         new_role = 'cliente'
-        session['current_role'] = 'cliente'
-        # Salvar preferência do usuário
-        user.preferred_role = 'cliente'
-        db.session.commit()
+        SessionManager.switch_role('cliente')
         flash('Agora você está atuando como Cliente!', 'success')
         return redirect(url_for('cliente'))
 
 @app.route('/dashboard')
+@require_login
 def dashboard():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    user_type = session.get('user_type')
-    current_role = session.get('current_role', user_type)
+    user = SessionManager.get_current_user()
+    current_role = SessionManager.get_current_role()
     
     # Para usuários duais, redirecionar baseado no papel atual
-    if user_type == 'dual':
+    if user.user_type == 'dual':
         if current_role == 'prestador':
             return redirect(url_for('prestador'))
         elif current_role == 'cliente':
@@ -387,9 +383,9 @@ def dashboard():
         else:
             # Se não há papel definido, ir para seleção
             return redirect(url_for('select_role'))
-    elif user_type == 'prestador':
+    elif user.user_type == 'prestador':
         return redirect(url_for('prestador'))
-    elif user_type == 'cliente':
+    elif user.user_type == 'cliente':
         return redirect(url_for('cliente'))
     
     return render_template('dashboard.html')
@@ -408,28 +404,10 @@ def select_role():
 
 
 @app.route('/prestador')
+@require_prestador
 def prestador():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    user = User.query.get(session['user_id'])
-    if not user:
-        return redirect(url_for('login'))
-    
-    # Permitir acesso se o usuário escolheu atuar como prestador
-    current_role = session.get('current_role', user.user_type)
-    if current_role != 'prestador' and user.user_type not in ['prestador', 'dual']:
-        flash('Você precisa trocar para o papel de Prestador para acessar esta área', 'warning')
-        return redirect(url_for('cliente'))
-    
-    user_id = session['user_id']
-    user = User.query.get(user_id)
-    
-    # If user doesn't exist (database was reset), clear session and redirect to login
-    if not user:
-        session.clear()
-        flash('Sua sessão expirou. Faça login novamente.', 'error')
-        return redirect(url_for('login'))
+    user = SessionManager.get_current_user()
+    user_id = user.id
     
     orders = OrdemServico.query.filter_by(prestador_id=user_id).order_by(OrdemServico.created_at.desc()).all()
     
