@@ -233,6 +233,21 @@
                     e.target.value = value.toFixed(2);
                 }
             });
+            
+            // Também formatar em tempo real durante a digitação
+            input.addEventListener('input', function(e) {
+                let value = e.target.value.replace(/[^\d.,]/g, '');
+                // Permitir apenas um ponto ou vírgula decimal
+                const parts = value.split(/[.,]/);
+                if (parts.length > 2) {
+                    value = parts[0] + '.' + parts[1];
+                }
+                // Limitar a 2 casas decimais
+                if (parts[1] && parts[1].length > 2) {
+                    value = parts[0] + '.' + parts[1].substring(0, 2);
+                }
+                e.target.value = value;
+            });
         });
     }
 
@@ -683,7 +698,16 @@
     function formatCurrencyDisplay(value) {
         return new Intl.NumberFormat('pt-BR', {
             style: 'currency',
-            currency: 'BRL'
+            currency: 'BRL',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }).format(value);
+    }
+    
+    function formatTokenDisplay(value) {
+        return new Intl.NumberFormat('pt-BR', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
         }).format(value);
     }
 
@@ -852,10 +876,10 @@
                     return;
                 }
                 
-                // Atualizar saldos
-                updateElement('.saldo-tokens', data.saldo_tokens.toFixed(2));
-                updateElement('.saldo-garantia', data.saldo_garantia.toFixed(2));
-                updateElement('.total-tokens', data.total_tokens.toFixed(2));
+                // Atualizar saldos com formatação correta
+                updateElement('.saldo-tokens', formatTokenDisplay(data.saldo_tokens));
+                updateElement('.saldo-garantia', formatTokenDisplay(data.saldo_garantia));
+                updateElement('.total-tokens', formatTokenDisplay(data.total_tokens));
                 
                 // Atualizar estatísticas específicas por papel
                 if (data.role === 'prestador') {
@@ -915,6 +939,8 @@
         showLoading: showLoading,
         hideLoading: hideLoading,
         formatCurrency: formatCurrency,
+        formatCurrencyDisplay: formatCurrencyDisplay,
+        formatTokenDisplay: formatTokenDisplay,
         formatDate: formatDate,
         copyToClipboard: window.copyToClipboard,
         updateDashboardData: updateDashboardData

@@ -68,7 +68,7 @@
             <div class="stat-icon-modern">
                 <i class="fas fa-coins"></i>
             </div>
-            <div class="stat-value">R$ {{ "%.0f"|format(orders|selectattr("status", "equalto", "finalizado")|sum(attribute="valor")) }}</div>
+            <div class="stat-value">R$ {{ "%.2f"|format(orders|selectattr("status", "equalto", "finalizado")|sum(attribute="valor")) }}</div>
             <div class="stat-label">Total Investido</div>
             <div class="stat-change positive">
                 <i class="fas fa-chart-line me-1"></i>Em serviços concluídos
@@ -86,7 +86,7 @@
                     <div class="stat-icon-modern">
                         <i class="fas fa-wallet"></i>
                     </div>
-                    <div class="stat-value">{{ "%.0f"|format(user.get_saldo_tokens()) }}</div>
+                    <div class="stat-value">{{ "%.2f"|format(user.get_saldo_tokens()) }}</div>
                     <div class="stat-label">Disponíveis</div>
                     <div class="stat-change positive">
                         <i class="fas fa-coins me-1"></i>Para pagamentos
@@ -99,7 +99,7 @@
                     <div class="stat-icon-modern">
                         <i class="fas fa-shield-alt"></i>
                     </div>
-                    <div class="stat-value">{{ "%.0f"|format(user.get_saldo_garantia()) }}</div>
+                    <div class="stat-value">{{ "%.2f"|format(user.get_saldo_garantia()) }}</div>
                     <div class="stat-label">Em Garantia</div>
                     <div class="stat-change positive">
                         <i class="fas fa-lock me-1"></i>Bloqueados
@@ -112,7 +112,7 @@
                     <div class="stat-icon-modern">
                         <i class="fas fa-calculator"></i>
                     </div>
-                    <div class="stat-value">{{ "%.0f"|format(user.get_saldo_tokens() + user.get_saldo_garantia()) }}</div>
+                    <div class="stat-value">{{ "%.2f"|format(user.get_saldo_tokens() + user.get_saldo_garantia()) }}</div>
                     <div class="stat-label">Total</div>
                     <div class="stat-change positive">
                         <i class="fas fa-plus me-1"></i>Patrimônio
@@ -234,7 +234,7 @@
                                 <i class="fas fa-lock me-2"></i>Saldo Insuficiente
                             </button>
                             <small class="text-danger text-center">
-                                Faltam {{ "%.0f"|format((order.valor|float) - user.get_saldo_tokens()) }} tokens
+                                Faltam {{ "%.2f"|format((order.valor|float) - user.get_saldo_tokens()) }} tokens
                             </small>
                         {% endif %}
                         <form method="post" action="{{ url_for('recusar_os') }}">
