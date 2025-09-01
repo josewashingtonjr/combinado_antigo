@@ -337,12 +337,15 @@ class ConvitePrestador(db.Model):
     data_agendada = db.Column(db.DateTime, nullable=True)
     status = db.Column(db.Enum('ativo', 'usado', 'expirado', 'recusado', name='invite_status'), default='ativo')
     prestador_cadastrado_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)  # ID do prestador que usou o convite
+    ordem_gerada_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=True)  # ID da ordem gerada a partir do convite
+    used_at = db.Column(db.DateTime, nullable=True)  # Quando o convite foi usado
     data_expiracao = db.Column(db.DateTime, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.now)
     
     # Relationships
     cliente = db.relationship('User', foreign_keys=[cliente_id], backref='convites_enviados')
     prestador_cadastrado = db.relationship('User', foreign_keys=[prestador_cadastrado_id], backref='convites_utilizados')
+    ordem_gerada = db.relationship('OrdemServico', foreign_keys=[ordem_gerada_id], backref='convite_origem')
     
     def is_valid(self):
         """Verifica se o convite ainda é válido"""
