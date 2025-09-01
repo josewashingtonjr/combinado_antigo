@@ -1263,10 +1263,29 @@ def process_order_acceptance():
             flash('Erro: tokens insuficientes no sistema para garantia do prestador', 'error')
             return redirect(url_for('order_acceptance_page', link_id=ordem.link_id))
         
-        # Provide guarantee tokens to prestador (from admin)
-        admin_user.remove_tokens(tokens_garantia_prestador, f'Tokens para garantia do prestador - OS #{ordem.id}', ordem.id)
-        prestador.add_tokens(tokens_garantia_prestador, f'Tokens para garantia de taxas - OS #{ordem.id}', ordem.id)
-        prestador.block_tokens_guarantee(tokens_garantia_prestador, f'Garantia para taxas - OS #{ordem.id}', ordem.id)
+        # Transfer guarantee tokens from admin to prestador's guarantee directly
+        # First remove from admin
+        admin_user.remove_tokens(tokens_garantia_prestador, f'Transferência de garantia para prestador - OS #{ordem.id}', ordem.id, destino_user_id=prestador.id)
+        
+        # Then add directly to prestador's guarantee (não ao saldo disponível)
+        carteira_prestador = CarteiraToken.query.filter_by(user_id=prestador.id).first()
+        if not carteira_prestador:
+            carteira_prestador = CarteiraToken(user_id=prestador.id, saldo=Decimal('0.0'), saldo_garantia=Decimal('0.0'))
+            db.session.add(carteira_prestador)
+        
+        carteira_prestador.saldo_garantia += Decimal(str(tokens_garantia_prestador))
+        
+        # Log apenas uma transação de débito (para indicar que foi bloqueado)
+        transacao_garantia = TransacaoToken(
+            user_id=prestador.id,
+            tipo='debito',
+            quantidade=tokens_garantia_prestador,
+            descricao=f'Bloqueio em garantia: Garantia para taxas - OS #{ordem.id}',
+            ordem_id=ordem.id,
+            codigo_unico=str(uuid.uuid4()).replace('-', ''),
+            origem_user_id=admin_user.id
+        )
+        db.session.add(transacao_garantia)
         
         # 5. Update order to guaranteed status
         ordem.status = 'garantido'
