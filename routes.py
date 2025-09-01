@@ -786,7 +786,7 @@ def criar_os():
         return redirect(url_for('login'))
     
     # Verificar se está atuando como prestador
-    current_role = session.get('current_role', user.user_type)
+    current_role = SessionManager.get_current_role()
     if current_role != 'prestador':
         flash('Você precisa estar atuando como Prestador para criar ordens de serviço', 'warning')
         return redirect(url_for('switch_role'))
@@ -885,7 +885,7 @@ def editar_os(id):
     
     # Check current role instead of user_type for role-switching support
     user = User.query.get(session['user_id'])
-    current_role = session.get('current_role', user.user_type)
+    current_role = SessionManager.get_current_role()
     
     if current_role != 'prestador':
         flash('Você precisa estar no papel de Prestador para editar ordens', 'warning')
@@ -927,7 +927,7 @@ def excluir_os():
     
     # Check current role instead of user_type for role-switching support
     user = User.query.get(session['user_id'])
-    current_role = session.get('current_role', user.user_type)
+    current_role = SessionManager.get_current_role()
     
     if current_role != 'prestador':
         flash('Você precisa estar no papel de Prestador para excluir ordens', 'warning')
@@ -1480,8 +1480,8 @@ def contestar_servico():
     
     # Allow both cliente and dual user types to contest services
     user = User.query.get(session['user_id'])
-    current_role = session.get('current_role', user.user_type if user else 'cliente')
-    if current_role not in ['cliente', 'dual'] and user.user_type not in ['cliente', 'dual']:
+    current_role = SessionManager.get_current_role()
+    if current_role != 'cliente' and not user.can_be_cliente():
         flash('Apenas clientes podem contestar serviços', 'error')
         return redirect(url_for('cliente'))
     
@@ -2064,7 +2064,7 @@ def delete_prestador_account():
     
     # Check current role instead of user_type for role-switching support
     user = User.query.get(session['user_id'])
-    current_role = session.get('current_role', user.user_type)
+    current_role = SessionManager.get_current_role()
     
     if current_role != 'prestador':
         flash('Você precisa estar no papel de Prestador para excluir sua conta', 'warning')
@@ -2599,7 +2599,7 @@ def withdraw_tokens():
     
     # Check current role instead of user_type for role-switching support
     user = User.query.get(session['user_id'])
-    current_role = session.get('current_role', user.user_type)
+    current_role = SessionManager.get_current_role()
     
     if current_role != 'prestador':
         flash('Você precisa estar no papel de Prestador para sacar tokens', 'warning')
