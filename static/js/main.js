@@ -723,8 +723,11 @@
 
     // === WELCOME POPUP ===
     function initializeWelcomePopup() {
+        // Check if user has chosen to hide the popup
+        const hideWelcomePopup = localStorage.getItem('hideWelcomePopup');
+        
         // Check if user should see welcome popup (set by backend)
-        if (window.showWelcomePopup) {
+        if (window.showWelcomePopup && hideWelcomePopup !== 'true') {
             setTimeout(showWelcomeModal, 500); // Small delay for smooth appearance
         }
     }
@@ -812,6 +815,12 @@
             </div>
             
             <div class="welcome-footer">
+                <div class="form-check mb-3 text-start">
+                    <input class="form-check-input" type="checkbox" id="dontShowAgain">
+                    <label class="form-check-label" for="dontShowAgain">
+                        Não mostrar novamente
+                    </label>
+                </div>
                 <button class="welcome-close-btn" onclick="closeWelcomeModal()">
                     <i class="fas fa-rocket me-2"></i>Começar Agora!
                 </button>
@@ -829,6 +838,13 @@
     function closeWelcomeModal() {
         const overlay = document.querySelector('.welcome-overlay');
         if (overlay) {
+            // Check if "don't show again" is checked
+            const dontShowAgain = document.getElementById('dontShowAgain');
+            if (dontShowAgain && dontShowAgain.checked) {
+                // Store preference in localStorage
+                localStorage.setItem('hideWelcomePopup', 'true');
+            }
+            
             overlay.style.animation = 'fadeInOverlay 0.2s reverse';
             setTimeout(() => {
                 overlay.remove();
