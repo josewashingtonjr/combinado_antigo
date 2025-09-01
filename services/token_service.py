@@ -24,7 +24,9 @@ class TokenService:
                                origem_user_id: Optional[int] = None, 
                                admin_id: Optional[int] = None) -> Tuple[bool, str]:
         """
-        Valida se a criação de tokens é válida e não está criando tokens "do nada"
+        Valida se a criação de tokens é válida seguindo regras rigorosas:
+        - Clientes só podem receber tokens: do admin (compra/transferência) ou de outros usuários
+        - Prestadores podem receber de: admin, clientes ou outros prestadores
         
         Args:
             quantidade: Quantidade de tokens
@@ -38,30 +40,89 @@ class TokenService:
         """
         # Tokens de crédito devem ter origem válida
         if tipo == 'credito':
-            # Crédito por admin (criação válida de tokens)
+            user_receptor = User.query.get(user_id)
+            if not user_receptor:
+                return False, f"Usuário receptor {user_id} não encontrado"
+            
+            # Crédito por admin (criação administrativa ou venda)
             if admin_id:
                 admin = AdminUser.query.get(admin_id)
                 if admin and admin.papel == 'admin':
+                    # Admin pode dar tokens para qualquer usuário
                     return True, ""
                 else:
                     return False, "Admin inválido para criação de tokens"
             
-            # Crédito por transferência
+            # Crédito por transferência de outro usuário
             if origem_user_id:
                 origem_user = User.query.get(origem_user_id)
-                if origem_user:
-                    # Verificar se o usuário de origem tem saldo suficiente
-                    if TokenService.has_sufficient_balance(origem_user_id, quantidade):
-                        return True, ""
-                    else:
-                        return False, f"Usuário origem {origem_user_id} não tem saldo suficiente"
-                else:
+                if not origem_user:
                     return False, f"Usuário origem {origem_user_id} não encontrado"
+                
+                # Verificar se o usuário de origem tem saldo suficiente
+                if not TokenService.has_sufficient_balance(origem_user_id, quantidade):
+                    return False, f"Usuário origem {origem_user_id} não tem saldo suficiente"
+                
+                # REGRA ESPECÍFICA: Se o receptor é CLIENTE
+                if user_receptor.is_cliente() and not user_receptor.is_prestador():
+                    # Cliente só pode receber de admin ou outros usuários (não de sistema)
+                    if origem_user.is_admin():
+                        return True, ""  # Admin pode transferir para cliente
+                    elif origem_user.id != user_receptor.id:
+                        return True, ""  # Outros usuários podem transferir para cliente
+                    else:
+                        return False, "Usuário não pode transferir para si mesmo"
+                
+                # Para prestadores: podem receber de qualquer usuário
+                return True, ""
             
-            # Crédito sem origem identificada (suspeito)
-            return False, "Crédito de tokens deve ter origem válida (admin ou transferência)"
+            # Crédito sem origem identificada (PROIBIDO)
+            return False, "VIOLAÇÃO: Crédito de tokens deve ter origem válida (admin ou transferência de usuário)"
         
         # Outros tipos de transação (débito, etc.) são normalmente válidos
+        return True, ""
+    
+    @staticmethod
+    def validate_user_transfer(from_user_id: int, to_user_id: int, quantidade: float) -> Tuple[bool, str]:
+        """
+        Valida transferência entre usuários seguindo regras específicas
+        
+        Args:
+            from_user_id: ID do usuário que envia
+            to_user_id: ID do usuário que recebe
+            quantidade: Quantidade de tokens
+            
+        Returns:
+            Tuple[bool, str]: (é_válido, mensagem_erro)
+        """
+        from_user = User.query.get(from_user_id)
+        to_user = User.query.get(to_user_id)
+        
+        if not from_user or not to_user:
+            return False, "Usuário de origem ou destino não encontrado"
+        
+        # Verificar saldo suficiente
+        if not TokenService.has_sufficient_balance(from_user_id, quantidade):
+            return False, "Saldo insuficiente do remetente"
+        
+        # REGRA: Admin pode transferir para qualquer um
+        if from_user.is_admin():
+            return True, ""
+        
+        # REGRA: Usuários normais só podem transferir seus próprios tokens
+        # (não podem criar tokens do nada)
+        if from_user_id == to_user_id:
+            return False, "Não é possível transferir para si mesmo"
+        
+        # REGRA: Clientes só podem receber de admin ou outros usuários
+        if to_user.is_cliente() and not to_user.is_prestador():
+            # Cliente pode receber de qualquer usuário (incluindo admin)
+            return True, ""
+        
+        # REGRA: Prestadores podem receber de qualquer usuário
+        if to_user.is_prestador():
+            return True, ""
+        
         return True, ""
     
     @staticmethod
@@ -127,7 +188,11 @@ class TokenService:
                    ordem_id: Optional[int] = None, origem_user_id: Optional[int] = None,
                    admin_id: Optional[int] = None) -> Tuple[bool, float]:
         """
-        Adiciona tokens à carteira do usuário com validação de origem
+        Adiciona tokens à carteira do usuário com validação RIGOROSA de origem
+        
+        REGRA CRÍTICA: Clientes só podem receber tokens de:
+        1. Admin (via venda oficial ou transferência administrativa)
+        2. Outros usuários (via transferência)
         
         Args:
             user_id: ID do usuário
@@ -385,7 +450,7 @@ class TokenService:
     def transfer_tokens(from_user_id: int, to_user_id: int, quantidade: float,
                         descricao: str = "", ordem_id: Optional[int] = None) -> Tuple[bool, str]:
         """
-        Transfere tokens entre usuários
+        Transfere tokens entre usuários com validações rigorosas
         
         Args:
             from_user_id: ID do usuário que envia
@@ -398,16 +463,15 @@ class TokenService:
             Tuple[bool, str]: (sucesso, mensagem)
         """
         try:
-            # Validações
+            # Validações básicas
             if quantidade <= 0:
                 return False, "Quantidade deve ser positiva"
             
-            if from_user_id == to_user_id:
-                return False, "Não é possível transferir para si mesmo"
-            
-            # Verificar se remetente tem saldo
-            if not TokenService.has_sufficient_balance(from_user_id, quantidade):
-                return False, "Saldo insuficiente do remetente"
+            # Validação rigorosa de transferência
+            valido, erro = TokenService.validate_user_transfer(from_user_id, to_user_id, quantidade)
+            if not valido:
+                logging.error(f"TokenService.transfer_tokens: Transferência rejeitada - {erro}")
+                return False, erro
             
             # Criar transação de débito no remetente
             carteira_origem = CarteiraToken.query.filter_by(user_id=from_user_id).first()
@@ -481,7 +545,10 @@ class TokenService:
     @staticmethod
     def sell_tokens_to_user(user_id: int, quantidade: float, descricao: str = "") -> Tuple[bool, str]:
         """
-        Vende tokens do admin para um usuário (operação de compra de tokens)
+        Venda oficial de tokens do admin para usuário - ÚNICA forma válida de compra
+        
+        REGRA CRÍTICA: Esta é a única função autorizada para criar novos tokens para clientes
+        Implementa validação rigorosa para impedir criação irregular de tokens
         
         Args:
             user_id: ID do usuário comprador
