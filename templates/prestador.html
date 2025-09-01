@@ -295,7 +295,11 @@
                                         {% endif %}
                                     </p>
                                     <small class="text-muted">
-                                        Aceito em {{ convite.used_at.strftime('%d/%m/%Y %H:%M') }}
+                                        {% if convite.used_at %}
+                                            Aceito em {{ convite.used_at.strftime('%d/%m/%Y %H:%M') }}
+                                        {% else %}
+                                            Convite aceito
+                                        {% endif %}
                                     </small>
                                 </div>
                                 <div class="col-md-4 text-end">
