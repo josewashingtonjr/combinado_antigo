@@ -362,6 +362,12 @@
     border: none;
     text-decoration: none;
     color: var(--dark-color);
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 120px;
+    position: relative;
+    z-index: 1;
 }
 
 .quick-action-item:hover {
@@ -371,12 +377,17 @@
 }
 
 .quick-action-icon {
-    font-size: 2rem;
-    margin-bottom: 1rem;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
     background: var(--brand-gradient);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 1.2rem;
+    margin: 0 auto 1rem;
+    flex-shrink: 0;
 }
 
 /* Modern tables */

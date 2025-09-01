@@ -152,8 +152,8 @@ class SessionManager:
             bool: True se alternância foi bem-sucedida
         """
         user = SessionManager.get_current_user()
-        if not user or user.user_type != 'dual':
-            logger.warning(f"Tentativa de alternar papel para usuário não-dual: {user}")
+        if not user:
+            logger.warning(f"Usuário não encontrado para alternar papel")
             return False
             
         if new_role not in ['cliente', 'prestador']:
@@ -162,8 +162,9 @@ class SessionManager:
             
         try:
             # Atualiza preferred_role no banco (fonte única da verdade)
+            from app import db
             user.preferred_role = new_role
-            user.save()
+            db.session.commit()
             
             # Limpa cache do usuário para forçar reload
             if hasattr(g, 'current_user'):
