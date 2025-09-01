@@ -280,13 +280,27 @@ def register():
             flash('Email já cadastrado', 'error')
             return render_template('register.html')
         
+        # Determinar papel preferido baseado no contexto do cadastro
+        preferred_role = None
+        
+        # Se cadastrou via convite prestador, preferir prestador
+        if codigo_convite:
+            convite = ConvitePrestador.query.filter_by(codigo_convite=codigo_convite).first()
+            if convite and convite.is_valid():
+                preferred_role = 'prestador'
+        
+        # Se cadastrou via link de ordem, preferir cliente
+        if session.get('accepting_order_id'):
+            preferred_role = 'cliente'
+        
         # Create user - TODOS os usuários são dual (podem alternar entre cliente e prestador)
         user = User(
             email=email,
             phone=phone,
             user_type='dual',  # Sempre dual - todos podem ser cliente E prestador
             nome=nome,
-            chave_pix=chave_pix
+            chave_pix=chave_pix,
+            preferred_role=preferred_role  # Define papel inicial baseado no contexto
         )
         user.set_password(password)
         
@@ -322,12 +336,18 @@ def register():
             
             flash('Cadastro realizado com sucesso! Você pode atuar tanto como cliente quanto como prestador.', 'success')
             
-            # Check if this is registration from order invitation
+            # Check if this is registration from order invitation (cliente)
             if session.get('accepting_order_id'):
-                # Redirect to order acceptance page instead of dashboard
+                # Usuário se cadastrou via link de ordem como cliente
                 return redirect(url_for('order_acceptance_page'))
+                
+            # Se cadastrou via convite prestador, ir direto para prestador
+            if codigo_convite:
+                convite = ConvitePrestador.query.filter_by(codigo_convite=codigo_convite).first()
+                if convite and convite.status == 'usado':
+                    return redirect(url_for('prestador'))
             
-            # Todos são dual - redirecionar para dashboard para escolher papel inicial
+            # Para outros casos, usar dashboard que vai redirecionar baseado no preferred_role
             return redirect(url_for('dashboard'))
         except Exception as e:
             db.session.rollback()
