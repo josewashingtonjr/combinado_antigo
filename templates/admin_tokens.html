@@ -30,7 +30,7 @@
                     <div class="d-flex align-items-center">
                         <div class="flex-grow-1">
                             <h6 class="card-title">Total Criado</h6>
-                            <h2 class="mb-0">{{ "{:,.0f}".format(stats.total_criado or 0) }} TC</h2>
+                            <h2 class="mb-0">{{ "{:,.2f}".format(stats.total_criado or 0) }} TC</h2>
                         </div>
                         <div class="stat-icon">
                             <i class="fas fa-plus-circle"></i>
@@ -46,7 +46,7 @@
                     <div class="d-flex align-items-center">
                         <div class="flex-grow-1">
                             <h6 class="card-title">Em Circulação</h6>
-                            <h2 class="mb-0">{{ "{:,.0f}".format(stats.total_circulacao or 0) }} TC</h2>
+                            <h2 class="mb-0">{{ "{:,.2f}".format(stats.total_circulacao or 0) }} TC</h2>
                         </div>
                         <div class="stat-icon">
                             <i class="fas fa-exchange-alt"></i>
@@ -62,7 +62,7 @@
                     <div class="d-flex align-items-center">
                         <div class="flex-grow-1">
                             <h6 class="card-title">Bloqueados</h6>
-                            <h2 class="mb-0">{{ "{:,.0f}".format(stats.total_bloqueado or 0) }} TC</h2>
+                            <h2 class="mb-0">{{ "{:,.2f}".format(stats.total_bloqueado or 0) }} TC</h2>
                         </div>
                         <div class="stat-icon">
                             <i class="fas fa-lock"></i>
@@ -136,7 +136,7 @@
                                                 <span class="badge bg-secondary">{{ transacao.tipo.title() }}</span>
                                             {% endif %}
                                         </td>
-                                        <td class="fw-bold text-success">{{ "{:,.0f}".format(transacao.quantidade or 0) }} TC</td>
+                                        <td class="fw-bold text-success">{{ "{:,.2f}".format(transacao.quantidade or 0) }} TC</td>
                                         <td>
                                             {% if transacao.user %}
                                                 <i class="fas fa-user text-primary me-1"></i>

@@ -79,10 +79,13 @@ carteira_prestador.saldo_garantia += quantidade_garantia
 - Penalidades de prestadores vão para carteira administrativa
 - Admin vende tokens para clientes via sistema automatizado
 
-### REGRA CRÍTICA #8: CÁLCULOS MONETÁRIOS
+### REGRA CRÍTICA #8: PRECISÃO MONETÁRIA OBRIGATÓRIA
+- **Token Combinado = Real (1:1)**: SEMPRE usar exatamente 2 casas decimais
 - **Sempre** usar `Decimal` para cálculos financeiros
 - **Sempre** exibir valores com 2 casas decimais: `{valor:.2f}`
 - **Sempre** validar quantidade > 0 antes de processar
+- **NUNCA** arredondar tokens - 0.50 TC deve permanecer 0.50 TC, não virar 1.00 TC
+- **SEMPRE** manter precisão de centavos: 0.01 TC é a menor unidade
 
 ---
 

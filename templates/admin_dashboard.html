@@ -83,13 +83,13 @@
                         <div class="col-md-6">
                             <div class="bg-light p-3 rounded">
                                 <h6 class="mb-2">Tokens em Circulação</h6>
-                                <h4 class="text-primary mb-0">{{ "{:,.0f}".format(stats.tokens_circulacao or 0) }} TC</h4>
+                                <h4 class="text-primary mb-0">{{ "{:,.2f}".format(stats.tokens_circulacao or 0) }} TC</h4>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="bg-light p-3 rounded">
                                 <h6 class="mb-2">Tokens Bloqueados</h6>
-                                <h4 class="text-warning mb-0">{{ "{:,.0f}".format(stats.tokens_bloqueados or 0) }} TC</h4>
+                                <h4 class="text-warning mb-0">{{ "{:,.2f}".format(stats.tokens_bloqueados or 0) }} TC</h4>
                             </div>
                         </div>
                         <div class="col-12">
