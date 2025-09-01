@@ -4,82 +4,67 @@
 
 {% block content %}
 <div class="container-fluid py-4">
-    <div class="row">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2>
-                    <i class="fas fa-tachometer-alt me-2"></i>Dashboard Administrativo
-                </h2>
-                <div class="admin-info">
-                    <span class="badge bg-primary">{{ session.admin_papel|title }}</span>
+    <!-- Modern Admin Header -->
+    <div class="dashboard-header admin-header mb-4">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col">
+                    <h1 class="dashboard-title mb-2">
+                        <i class="fas fa-user-shield me-3"></i>Dashboard Administrativo
+                    </h1>
+                    <p class="dashboard-subtitle mb-0">Painel de controle e monitoramento da plataforma</p>
+                </div>
+                <div class="col-auto">
+                    <span class="badge badge-admin">{{ session.admin_papel|title }}</span>
                 </div>
             </div>
         </div>
     </div>
     
     <!-- Statistics Cards -->
-    <div class="row g-4 mb-5">
-        <div class="col-xl-3 col-md-6">
-            <div class="card stat-card bg-primary text-white border-0">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <div class="flex-grow-1">
-                            <h6 class="card-title">Total de Usuários</h6>
-                            <h2 class="mb-0">{{ stats.total_users }}</h2>
-                        </div>
-                        <div class="stat-icon">
-                            <i class="fas fa-users"></i>
-                        </div>
-                    </div>
-                </div>
+    <div class="modern-cards-container">
+        <div class="modern-stat-card">
+            <div class="stat-icon-modern bg-primary">
+                <i class="fas fa-users"></i>
+            </div>
+            <div class="stat-value">{{ stats.total_users }}</div>
+            <p class="stat-label">Total de Usuários</p>
+            <div class="stat-change positive">
+                <i class="fas fa-arrow-up"></i> Sistema ativo
             </div>
         </div>
         
-        <div class="col-xl-3 col-md-6">
-            <div class="card stat-card bg-success text-white border-0">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <div class="flex-grow-1">
-                            <h6 class="card-title">Total de Ordens</h6>
-                            <h2 class="mb-0">{{ stats.total_orders }}</h2>
-                        </div>
-                        <div class="stat-icon">
-                            <i class="fas fa-file-alt"></i>
-                        </div>
-                    </div>
-                </div>
+        <div class="modern-stat-card">
+            <div class="stat-icon-modern bg-success">
+                <i class="fas fa-file-contract"></i>
+            </div>
+            <div class="stat-value">{{ stats.total_orders }}</div>
+            <p class="stat-label">Total de Ordens</p>
+            <div class="stat-change positive">
+                <i class="fas fa-chart-line"></i> Contratos
             </div>
         </div>
         
-        <div class="col-xl-3 col-md-6">
-            <div class="card stat-card bg-warning text-white border-0">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <div class="flex-grow-1">
-                            <h6 class="card-title">Ordens Ativas</h6>
-                            <h2 class="mb-0">{{ stats.active_orders }}</h2>
-                        </div>
-                        <div class="stat-icon">
-                            <i class="fas fa-clock"></i>
-                        </div>
-                    </div>
-                </div>
+        <div class="modern-stat-card">
+            <div class="stat-icon-modern bg-info">
+                <i class="fas fa-clock"></i>
+            </div>
+            <div class="stat-value">{{ stats.active_orders }}</div>
+            <p class="stat-label">Ordens Ativas</p>
+            <div class="stat-change">
+                <i class="fas fa-sync-alt"></i> Em andamento
             </div>
         </div>
         
-        <div class="col-xl-3 col-md-6">
-            <div class="card stat-card bg-danger text-white border-0">
-                <div class="card-body">
-                    <div class="d-flex align-items-center">
-                        <div class="flex-grow-1">
-                            <h6 class="card-title">Contestações Pendentes</h6>
-                            <h2 class="mb-0">{{ stats.contestacoes_pendentes or 0 }}</h2>
-                        </div>
-                        <div class="stat-icon">
-                            <i class="fas fa-exclamation-triangle"></i>
-                        </div>
-                    </div>
-                </div>
+        <div class="modern-stat-card">
+            <div class="stat-icon-modern bg-warning">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <div class="stat-value">{{ stats.contestacoes_pendentes or 0 }}</div>
+            <p class="stat-label">Contestações Pendentes</p>
+            <div class="stat-change {{ 'negative' if (stats.contestacoes_pendentes or 0) > 0 else 'positive' }}">
+                <i class="fas fa-{{ 'alert' if (stats.contestacoes_pendentes or 0) > 0 else 'check' }}"></i> 
+                {{ 'Requer atenção' if (stats.contestacoes_pendentes or 0) > 0 else 'Tudo ok' }}
             </div>
         </div>
     </div>
@@ -248,7 +233,7 @@
                 <div class="card-body">
                     <div class="system-info">
                         <div class="info-item mb-3">
-                            <strong>Versão:</strong> 0.2 (Protótipo)
+                            <strong>Versão:</strong> 0.8 (Sistema Otimizado)
                         </div>
                         <div class="info-item mb-3">
                             <strong>Status:</strong> 

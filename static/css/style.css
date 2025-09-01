@@ -4,16 +4,22 @@
 :root {
     --primary-color: #0d6efd;
     --success-color: #198754;
-    --warning-color: #ffc107;
+    --warning-color: #f39c12;
     --danger-color: #dc3545;
     --info-color: #0dcaf0;
     --light-color: #f8f9fa;
     --dark-color: #212529;
     
-    /* Brand Colors */
-    --brand-gold: #FFD700;
-    --brand-gradient: linear-gradient(135deg, #FFD700, #FFA500);
+    /* Brand Colors - Mais equilibradas */
+    --brand-gold: #e67e22;
+    --brand-gradient: linear-gradient(135deg, #e67e22, #d35400);
     --brand-text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+    
+    /* Cores balanceadas para dashboards */
+    --card-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    --accent-color: #6c757d;
+    --soft-blue: #3498db;
+    --soft-green: #27ae60;
     
     --border-radius: 0.75rem;
     --box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
@@ -98,7 +104,7 @@
     background-clip: text;
 }
 
-/* Mobile responsive logo */
+/* Enhanced Mobile Optimizations */
 @media (max-width: 768px) {
     .navbar-brand {
         font-size: 1.5rem !important;
@@ -111,6 +117,34 @@
     
     .brand-text {
         letter-spacing: 0.3px;
+    }
+    
+    /* Mobile navigation improvements */
+    .navbar-nav .dropdown-menu {
+        position: static !important;
+        transform: none !important;
+        width: 100%;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        background-color: rgba(255,255,255,0.95);
+        backdrop-filter: blur(10px);
+    }
+    
+    .navbar-nav .dropdown-item {
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+        border-bottom: 1px solid rgba(0,0,0,0.1);
+    }
+    
+    .navbar-toggler {
+        border: none;
+        padding: 0.5rem;
+    }
+    
+    .navbar-toggler:focus {
+        box-shadow: none;
+        text-decoration: none;
     }
 }
 
@@ -125,6 +159,20 @@
     border-radius: 0 0 2rem 2rem;
     position: relative;
     overflow: hidden;
+}
+
+/* Admin-specific header styling */
+.admin-header {
+    background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+}
+
+.badge-admin {
+    background: linear-gradient(135deg, #e74c3c, #c0392b);
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 50px;
+    font-weight: 600;
+    box-shadow: 0 2px 10px rgba(231, 76, 60, 0.3);
 }
 
 .dashboard-header::before {
@@ -199,9 +247,9 @@
     justify-content: center;
     font-size: 1.5rem;
     margin-bottom: 1rem;
-    background: var(--brand-gradient);
+    background: var(--card-gradient);
     color: white;
-    box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.2);
 }
 
 .stat-value {
@@ -234,16 +282,16 @@
     color: var(--danger-color);
 }
 
-/* Modern action buttons */
+/* Enhanced action buttons with better color balance */
 .modern-action-btn {
-    background: var(--brand-gradient);
+    background: var(--card-gradient);
     border: none;
     padding: 0.75rem 1.5rem;
-    border-radius: 50px;
+    border-radius: 25px;
     color: white;
     font-weight: 600;
     transition: all 0.3s ease;
-    box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.2);
     text-decoration: none;
     display: inline-flex;
     align-items: center;
@@ -252,8 +300,23 @@
 
 .modern-action-btn:hover {
     transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(255, 215, 0, 0.4);
+    box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
     color: white;
+}
+
+.modern-action-btn.secondary {
+    background: linear-gradient(135deg, var(--accent-color), #495057);
+    box-shadow: 0 4px 15px rgba(108, 117, 125, 0.2);
+}
+
+.modern-action-btn.success {
+    background: linear-gradient(135deg, var(--soft-green), #229954);
+    box-shadow: 0 4px 15px rgba(39, 174, 96, 0.2);
+}
+
+.modern-action-btn.danger {
+    background: linear-gradient(135deg, #e74c3c, #c0392b);
+    box-shadow: 0 4px 15px rgba(231, 76, 60, 0.2);
 }
 
 .modern-action-btn:active {
@@ -357,7 +420,7 @@
     background: rgba(102, 126, 234, 0.05);
 }
 
-/* Status badges */
+/* Enhanced Status badges with better colors */
 .status-badge {
     padding: 0.4rem 0.8rem;
     border-radius: 50px;
@@ -368,34 +431,45 @@
 }
 
 .status-badge.pendente {
-    background: rgba(255, 193, 7, 0.2);
-    color: #856404;
+    background: rgba(241, 196, 15, 0.2);
+    color: #b7950b;
 }
 
 .status-badge.aceito {
-    background: rgba(13, 110, 253, 0.2);
-    color: #0a58ca;
+    background: rgba(52, 152, 219, 0.2);
+    color: #2980b9;
 }
 
 .status-badge.finalizado {
-    background: rgba(25, 135, 84, 0.2);
-    color: #146c43;
+    background: rgba(39, 174, 96, 0.2);
+    color: #27ae60;
 }
 
 .status-badge.cancelado {
-    background: rgba(220, 53, 69, 0.2);
-    color: #a02834;
+    background: rgba(231, 76, 60, 0.2);
+    color: #c0392b;
 }
 
-/* Mobile responsiveness */
+.status-badge.contestado {
+    background: rgba(230, 126, 34, 0.2);
+    color: #d35400;
+}
+
+.status-badge.aguardando_confirmacao_cliente {
+    background: rgba(155, 89, 182, 0.2);
+    color: #8e44ad;
+}
+
+/* Enhanced Mobile Responsiveness */
 @media (max-width: 768px) {
     .dashboard-header {
         padding: 1.5rem 0;
         margin-bottom: 1.5rem;
+        border-radius: 0 0 1rem 1rem;
     }
     
     .dashboard-title {
-        font-size: 2rem;
+        font-size: 1.8rem;
     }
     
     .modern-cards-container {
@@ -404,20 +478,153 @@
     }
     
     .modern-stat-card {
-        padding: 1.5rem;
+        padding: 1.2rem;
     }
     
     .stat-value {
-        font-size: 2rem;
+        font-size: 1.8rem;
     }
     
     .quick-action-grid {
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.75rem;
+    }
+    
+    .quick-action-item {
+        padding: 1rem;
+        text-align: center;
+    }
+    
+    .quick-action-icon {
+        font-size: 1.5rem;
+        margin-bottom: 0.5rem;
     }
     
     .modern-table {
         border-radius: 1rem;
+        overflow-x: auto;
     }
+    
+    .modern-table table {
+        min-width: 600px;
+    }
+    
+    /* Mobile button improvements */
+    .btn-lg {
+        padding: 0.6rem 1.5rem;
+        font-size: 1rem;
+    }
+    
+    .modern-action-btn {
+        padding: 0.6rem 1.2rem;
+        font-size: 0.9rem;
+        width: 100%;
+        margin-bottom: 0.5rem;
+    }
+    
+    /* Mobile navigation specific */
+    .admin-header {
+        padding: 1.5rem 0;
+    }
+    
+    .badge-admin {
+        padding: 0.3rem 0.8rem;
+        font-size: 0.8rem;
+    }
+    
+    /* Container adjustments */
+    .container-fluid {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+    
+    /* Card spacing */
+    .card {
+        margin-bottom: 1rem;
+    }
+    
+    /* Alert positioning */
+    .alert {
+        margin-left: -0.75rem;
+        margin-right: -0.75rem;
+        border-radius: 0;
+    }
+    
+    /* Mobile dropdown improvements */
+    .dropdown-menu {
+        min-width: 280px;
+        border-radius: 10px;
+    }
+    
+    .dropdown-item {
+        padding: 1rem 1.5rem;
+        font-size: 1rem;
+    }
+    
+    /* Better mobile touch targets */
+    .nav-link {
+        padding: 0.75rem 1rem;
+    }
+    
+    .navbar-toggler {
+        padding: 0.5rem;
+        border-radius: 8px;
+    }
+}
+
+/* Enhanced Navigation Styles */
+.switch-role-item {
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.switch-role-item:hover {
+    background-color: rgba(13, 110, 253, 0.1);
+    transform: translateX(5px);
+}
+
+.logout-item {
+    font-weight: 600;
+    color: #dc3545 !important;
+}
+
+.logout-item:hover {
+    background-color: rgba(220, 53, 69, 0.1);
+    color: #dc3545 !important;
+}
+
+.dropdown-menu {
+    border: none;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    border-radius: 15px;
+    padding: 0.5rem 0;
+}
+
+.dropdown-item {
+    padding: 0.75rem 1.5rem;
+    transition: all 0.2s ease;
+}
+
+.dropdown-item:hover {
+    background-color: rgba(0, 0, 0, 0.05);
+}
+
+.dropdown-header {
+    font-weight: 700;
+    font-size: 0.8rem;
+    letter-spacing: 0.5px;
+}
+
+/* Mobile Navigation Buttons */
+.btn-sm {
+    border-radius: 50px;
+    transition: all 0.3s ease;
+}
+
+.btn-outline-light:hover {
+    background-color: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.3);
+    transform: scale(1.05);
 }
 
 /* === WELCOME POPUP === */

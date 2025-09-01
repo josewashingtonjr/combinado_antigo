@@ -38,43 +38,74 @@
                 
                 <ul class="navbar-nav">
                     {% if session.user_id %}
+                        <!-- Mobile-first navigation buttons -->
+                        {% if session.user_type == 'dual' %}
+                            <li class="nav-item d-md-none me-2">
+                                {% if session.current_role == 'prestador' %}
+                                    <a class="btn btn-outline-light btn-sm" href="{{ url_for('switch_role', role='cliente') }}">
+                                        <i class="fas fa-shopping-cart"></i>
+                                    </a>
+                                {% else %}
+                                    <a class="btn btn-outline-light btn-sm" href="{{ url_for('switch_role', role='prestador') }}">
+                                        <i class="fas fa-tools"></i>
+                                    </a>
+                                {% endif %}
+                            </li>
+                        {% endif %}
+                        
                         <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
-                                <i class="fas fa-user me-1"></i>{{ session.user_name }}
+                            <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                                <i class="fas fa-user me-1"></i>
+                                <span class="d-none d-md-inline">{{ session.user_name }}</span>
+                                <span class="d-md-none">Menu</span>
                             </a>
-                            <ul class="dropdown-menu">
-                                <li><a class="dropdown-item" href="{{ url_for('dashboard') }}">Minha Conta</a></li>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><a class="dropdown-item" href="{{ url_for('dashboard') }}">
+                                    <i class="fas fa-tachometer-alt me-2"></i>Minha Conta
+                                </a></li>
                                 {% if session.user_type == 'dual' %}
                                     <li><hr class="dropdown-divider"></li>
-                                    <li><h6 class="dropdown-header">Alternar Papel:</h6></li>
+                                    <li><h6 class="dropdown-header text-primary">Alternar Papel:</h6></li>
                                     {% if session.current_role == 'prestador' %}
-                                        <li><a class="dropdown-item" href="{{ url_for('switch_role', role='cliente') }}">
-                                            <i class="fas fa-shopping-cart me-2"></i>Atuar como Cliente
+                                        <li><a class="dropdown-item switch-role-item" href="{{ url_for('switch_role', role='cliente') }}">
+                                            <i class="fas fa-shopping-cart me-2 text-info"></i>Virar Cliente
                                         </a></li>
                                     {% else %}
-                                        <li><a class="dropdown-item" href="{{ url_for('switch_role', role='prestador') }}">
-                                            <i class="fas fa-tools me-2"></i>Atuar como Prestador
+                                        <li><a class="dropdown-item switch-role-item" href="{{ url_for('switch_role', role='prestador') }}">
+                                            <i class="fas fa-tools me-2 text-success"></i>Virar Prestador
                                         </a></li>
                                     {% endif %}
                                     <li><a class="dropdown-item" href="{{ url_for('select_role') }}">
-                                        <i class="fas fa-user-friends me-2"></i>Selecionar Papel
+                                        <i class="fas fa-user-friends me-2 text-warning"></i>Selecionar Papel
                                     </a></li>
                                 {% endif %}
                                 <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item" href="{{ url_for('logout') }}">Sair</a></li>
+                                <li><a class="dropdown-item logout-item" href="{{ url_for('logout') }}">
+                                    <i class="fas fa-sign-out-alt me-2 text-danger"></i>Sair
+                                </a></li>
                             </ul>
                         </li>
                     {% elif session.admin_id %}
                         <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown">
-                                <i class="fas fa-user-shield me-1"></i>Admin
+                            <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown">
+                                <i class="fas fa-user-shield me-1"></i>
+                                <span class="d-none d-md-inline">Admin</span>
+                                <span class="d-md-none">Admin</span>
                             </a>
-                            <ul class="dropdown-menu">
-                                <li><a class="dropdown-item" href="{{ url_for('admin_dashboard') }}">Dashboard</a></li>
-                                <li><a class="dropdown-item" href="{{ url_for('admin_users') }}">Usuários</a></li>
-                                <li><a class="dropdown-item" href="{{ url_for('admin_settings') }}">Configurações</a></li>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><a class="dropdown-item" href="{{ url_for('admin_dashboard') }}">
+                                    <i class="fas fa-tachometer-alt me-2 text-primary"></i>Dashboard
+                                </a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('admin_users') }}">
+                                    <i class="fas fa-users me-2 text-info"></i>Usuários
+                                </a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('admin_settings') }}">
+                                    <i class="fas fa-cog me-2 text-warning"></i>Configurações
+                                </a></li>
                                 <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item" href="{{ url_for('logout') }}">Sair</a></li>
+                                <li><a class="dropdown-item logout-item" href="{{ url_for('logout') }}">
+                                    <i class="fas fa-sign-out-alt me-2 text-danger"></i>Sair
+                                </a></li>
                             </ul>
                         </li>
                     {% else %}
@@ -125,7 +156,7 @@
                 <div class="col-md-6">
                     <h5><i class="fas fa-handshake me-2"></i><span class="brand-text">Combinado</span></h5>
                     <p class="mb-2">Plataforma segura de garantia de pagamentos</p>
-                    <p class="text-muted">Versão 0.2 - Protótipo Funcional</p>
+                    <p class="text-muted">Versão 0.8 - Sistema Otimizado</p>
                 </div>
                 <div class="col-md-6 text-md-end">
                     <p class="mb-2">Desenvolvido para prestadores de serviço e clientes</p>
@@ -147,6 +178,42 @@
     
     <!-- Custom JS -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    
+    <!-- Navigation enhancements -->
+    <script>
+        // Enhanced dropdown behavior for mobile
+        document.addEventListener('DOMContentLoaded', function() {
+            // Improved touch handling for mobile dropdowns
+            const dropdowns = document.querySelectorAll('.dropdown-toggle');
+            dropdowns.forEach(function(dropdown) {
+                dropdown.addEventListener('click', function(e) {
+                    // Better mobile dropdown behavior
+                    if (window.innerWidth <= 768) {
+                        e.preventDefault();
+                        const menu = this.nextElementSibling;
+                        if (menu.classList.contains('show')) {
+                            menu.classList.remove('show');
+                        } else {
+                            // Close other dropdowns
+                            document.querySelectorAll('.dropdown-menu.show').forEach(function(openMenu) {
+                                openMenu.classList.remove('show');
+                            });
+                            menu.classList.add('show');
+                        }
+                    }
+                });
+            });
+            
+            // Close dropdown when clicking outside on mobile
+            document.addEventListener('click', function(e) {
+                if (window.innerWidth <= 768 && !e.target.closest('.dropdown')) {
+                    document.querySelectorAll('.dropdown-menu.show').forEach(function(menu) {
+                        menu.classList.remove('show');
+                    });
+                }
+            });
+        });
+    </script>
     
     <!-- Auto-hide flash messages with appropriate timing -->
     <script>
