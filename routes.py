@@ -472,15 +472,26 @@ def gerar_ordem_convite(convite_id):
         flash('Este convite não pode gerar ordem pois o cliente não especificou um valor válido. Entre em contato com o cliente.', 'error')
         return redirect(url_for('prestador'))
     
-    # Verificar se prestador tem tokens suficientes para as taxas
+    # Calcular valor do serviço
     valor_servico = float(convite.valor_estimado)
-    taxa_plataforma = valor_servico * 0.05  # 5% de taxa
-    
-    if user.get_saldo_tokens() < taxa_plataforma:
-        flash(f'Você precisa de pelo menos {taxa_plataforma:.2f} tokens para pagar as taxas deste serviço. Compre tokens primeiro.', 'warning')
-        return redirect(url_for('prestador'))
     
     try:
+        # Calcular tokens de garantia necessários (igual à ordem normal)
+        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+        taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+        
+        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+        taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
+        
+        valor_taxa_desistencia = valor_servico * taxa_desistencia
+        valor_taxa_servico = valor_servico * taxa_servico
+        tokens_garantia_necessarios = max(valor_taxa_desistencia, valor_taxa_servico)
+        
+        # Verificar se prestador tem tokens suficientes para garantia
+        if not user.has_sufficient_tokens(tokens_garantia_necessarios):
+            flash(f'Tokens insuficientes! Você precisa de pelo menos {tokens_garantia_necessarios:.2f} tokens para cobrir as taxas. Saldo atual: {user.get_saldo_tokens():.2f} tokens.', 'error')
+            return redirect(url_for('prestador'))
+        
         # Gerar link_id único para a ordem
         import uuid
         link_id = str(uuid.uuid4())[:8].upper()
@@ -499,7 +510,14 @@ def gerar_ordem_convite(convite_id):
         )
         
         db.session.add(nova_ordem)
-        db.session.flush()
+        db.session.flush()  # Obter ID da ordem sem commit
+        
+        # Bloquear tokens como garantia (igual à ordem normal)
+        saldo_apos_bloqueio = user.block_tokens_guarantee(
+            tokens_garantia_necessarios,
+            f'Garantia para taxas - OS #{nova_ordem.id}',
+            nova_ordem.id
+        )
         
         # Associar ordem ao convite
         convite.ordem_gerada_id = nova_ordem.id
@@ -511,6 +529,42 @@ def gerar_ordem_convite(convite_id):
         db.session.rollback()
         logging.error(f"Error generating order from invitation: {e}")
         flash('Erro ao gerar ordem de serviço', 'error')
+    
+    return redirect(url_for('prestador'))
+
+@app.route('/excluir_convite_aceito/<int:convite_id>', methods=['POST'])
+def excluir_convite_aceito(convite_id):
+    """Prestador exclui convite aceito para poder criar ordem própria"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    user = User.query.get(session['user_id'])
+    if not user:
+        return redirect(url_for('login'))
+    
+    # Verificar se convite existe e pertence ao prestador
+    convite = ConvitePrestador.query.filter_by(
+        id=convite_id,
+        prestador_cadastrado_id=user.id,
+        status='usado',
+        ordem_gerada_id=None  # Só pode excluir se não gerou ordem ainda
+    ).first()
+    
+    if not convite:
+        flash('Convite não encontrado ou já processado', 'error')
+        return redirect(url_for('prestador'))
+    
+    try:
+        # Excluir o convite
+        db.session.delete(convite)
+        db.session.commit()
+        
+        flash('Convite excluído com sucesso! Agora você pode criar uma ordem própria para este cliente.', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Error deleting accepted invitation: {e}")
+        flash('Erro ao excluir convite', 'error')
     
     return redirect(url_for('prestador'))
 

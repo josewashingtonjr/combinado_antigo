@@ -307,8 +307,13 @@
                                         {% set taxa_necessaria = (convite.valor_estimado|float) * 0.05 %}
                                         {% if saldo_tokens >= taxa_necessaria %}
                                             <form method="POST" action="{{ url_for('gerar_ordem_convite', convite_id=convite.id) }}" style="display: inline;">
-                                                <button type="submit" class="btn btn-success">
+                                                <button type="submit" class="btn btn-success btn-sm">
                                                     <i class="fas fa-check me-1"></i>Gerar Ordem (R$ {{ "%.2f"|format(convite.valor_estimado) }})
+                                                </button>
+                                            </form>
+                                            <form method="POST" action="{{ url_for('excluir_convite_aceito', convite_id=convite.id) }}" style="display: inline;" onsubmit="return confirm('Tem certeza que deseja excluir este convite? Você poderá criar uma ordem própria.')">
+                                                <button type="submit" class="btn btn-outline-danger btn-sm ms-1">
+                                                    <i class="fas fa-trash me-1"></i>Excluir
                                                 </button>
                                             </form>
                                         {% else %}
@@ -319,6 +324,11 @@
                                                 <small class="text-danger d-block mt-1">
                                                     Precisa de {{ "%.2f"|format(taxa_necessaria) }} tokens
                                                 </small>
+                                                <form method="POST" action="{{ url_for('excluir_convite_aceito', convite_id=convite.id) }}" style="display: inline;" onsubmit="return confirm('Tem certeza que deseja excluir este convite? Você poderá criar uma ordem própria.')">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm mt-2">
+                                                        <i class="fas fa-trash me-1"></i>Excluir Convite
+                                                    </button>
+                                                </form>
                                             </div>
                                         {% endif %}
                                     {% else %}
@@ -329,6 +339,11 @@
                                             <small class="text-warning d-block mt-1">
                                                 Você pode definir valor e descrição
                                             </small>
+                                            <form method="POST" action="{{ url_for('excluir_convite_aceito', convite_id=convite.id) }}" style="display: inline;" onsubmit="return confirm('Tem certeza que deseja excluir este convite? Você poderá criar uma ordem própria.')">
+                                                <button type="submit" class="btn btn-outline-danger btn-sm mt-2">
+                                                    <i class="fas fa-trash me-1"></i>Excluir Convite
+                                                </button>
+                                            </form>
                                         </div>
                                     {% endif %}
                                 </div>
