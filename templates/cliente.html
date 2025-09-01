@@ -182,10 +182,14 @@
             <ul>
             {% for order in pending_orders %}
                 <li>Ordem #{{ order.id }}: {{ order.descricao }} - R$ {{ "%.2f"|format(order.valor) }}</li>
+                <li>  - Data agendada: {% if order.data_agendada %}{{ order.data_agendada.strftime('%d/%m/%Y às %H:%M') }}{% else %}SEM DATA{% endif %}</li>
+                <li>  - Prestador: {% set prestador = order.get_prestador() %}{% if prestador %}{{ prestador.nome }}{% else %}SEM PRESTADOR{% endif %}</li>
+                <li>  - Link ID: {{ order.link_id if order.link_id else 'SEM LINK_ID' }}</li>
             {% endfor %}
             </ul>
         {% endif %}
-        Saldo do usuário: {{ user.get_saldo_tokens() }} tokens
+        Saldo do usuário: {{ user.get_saldo_tokens() }} tokens<br>
+        <strong>TESTE:</strong> Condição if pending_orders = {{ "TRUE" if pending_orders else "FALSE" }}
     </div>
     
     <!-- Pending Orders for Acceptance -->
