@@ -1384,8 +1384,14 @@ def finalizar_servico():
 @app.route('/confirmar_servico', methods=['POST'])
 def confirmar_servico():
     """Cliente confirma e avalia o serviço - libera tokens para prestador"""
-    if 'user_id' not in session or session.get('user_type') != 'cliente':
+    if 'user_id' not in session:
         return redirect(url_for('login'))
+    
+    # Verificar se o usuário pode atuar como cliente
+    user = User.query.get(session['user_id'])
+    if not user or not user.can_be_cliente():
+        flash('Acesso negado', 'error')
+        return redirect(url_for('index'))
     
     ordem_id = request.form.get('ordem_id')
     nota_cliente = request.form.get('nota_cliente')
