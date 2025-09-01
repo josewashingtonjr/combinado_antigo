@@ -391,12 +391,10 @@ def dashboard():
     return render_template('dashboard.html')
 
 @app.route('/select_role')
+@require_login
 def select_role():
     """Página para usuários duais selecionarem papel atual"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    user = User.query.get(session['user_id'])
+    user = SessionManager.get_current_user()
     if not user or not user.is_dual():
         return redirect(url_for('dashboard'))
     
@@ -445,14 +443,10 @@ def prestador():
                          token_transactions=token_transactions, convites_aceitos=convites_aceitos)
 
 @app.route('/gerar_ordem_convite/<int:convite_id>', methods=['POST'])
+@require_prestador
 def gerar_ordem_convite(convite_id):
     """Gerar ordem de serviço a partir de convite aceito"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    user = User.query.get(session['user_id'])
-    if not user:
-        return redirect(url_for('login'))
+    user = SessionManager.get_current_user()
     
     # Verificar se convite existe e pertence ao prestador
     convite = ConvitePrestador.query.filter_by(
@@ -532,14 +526,10 @@ def gerar_ordem_convite(convite_id):
     return redirect(url_for('prestador'))
 
 @app.route('/excluir_convite_aceito/<int:convite_id>', methods=['POST'])
+@require_prestador
 def excluir_convite_aceito(convite_id):
     """Prestador exclui convite aceito para poder criar ordem própria"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    user = User.query.get(session['user_id'])
-    if not user:
-        return redirect(url_for('login'))
+    user = SessionManager.get_current_user()
     
     # Verificar se convite existe e pertence ao prestador
     convite = ConvitePrestador.query.filter_by(
@@ -568,14 +558,10 @@ def excluir_convite_aceito(convite_id):
     return redirect(url_for('prestador'))
 
 @app.route('/definir_valor_convite/<int:convite_id>', methods=['POST'])
+@require_prestador
 def definir_valor_convite(convite_id):
     """Prestador define valor e descrição para convite que cliente não especificou"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    user = User.query.get(session['user_id'])
-    if not user:
-        return redirect(url_for('login'))
+    user = SessionManager.get_current_user()
     
     # Verificar se convite existe e pertence ao prestador
     convite = ConvitePrestador.query.filter_by(
@@ -636,16 +622,10 @@ def definir_valor_convite(convite_id):
     return redirect(url_for('prestador'))
 
 @app.route('/cliente/criar_convite', methods=['GET', 'POST'])
+@require_login
 def cliente_criar_convite():
     """Cliente cria convite para prestador se cadastrar"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    # Verificar se o usuário existe
-    user = User.query.get(session['user_id'])
-    if not user:
-        session.clear()
-        return redirect(url_for('login'))
+    user = SessionManager.get_current_user()
     
     # No sistema Combinado, qualquer usuário pode criar convites para contratar serviços
     # Quando um prestador cria convite, está atuando como cliente naquele momento
@@ -682,7 +662,7 @@ def cliente_criar_convite():
             
             # Criar convite
             convite = ConvitePrestador(
-                cliente_id=session['user_id'],
+                cliente_id=user.id,
                 codigo_convite=codigo_convite,
                 nome_prestador=nome_prestador,
                 telefone_prestador=telefone_prestador,
@@ -706,12 +686,11 @@ def cliente_criar_convite():
     return render_template('cliente_criar_convite.html')
 
 @app.route('/cliente/convite/<codigo>')
+@require_login
 def cliente_ver_convite(codigo):
     """Exibe detalhes do convite criado pelo cliente"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    convite = ConvitePrestador.query.filter_by(codigo_convite=codigo, cliente_id=session['user_id']).first_or_404()
+    user = SessionManager.get_current_user()
+    convite = ConvitePrestador.query.filter_by(codigo_convite=codigo, cliente_id=user.id).first_or_404()
     
     # Criar link completo do convite
     link_convite = url_for('convite_prestador', codigo=codigo, _external=True)
@@ -719,37 +698,19 @@ def cliente_ver_convite(codigo):
     return render_template('cliente_ver_convite.html', convite=convite, link_convite=link_convite)
 
 @app.route('/cliente/convites')
+@require_login
 def cliente_listar_convites():
     """Lista todos os convites criados pelo usuário"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    # Verificar se o usuário existe
-    user = User.query.get(session['user_id'])
-    if not user:
-        session.clear()
-        return redirect(url_for('login'))
-    
-    convites = ConvitePrestador.query.filter_by(cliente_id=session['user_id']).order_by(ConvitePrestador.created_at.desc()).all()
+    user = SessionManager.get_current_user()
+    convites = ConvitePrestador.query.filter_by(cliente_id=user.id).order_by(ConvitePrestador.created_at.desc()).all()
     
     return render_template('cliente_listar_convites.html', convites=convites)
 
 @app.route('/cliente')
+@require_cliente
 def cliente():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
-    
-    user = User.query.get(session['user_id'])
-    if not user:
-        return redirect(url_for('login'))
-    
-    # Permitir acesso se o usuário escolheu atuar como cliente
-    current_role = session.get('current_role', user.user_type)
-    if current_role != 'cliente' and user.user_type not in ['cliente', 'dual']:
-        flash('Você precisa trocar para o papel de Cliente para acessar esta área', 'warning')
-        return redirect(url_for('prestador'))
-    
-    user_id = session['user_id']
+    user = SessionManager.get_current_user()
+    user_id = user.id
     
     # Ordens já aceitas pelo cliente
     orders = OrdemServico.query.filter_by(cliente_id=user_id).order_by(OrdemServico.created_at.desc()).all()
