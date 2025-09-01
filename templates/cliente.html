@@ -175,6 +175,19 @@
         </div>
     </div>
     
+    <!-- DEBUG: Mostrar informações de debug -->
+    <div class="alert alert-info">
+        <strong>DEBUG:</strong> Ordens pendentes encontradas: {{ pending_orders|length }}
+        {% if pending_orders %}
+            <ul>
+            {% for order in pending_orders %}
+                <li>Ordem #{{ order.id }}: {{ order.descricao }} - R$ {{ "%.2f"|format(order.valor) }}</li>
+            {% endfor %}
+            </ul>
+        {% endif %}
+        Saldo do usuário: {{ user.get_saldo_tokens() }} tokens
+    </div>
+    
     <!-- Pending Orders for Acceptance -->
     {% if pending_orders %}
     <div class="row mb-4">

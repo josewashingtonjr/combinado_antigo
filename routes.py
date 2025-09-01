@@ -811,6 +811,10 @@ def cliente():
     for order in pending_orders:
         logging.info(f"  - Ordem #{order.id}: {order.descricao}, valor: R${order.valor}")
     
+    # Debug adicional: verificar saldo do usuário
+    saldo_tokens = user.get_saldo_tokens()
+    logging.info(f"Saldo de tokens do cliente: {saldo_tokens}")
+    
     return render_template('cliente.html', 
                          orders=orders, 
                          pending_orders=pending_orders,
