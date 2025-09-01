@@ -303,8 +303,8 @@
                                         {% set taxa_necessaria = convite.valor_estimado * 0.05 %}
                                         {% if saldo_tokens >= taxa_necessaria %}
                                             <form method="POST" action="{{ url_for('gerar_ordem_convite', convite_id=convite.id) }}" style="display: inline;">
-                                                <button type="submit" class="btn btn-success" onclick="return confirm('Confirma a geração da ordem de serviço por R$ {{ \'%.2f\'|format(convite.valor_estimado) }}?')">
-                                                    <i class="fas fa-check me-1"></i>Gerar Ordem
+                                                <button type="submit" class="btn btn-success">
+                                                    <i class="fas fa-check me-1"></i>Gerar Ordem (R$ {{ "%.2f"|format(convite.valor_estimado) }})
                                                 </button>
                                             </form>
                                         {% else %}
