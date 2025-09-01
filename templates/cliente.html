@@ -175,43 +175,6 @@
         </div>
     </div>
     
-    <!-- DEBUG AMPLIADO: Informações detalhadas -->
-    <div class="alert alert-warning border-3" style="position: sticky; top: 0; z-index: 1000; border: 5px solid #ff6b6b; background: #ffe066; color: #000; font-size: 16px; padding: 20px;">
-        <h4 style="color: #d63031;">🔍 DEBUG DETALHADO - LEIA COM ATENÇÃO</h4>
-        
-        <div style="background: white; padding: 15px; border-radius: 8px; margin: 10px 0;">
-            <strong>ORDENS PENDENTES:</strong> {{ pending_orders|length }} encontradas<br>
-            <strong>CONDIÇÃO IF:</strong> {{ "✅ TRUE - Deve mostrar seção" if pending_orders else "❌ FALSE - Por isso não mostra seção" }}<br>
-            <strong>SALDO USUÁRIO:</strong> {{ user.get_saldo_tokens() }} tokens
-        </div>
-        
-        {% if pending_orders %}
-        <div style="background: #e8f5e8; padding: 15px; border-radius: 8px; margin: 10px 0;">
-            <h5>📋 DETALHES DAS ORDENS:</h5>
-            {% for order in pending_orders %}
-            <div style="background: white; padding: 10px; margin: 5px 0; border-radius: 5px;">
-                <strong>Ordem #{{ order.id }}:</strong> {{ order.descricao }}<br>
-                <strong>Valor:</strong> R$ {{ "%.2f"|format(order.valor) }}<br>
-                <strong>Data:</strong> {% if order.data_agendada %}{{ order.data_agendada.strftime('%d/%m/%Y às %H:%M') }}{% else %}❌ SEM DATA{% endif %}<br>
-                <strong>Prestador:</strong> {% set prestador = order.get_prestador() %}{% if prestador %}{{ prestador.nome }}{% else %}❌ SEM PRESTADOR{% endif %}<br>
-                <strong>Link ID:</strong> {{ order.link_id if order.link_id else '❌ SEM LINK_ID' }}<br>
-                <strong>Status:</strong> {{ order.status }}
-            </div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div style="background: #ffe8e8; padding: 15px; border-radius: 8px; margin: 10px 0;">
-            <h5>❌ NENHUMA ORDEM PENDENTE ENCONTRADA</h5>
-            <p>A lista pending_orders está vazia ou None</p>
-        </div>
-        {% endif %}
-        
-        <div style="background: #e8e8ff; padding: 15px; border-radius: 8px; margin: 10px 0;">
-            <strong>⏰ Esta mensagem fica fixa no topo da tela</strong><br>
-            <strong>📝 Copie todas as informações acima e me envie</strong>
-        </div>
-    </div>
-    
     <!-- Pending Orders for Acceptance -->
     {% if pending_orders %}
     <div class="row mb-4">
