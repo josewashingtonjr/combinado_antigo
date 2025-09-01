@@ -751,9 +751,8 @@ def cliente():
                          user=user)
 
 @app.route('/criar_os', methods=['GET', 'POST'])
+@require_prestador
 def criar_os():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     user = User.query.get(session['user_id'])
     if not user:
@@ -854,9 +853,8 @@ def criar_os():
     return render_template('criar_os.html')
 
 @app.route('/editar_os/<int:id>', methods=['GET', 'POST'])
+@require_prestador
 def editar_os(id):
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     # Check current role instead of user_type for role-switching support
     user = User.query.get(session['user_id'])
@@ -897,9 +895,8 @@ def editar_os(id):
     return render_template('editar_os.html', ordem=ordem)
 
 @app.route('/excluir_os', methods=['POST'])
+@require_prestador
 def excluir_os():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     # Check current role instead of user_type for role-switching support
     user = User.query.get(session['user_id'])
@@ -1034,10 +1031,9 @@ def aceitar_os():
     return redirect(url_for('register'))
 
 @app.route('/complete_order_acceptance')
+@require_login
 def complete_order_acceptance():
     """Complete order acceptance after user registration/login"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     # Get order info from session
     order_id = session.get('accepting_order_id')
@@ -1106,10 +1102,9 @@ def complete_order_acceptance():
         return redirect(url_for('cliente'))
 
 @app.route('/order_acceptance_page')
+@require_login
 def order_acceptance_page():
     """Show order details and token purchase instructions after registration via invitation"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     # Get order info from URL parameter or session
     link_id = request.args.get('link_id')
@@ -1142,10 +1137,9 @@ def order_acceptance_page():
                          cliente=cliente)
 
 @app.route('/process_order_acceptance', methods=['POST'])
+@require_login
 def process_order_acceptance():
     """Process order acceptance with token purchase and blocking"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     order_id = session.get('accepting_order_id')
     if not order_id:
@@ -1287,9 +1281,8 @@ def recusar_os():
         return redirect(url_for('index'))
 
 @app.route('/finalizar_servico', methods=['POST'])
+@require_prestador
 def finalizar_servico():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     ordem_id = request.form.get('ordem_id')
     
@@ -1321,10 +1314,9 @@ def finalizar_servico():
     return redirect(url_for('dashboard'))
 
 @app.route('/confirmar_servico', methods=['POST'])
+@require_cliente
 def confirmar_servico():
     """Cliente confirma e avalia o serviço - libera tokens para prestador"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     # Verificar se o usuário pode atuar como cliente
     user = User.query.get(session['user_id'])
@@ -1458,10 +1450,9 @@ def confirmar_servico():
     return redirect(url_for('cliente'))
 
 @app.route('/contestar_servico', methods=['POST'])
+@require_cliente
 def contestar_servico():
     """Cliente contesta o serviço - entra em mediação administrativa"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     # Allow both cliente and dual user types to contest services
     user = User.query.get(session['user_id'])
@@ -1518,9 +1509,8 @@ def contestar_servico():
 
 # Admin routes
 @app.route('/admin')
+@admin_required
 def admin_dashboard():
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     # Get dashboard statistics
     total_users = User.query.count()
@@ -1603,9 +1593,8 @@ def admin_dashboard():
                          usuarios=usuarios)
 
 @app.route('/admin/users')
+@admin_required
 def admin_users():
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     users = User.query.order_by(User.created_at.desc()).all()
     admin_users = AdminUser.query.order_by(AdminUser.created_at.desc()).all()
@@ -1613,10 +1602,9 @@ def admin_users():
     return render_template('admin_users.html', users=users, admin_users=admin_users)
 
 @app.route('/admin/transacao/<int:transacao_id>')
+@admin_required
 def admin_transacao_detalhes(transacao_id):
     """Página de detalhes de uma transação específica com histórico completo"""
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
         
     transacao = Transacao.query.get_or_404(transacao_id)
     
@@ -1653,10 +1641,9 @@ def admin_transacao_detalhes(transacao_id):
     return render_template('admin_transacao_detalhes.html', **context)
 
 @app.route('/admin/transacoes')
+@admin_required
 def admin_transacoes():
     """Lista todas as transações com filtros e busca"""
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     # Parâmetros de filtro
     tipo_filtro = request.args.get('tipo', 'todos')
@@ -1716,9 +1703,8 @@ def admin_transacoes():
                          busca=busca)
 
 @app.route('/admin/settings', methods=['GET', 'POST'])
+@admin_required
 def admin_settings():
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     if request.method == 'POST':
         # Update configurations
@@ -1759,9 +1745,8 @@ def admin_settings():
     return render_template('admin_settings.html', configs=configs)
 
 @app.route('/admin/configuracoes', methods=['GET', 'POST'])
+@admin_required
 def admin_configuracoes():
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     if request.method == 'POST':
         config_type = request.form.get('config_type')
@@ -1818,10 +1803,8 @@ def admin_configuracoes():
     return render_template('admin_configuracoes.html', configs=configs)
 
 @app.route('/admin/test_integrations', methods=['POST'])
+@admin_required
 def admin_test_integrations():
-    if 'admin_id' not in session:
-        logging.warning("Test integration called without admin session")
-        return jsonify({'error': 'Não autorizado'}), 401
     
     test_type = request.form.get('test_type')
     logging.info(f"Testing integration: {test_type}")
@@ -1869,9 +1852,8 @@ def admin_test_integrations():
     return jsonify(results)
 
 @app.route('/admin/create_user', methods=['POST'])
+@admin_required
 def admin_create_user():
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     email = request.form.get('email')
     password = request.form.get('password')
@@ -1896,9 +1878,8 @@ def admin_create_user():
     return redirect(url_for('admin_users'))
 
 @app.route('/admin/edit_user', methods=['POST'])
+@admin_required
 def admin_edit_user():
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     user_id = request.form.get('user_id')
     nome = request.form.get('nome')
@@ -1926,9 +1907,8 @@ def admin_edit_user():
     return redirect(url_for('admin_users'))
 
 @app.route('/admin/toggle_user', methods=['POST'])
+@admin_required
 def admin_toggle_user():
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     user_id = request.form.get('user_id')
     
@@ -1950,9 +1930,8 @@ def admin_toggle_user():
     return redirect(url_for('admin_users'))
 
 @app.route('/admin/toggle_admin_user', methods=['POST'])
+@admin_required
 def admin_toggle_admin_user():
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     admin_id = request.form.get('admin_id')
     current_admin_id = session.get('admin_id')
@@ -1980,9 +1959,8 @@ def admin_toggle_admin_user():
     return redirect(url_for('admin_users'))
 
 @app.route('/admin/reset_password', methods=['POST'])
+@admin_required
 def admin_reset_password():
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     admin_id = request.form.get('admin_id')
     
@@ -2008,9 +1986,8 @@ def admin_reset_password():
     return redirect(url_for('admin_users'))
 
 @app.route('/admin/delete_user', methods=['POST'])
+@admin_required
 def admin_delete_user():
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     user_id = request.form.get('user_id')
     
@@ -2058,9 +2035,8 @@ def admin_delete_user():
     return redirect(url_for('admin_users'))
 
 @app.route('/delete_prestador_account', methods=['POST'])
+@require_prestador
 def delete_prestador_account():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     # Check current role instead of user_type for role-switching support
     user = User.query.get(session['user_id'])
@@ -2134,9 +2110,8 @@ def forgot_password():
     return render_template('forgot_password.html')
 
 @app.route('/change_password', methods=['GET', 'POST'])
+@require_login
 def change_password():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     if request.method == 'POST':
         current_password = request.form.get('current_password')
@@ -2172,9 +2147,8 @@ def change_password():
     return render_template('change_password.html')
 
 @app.route('/admin/change_user_password', methods=['POST'])
+@admin_required
 def admin_change_user_password():
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     user_id = request.form.get('user_id')
     new_password = request.form.get('new_password')
@@ -2203,10 +2177,9 @@ def admin_change_user_password():
     return redirect(url_for('admin_users'))
 
 @app.route('/admin/tokens')
+@admin_required
 def admin_tokens():
     """Página de gestão de tokens"""
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     # Get admin's token balance
     admin_id = session['admin_id']
@@ -2255,10 +2228,9 @@ def admin_tokens():
                          stats=stats)
 
 @app.route('/admin/criar_tokens', methods=['POST'])
+@admin_required
 def admin_criar_tokens():
     """Criar novos tokens na carteira do administrador"""
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     quantidade = request.form.get('quantidade')
     descricao = request.form.get('descricao', 'Criação de novos tokens')
@@ -2332,10 +2304,9 @@ def admin_criar_tokens():
     return redirect(url_for('admin_dashboard'))
 
 @app.route('/admin/disputas')
+@admin_required
 def admin_disputas():
     """Painel administrativo para visualizar e mediar disputas"""
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     # Buscar ordens contestadas e em mediação
     disputas = OrdemServico.query.filter(
@@ -2345,10 +2316,9 @@ def admin_disputas():
     return render_template('admin_disputas.html', disputas=disputas)
 
 @app.route('/admin/resolver_disputa', methods=['POST'])
+@admin_required
 def admin_resolver_disputa():
     """Admin resolve disputa - decide a favor do prestador ou cliente"""
-    if 'admin_id' not in session:
-        return redirect(url_for('admin_login'))
     
     ordem_id = request.form.get('ordem_id')
     decisao = request.form.get('decisao')  # 'prestador' ou 'cliente'
@@ -2501,10 +2471,9 @@ def handle_redirect_after_purchase(return_to, link_id, current_role):
         return redirect(url_for('cliente'))
 
 @app.route('/comprar_tokens')
+@require_login
 def comprar_tokens():
     """Página de compra de tokens"""
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     user = User.query.get(session['user_id'])
     current_role = session.get('current_role', user.user_type)
@@ -2529,9 +2498,8 @@ def comprar_tokens():
                          link_id=link_id)
 
 @app.route('/buy_tokens', methods=['POST'])
+@require_login
 def buy_tokens():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     # Anyone can buy tokens - both clients and service providers need them
     user = User.query.get(session['user_id'])
@@ -2602,9 +2570,8 @@ def buy_tokens():
     return handle_redirect_after_purchase(return_to, link_id, current_role)
 
 @app.route('/withdraw_tokens', methods=['POST'])
+@require_prestador
 def withdraw_tokens():
-    if 'user_id' not in session:
-        return redirect(url_for('login'))
     
     # Check current role instead of user_type for role-switching support
     user = User.query.get(session['user_id'])
