@@ -95,6 +95,44 @@
     font-weight: 600;
 }
 
+/* Ensure footer is always visible and properly styled */
+footer {
+    position: relative !important;
+    z-index: 1000 !important;
+    min-height: 120px;
+    margin-top: auto;
+    background-color: #212529 !important;
+}
+
+footer .text-light {
+    color: #ffffff !important;
+}
+
+footer .fw-bold {
+    font-weight: 700 !important;
+}
+
+/* Ensure copyright and contact info are clearly visible */
+footer p {
+    margin-bottom: 0.5rem;
+    line-height: 1.4;
+}
+
+footer .text-muted {
+    color: #adb5bd !important;
+}
+
+/* Make the body a flex container to push footer to bottom */
+body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+main {
+    flex: 1;
+}
+
 /* Welcome popup logo styling */
 .welcome-logo .brand-text {
     font-size: 2rem;

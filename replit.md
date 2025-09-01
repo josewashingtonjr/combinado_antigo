@@ -109,3 +109,11 @@ The application is structured to support future integrations with blockchain tec
 - **Transações de Venda de Tokens**: Admin vende tokens para clientes via sistema automatizado
 - **Página de Aceitação**: Nova página pós-cadastro com instruções de compra de tokens
 - **Status "Rejeitado"**: Novo status para ordens recusadas pelo cliente via link
+
+## Setembro 2025 - Versão 0.9 (Sistema Configurável)
+- **Nova Configuração de Bloqueio**: Taxa específica para bloqueio de garantia do prestador independente de outras taxas
+- **Formatação Monetária Padronizada**: Todos os valores exibem 2 casas decimais em todo o sistema
+- **Rodapé Melhorado**: Copyright visível com informações de contato e versão dinâmica do sistema
+- **Versão Dinâmica**: Sistema exibe versão atual automaticamente em todas as páginas
+- **Interface Administrativa Aprimorada**: Controle direto do percentual de bloqueio de garantia
+- **JavaScript Otimizado**: Atualização em tempo real dos valores quando admin altera configurações

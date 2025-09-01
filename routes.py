@@ -13,6 +13,18 @@ from smart_contract_service import smart_contract_service
 from auth.session_manager import SessionManager
 from auth.decorators import require_login, require_role, require_cliente, require_prestador, admin_required
 
+# System version configuration
+SYSTEM_VERSION = "0.9"
+SYSTEM_VERSION_NAME = "Sistema Configurável"
+
+@app.context_processor
+def inject_system_info():
+    """Inject system version and other global info into all templates"""
+    return {
+        'system_version': SYSTEM_VERSION,
+        'system_version_name': SYSTEM_VERSION_NAME
+    }
+
 def auto_associate_pending_orders(user):
     """Automatically associate pending orders created for this user's phone"""
     if not user.phone:
