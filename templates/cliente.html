@@ -383,8 +383,8 @@
                             <div class="mb-3">
                                 <label class="form-label"><strong>Avalie o serviço prestado:</strong></label>
                                 <div class="rating-stars">
-                                    {% for i in range(1, 6) %}
-                                        <input type="radio" name="nota" id="star{{ order.id }}_{{ i }}" value="{{ i }}" required>
+                                    {% for i in range(5, 0, -1) %}
+                                        <input type="radio" name="nota_cliente" id="star{{ order.id }}_{{ i }}" value="{{ i }}" required>
                                         <label for="star{{ order.id }}_{{ i }}" class="star">⭐</label>
                                     {% endfor %}
                                 </div>
@@ -464,7 +464,8 @@
 <style>
 .rating-stars {
     display: flex;
-    direction: ltr;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
     margin-bottom: 10px;
 }
 .rating-stars input[type="radio"] {
@@ -473,16 +474,17 @@
 .rating-stars label.star {
     font-size: 2rem;
     cursor: pointer;
-    margin-right: 5px;
+    margin-left: 5px;
     filter: grayscale(100%);
     transition: all 0.3s;
-}
-.rating-stars input[type="radio"]:checked ~ label.star,
-.rating-stars label.star:hover {
-    filter: grayscale(0%);
+    order: 1;
 }
 .rating-stars input[type="radio"]:checked ~ label.star {
+    filter: grayscale(0%);
     text-shadow: 0 0 10px gold;
+}
+.rating-stars label.star:hover ~ label.star {
+    filter: grayscale(0%);
 }
 </style>
 

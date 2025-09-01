@@ -1408,7 +1408,7 @@ def confirmar_servico():
             return redirect(url_for('cliente'))
         
         # Validar nota
-        if not nota_cliente:
+        if not nota_cliente or nota_cliente.strip() == '':
             flash('Nota é obrigatória para confirmar o serviço', 'error')
             return redirect(url_for('cliente'))
         

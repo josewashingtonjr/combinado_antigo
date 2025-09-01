@@ -620,7 +620,7 @@
             if (alert && alert.parentNode) {
                 alert.remove();
             }
-        }, 5000);
+        }, 60000);
         
         // Announce to screen readers
         const liveRegion = document.getElementById('aria-live-region');
