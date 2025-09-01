@@ -287,23 +287,7 @@ def register():
                     convite.prestador_cadastrado_id = user.id
                     convite.used_at = datetime.now()
                     
-                    # Criar ordem de serviço automaticamente
-                    nova_ordem = OrdemServico(
-                        cliente_id=convite.cliente_id,
-                        prestador_id=user.id,
-                        descricao=convite.servico_solicitado,
-                        valor=float(convite.valor_estimado) if convite.valor_estimado else 100.0,
-                        data_agendada=convite.data_agendada or datetime.now() + timedelta(days=7),
-                        status='aguardando_prestador'
-                    )
-                    
-                    db.session.add(nova_ordem)
-                    db.session.flush()
-                    
-                    # Associar ordem ao convite
-                    convite.ordem_gerada_id = nova_ordem.id
-                    
-                    flash(f'Convite aceito! Você recebeu uma proposta de serviço do cliente {convite.cliente.nome}.', 'success')
+                    flash(f'Convite aceito! Para gerar a ordem de serviço solicitada por {convite.cliente.nome}, você precisa primeiro adquirir tokens suficientes.', 'info')
             
             db.session.commit()
             
@@ -428,6 +412,13 @@ def prestador():
     
     orders = OrdemServico.query.filter_by(prestador_id=user_id).order_by(OrdemServico.created_at.desc()).all()
     
+    # Get accepted invitations that haven't generated orders yet
+    convites_aceitos = ConvitePrestador.query.filter_by(
+        prestador_cadastrado_id=user_id, 
+        status='usado',
+        ordem_gerada_id=None
+    ).order_by(ConvitePrestador.used_at.desc()).all()
+    
     # Calculate financial totals
     total_servicos = len([o for o in orders if o.status == 'finalizado'])
     total_faturamento = sum([float(o.valor) for o in orders if o.status == 'finalizado'])
@@ -452,7 +443,69 @@ def prestador():
     
     return render_template('prestador.html', orders=orders, user=user, financial_data=financial_data, 
                          saldo_tokens=saldo_tokens, saldo_garantia=saldo_garantia, total_tokens=total_tokens,
-                         token_transactions=token_transactions)
+                         token_transactions=token_transactions, convites_aceitos=convites_aceitos)
+
+@app.route('/gerar_ordem_convite/<int:convite_id>', methods=['POST'])
+def gerar_ordem_convite(convite_id):
+    """Gerar ordem de serviço a partir de convite aceito"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    user = User.query.get(session['user_id'])
+    if not user:
+        return redirect(url_for('login'))
+    
+    # Verificar se convite existe e pertence ao prestador
+    convite = ConvitePrestador.query.filter_by(
+        id=convite_id,
+        prestador_cadastrado_id=user.id,
+        status='usado',
+        ordem_gerada_id=None
+    ).first()
+    
+    if not convite:
+        flash('Convite não encontrado ou já processado', 'error')
+        return redirect(url_for('prestador'))
+    
+    # Verificar se cliente especificou valor
+    if not convite.valor_estimado or convite.valor_estimado <= 0:
+        flash('Este convite não pode gerar ordem pois o cliente não especificou um valor válido. Entre em contato com o cliente.', 'error')
+        return redirect(url_for('prestador'))
+    
+    # Verificar se prestador tem tokens suficientes para as taxas
+    valor_servico = float(convite.valor_estimado)
+    taxa_plataforma = valor_servico * 0.05  # 5% de taxa
+    
+    if user.get_saldo_tokens() < taxa_plataforma:
+        flash(f'Você precisa de pelo menos {taxa_plataforma:.2f} tokens para pagar as taxas deste serviço. Compre tokens primeiro.', 'warning')
+        return redirect(url_for('prestador'))
+    
+    try:
+        # Criar ordem de serviço
+        nova_ordem = OrdemServico(
+            cliente_id=convite.cliente_id,
+            prestador_id=user.id,
+            descricao=convite.servico_solicitado,
+            valor=valor_servico,
+            data_agendada=convite.data_agendada or datetime.now() + timedelta(days=7),
+            status='aguardando_prestador'
+        )
+        
+        db.session.add(nova_ordem)
+        db.session.flush()
+        
+        # Associar ordem ao convite
+        convite.ordem_gerada_id = nova_ordem.id
+        db.session.commit()
+        
+        flash(f'Ordem de serviço gerada com sucesso! Valor: R$ {valor_servico:.2f}', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Error generating order from invitation: {e}")
+        flash('Erro ao gerar ordem de serviço', 'error')
+    
+    return redirect(url_for('prestador'))
 
 @app.route('/cliente/criar_convite', methods=['GET', 'POST'])
 def cliente_criar_convite():

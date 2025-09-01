@@ -265,6 +265,79 @@
         </div>
     </div>
     
+    <!-- Convites Aceitos Section -->
+    {% if convites_aceitos %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm border-warning">
+                <div class="card-header bg-warning bg-opacity-10">
+                    <h5 class="card-title mb-0 text-warning">
+                        <i class="fas fa-envelope-open me-2"></i>Convites Aceitos - Aguardando Geração de Ordem
+                    </h5>
+                    <small class="text-muted">Você aceitou estes convites mas ainda precisa gerar as ordens de serviço</small>
+                </div>
+                <div class="card-body">
+                    {% for convite in convites_aceitos %}
+                    <div class="card mb-3 border-warning">
+                        <div class="card-body">
+                            <div class="row align-items-center">
+                                <div class="col-md-8">
+                                    <h6 class="mb-1">{{ convite.servico_solicitado }}</h6>
+                                    <p class="text-muted mb-2">
+                                        <i class="fas fa-user me-1"></i>Cliente: {{ convite.cliente.nome }}<br>
+                                        {% if convite.valor_estimado %}
+                                            <i class="fas fa-dollar-sign me-1"></i>Valor: R$ {{ "%.2f"|format(convite.valor_estimado) }}<br>
+                                        {% else %}
+                                            <i class="fas fa-exclamation-triangle text-danger me-1"></i>Valor não especificado pelo cliente<br>
+                                        {% endif %}
+                                        {% if convite.data_agendada %}
+                                            <i class="fas fa-calendar me-1"></i>Para: {{ convite.data_agendada.strftime('%d/%m/%Y %H:%M') }}
+                                        {% endif %}
+                                    </p>
+                                    <small class="text-muted">
+                                        Aceito em {{ convite.used_at.strftime('%d/%m/%Y %H:%M') }}
+                                    </small>
+                                </div>
+                                <div class="col-md-4 text-end">
+                                    {% if convite.valor_estimado and convite.valor_estimado > 0 %}
+                                        {% set taxa_necessaria = convite.valor_estimado * 0.05 %}
+                                        {% if saldo_tokens >= taxa_necessaria %}
+                                            <form method="POST" action="{{ url_for('gerar_ordem_convite', convite_id=convite.id) }}" style="display: inline;">
+                                                <button type="submit" class="btn btn-success" onclick="return confirm('Confirma a geração da ordem de serviço por R$ {{ \"%.2f\"|format(convite.valor_estimado) }}?')">
+                                                    <i class="fas fa-check me-1"></i>Gerar Ordem
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <div class="text-center">
+                                                <button class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#buyTokensModal">
+                                                    <i class="fas fa-coins me-1"></i>Comprar Tokens
+                                                </button>
+                                                <small class="text-danger d-block mt-1">
+                                                    Precisa de {{ "%.2f"|format(taxa_necessaria) }} tokens
+                                                </small>
+                                            </div>
+                                        {% endif %}
+                                    {% else %}
+                                        <div class="text-center">
+                                            <button class="btn btn-secondary" disabled>
+                                                <i class="fas fa-ban me-1"></i>Sem Valor
+                                            </button>
+                                            <small class="text-danger d-block mt-1">
+                                                Cliente deve especificar valor
+                                            </small>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Orders List -->
     <div class="row">
         <div class="col-12">
