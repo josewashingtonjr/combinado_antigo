@@ -1252,40 +1252,16 @@ def process_order_acceptance():
         valor_taxa_servico = valor_servico * taxa_servico
         tokens_garantia_prestador = max(valor_taxa_desistencia, valor_taxa_servico)
         
-        # Get admin for prestador's guarantee tokens
-        admin = AdminUser.query.filter_by(papel='admin').first()
-        if not admin:
-            flash('Erro do sistema: administrador não encontrado', 'error')
-            return redirect(url_for('cliente'))
-        
-        admin_user = User.query.filter_by(email=admin.email).first()
-        if not admin_user or admin_user.get_saldo_tokens() < tokens_garantia_prestador:
-            flash('Erro: tokens insuficientes no sistema para garantia do prestador', 'error')
+        # Check if prestador has sufficient tokens for guarantee
+        if not prestador.has_sufficient_tokens(tokens_garantia_prestador):
+            flash(f'Prestador não possui saldo suficiente para garantia! Necessário: {tokens_garantia_prestador:.2f} TC, Disponível: {prestador.get_saldo_tokens():.2f} TC', 'error')
             return redirect(url_for('order_acceptance_page', link_id=ordem.link_id))
         
-        # Transfer guarantee tokens from admin to prestador's guarantee directly
-        # First remove from admin
-        admin_user.remove_tokens(tokens_garantia_prestador, f'Transferência de garantia para prestador - OS #{ordem.id}', ordem.id, destino_user_id=prestador.id)
-        
-        # Then add directly to prestador's guarantee (não ao saldo disponível)
-        carteira_prestador = CarteiraToken.query.filter_by(user_id=prestador.id).first()
-        if not carteira_prestador:
-            carteira_prestador = CarteiraToken(user_id=prestador.id, saldo=Decimal('0.0'), saldo_garantia=Decimal('0.0'))
-            db.session.add(carteira_prestador)
-        
-        carteira_prestador.saldo_garantia += Decimal(str(tokens_garantia_prestador))
-        
-        # Log apenas uma transação de débito (para indicar que foi bloqueado)
-        transacao_garantia = TransacaoToken(
-            user_id=prestador.id,
-            tipo='debito',
-            quantidade=tokens_garantia_prestador,
-            descricao=f'Bloqueio em garantia: Garantia para taxas - OS #{ordem.id}',
-            ordem_id=ordem.id,
-            codigo_unico=str(uuid.uuid4()).replace('-', ''),
-            origem_user_id=admin_user.id
-        )
-        db.session.add(transacao_garantia)
+        # Block tokens from prestador's own balance as guarantee
+        resultado_bloqueio_prestador = prestador.block_tokens_guarantee(tokens_garantia_prestador, f'Garantia para taxas - OS #{ordem.id}', ordem.id)
+        if resultado_bloqueio_prestador is False:
+            flash('Erro ao bloquear tokens de garantia do prestador. Tente novamente.', 'error')
+            return redirect(url_for('order_acceptance_page', link_id=ordem.link_id))
         
         # 5. Update order to guaranteed status
         ordem.status = 'garantido'
