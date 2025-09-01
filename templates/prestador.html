@@ -304,7 +304,7 @@
                                 </div>
                                 <div class="col-md-4 text-end">
                                     {% if convite.valor_estimado and convite.valor_estimado > 0 %}
-                                        {% set taxa_necessaria = convite.valor_estimado * 0.05 %}
+                                        {% set taxa_necessaria = (convite.valor_estimado|float) * 0.05 %}
                                         {% if saldo_tokens >= taxa_necessaria %}
                                             <form method="POST" action="{{ url_for('gerar_ordem_convite', convite_id=convite.id) }}" style="display: inline;">
                                                 <button type="submit" class="btn btn-success">
@@ -323,11 +323,11 @@
                                         {% endif %}
                                     {% else %}
                                         <div class="text-center">
-                                            <button class="btn btn-secondary" disabled>
-                                                <i class="fas fa-ban me-1"></i>Sem Valor
+                                            <button class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#defineValueModal{{ convite.id }}">
+                                                <i class="fas fa-edit me-1"></i>Definir Valor
                                             </button>
-                                            <small class="text-danger d-block mt-1">
-                                                Cliente deve especificar valor
+                                            <small class="text-warning d-block mt-1">
+                                                Você pode definir valor e descrição
                                             </small>
                                         </div>
                                     {% endif %}
@@ -341,6 +341,57 @@
         </div>
     </div>
     {% endif %}
+
+    <!-- Modais para Definir Valor dos Convites -->
+    {% for convite in convites_aceitos %}
+        {% if not convite.valor_estimado or convite.valor_estimado <= 0 %}
+        <div class="modal fade" id="defineValueModal{{ convite.id }}" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="fas fa-edit me-2"></i>Definir Valor e Descrição
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <form method="POST" action="{{ url_for('definir_valor_convite', convite_id=convite.id) }}">
+                        <div class="modal-body">
+                            <p class="text-muted mb-3">
+                                O cliente <strong>{{ convite.cliente.nome }}</strong> não especificou valor para este serviço. 
+                                Você pode definir o valor e ajustar a descrição.
+                            </p>
+                            
+                            <div class="mb-3">
+                                <label for="descricao{{ convite.id }}" class="form-label">Descrição do Serviço</label>
+                                <textarea class="form-control" id="descricao{{ convite.id }}" name="descricao" rows="3" required>{{ convite.servico_solicitado }}</textarea>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="valor{{ convite.id }}" class="form-label">Valor do Serviço (R$)</label>
+                                <input type="number" class="form-control" id="valor{{ convite.id }}" name="valor" 
+                                       min="1" step="0.01" placeholder="Ex: 100.00" required>
+                            </div>
+                            
+                            {% if convite.data_agendada %}
+                            <div class="mb-3">
+                                <label for="data_agendada{{ convite.id }}" class="form-label">Data Agendada</label>
+                                <input type="datetime-local" class="form-control" id="data_agendada{{ convite.id }}" 
+                                       name="data_agendada" value="{{ convite.data_agendada.strftime('%Y-%m-%dT%H:%M') }}">
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-1"></i>Salvar e Permitir Gerar Ordem
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    {% endfor %}
 
     <!-- Orders List -->
     <div class="row">

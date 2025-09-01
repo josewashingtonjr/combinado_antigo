@@ -507,6 +507,74 @@ def gerar_ordem_convite(convite_id):
     
     return redirect(url_for('prestador'))
 
+@app.route('/definir_valor_convite/<int:convite_id>', methods=['POST'])
+def definir_valor_convite(convite_id):
+    """Prestador define valor e descrição para convite que cliente não especificou"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    
+    user = User.query.get(session['user_id'])
+    if not user:
+        return redirect(url_for('login'))
+    
+    # Verificar se convite existe e pertence ao prestador
+    convite = ConvitePrestador.query.filter_by(
+        id=convite_id,
+        prestador_cadastrado_id=user.id,
+        status='usado',
+        ordem_gerada_id=None
+    ).first()
+    
+    if not convite:
+        flash('Convite não encontrado ou já processado', 'error')
+        return redirect(url_for('prestador'))
+    
+    try:
+        # Obter dados do formulário
+        descricao = request.form.get('descricao', '').strip()
+        valor_str = request.form.get('valor', '').strip()
+        data_agendada_str = request.form.get('data_agendada', '').strip()
+        
+        if not descricao or not valor_str:
+            flash('Descrição e valor são obrigatórios', 'error')
+            return redirect(url_for('prestador'))
+        
+        # Validar e converter valor
+        try:
+            valor = float(valor_str.replace(',', '.'))
+            if valor <= 0:
+                flash('Valor deve ser maior que zero', 'error')
+                return redirect(url_for('prestador'))
+        except ValueError:
+            flash('Valor inválido', 'error')
+            return redirect(url_for('prestador'))
+        
+        # Processar data agendada se fornecida
+        data_agendada_dt = None
+        if data_agendada_str:
+            try:
+                data_agendada_dt = datetime.strptime(data_agendada_str, '%Y-%m-%dT%H:%M')
+            except ValueError:
+                flash('Data agendada inválida', 'error')
+                return redirect(url_for('prestador'))
+        
+        # Atualizar convite com dados definidos pelo prestador
+        convite.servico_solicitado = descricao
+        convite.valor_estimado = valor
+        if data_agendada_dt:
+            convite.data_agendada = data_agendada_dt
+        
+        db.session.commit()
+        
+        flash(f'Valor de R$ {valor:.2f} e descrição definidos com sucesso! Agora você pode gerar a ordem.', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Error defining value for invitation: {e}")
+        flash('Erro ao definir valor para o convite', 'error')
+    
+    return redirect(url_for('prestador'))
+
 @app.route('/cliente/criar_convite', methods=['GET', 'POST'])
 def cliente_criar_convite():
     """Cliente cria convite para prestador se cadastrar"""
