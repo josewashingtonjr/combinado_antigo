@@ -505,7 +505,7 @@ def gerar_ordem_convite(convite_id):
             valor=valor_servico,
             data_agendada=convite.data_agendada or datetime.now() + timedelta(days=7),
             plataforma_envio='manual',  # Ordem gerada por convite
-            status='aguardando_prestador',
+            status='pendente',
             link_id=link_id
         )
         
