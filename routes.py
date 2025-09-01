@@ -137,9 +137,20 @@ def login():
                 # Auto-associar ordens pendentes criadas para este telefone
                 auto_associate_pending_orders(user)
                 
-                if user.is_prestador():
+                # Definir papel inicial baseado na preferência ou tipo do usuário
+                if user.is_dual():
+                    # Usuário dual - usar preferência ou padrão
+                    preferred = user.preferred_role or 'cliente'  # Padrão para cliente
+                    session['current_role'] = preferred
+                    if preferred == 'prestador':
+                        return redirect(url_for('prestador'))
+                    else:
+                        return redirect(url_for('cliente'))
+                elif user.is_prestador():
+                    session['current_role'] = 'prestador'
                     return redirect(url_for('prestador'))
                 elif user.is_cliente():
+                    session['current_role'] = 'cliente'
                     return redirect(url_for('cliente'))
                 else:
                     return redirect(url_for('dashboard'))
@@ -334,6 +345,10 @@ def switch_role():
         flash('Você precisa estar logado para trocar de papel', 'error')
         return redirect(url_for('login'))
     
+    user = User.query.get(session['user_id'])
+    if not user:
+        return redirect(url_for('login'))
+    
     # Verificar o papel atual na sessão
     current_role = session.get('current_role', session.get('user_type', 'cliente'))
     
@@ -341,11 +356,17 @@ def switch_role():
     if current_role == 'cliente':
         new_role = 'prestador'
         session['current_role'] = 'prestador'
+        # Salvar preferência do usuário
+        user.preferred_role = 'prestador'
+        db.session.commit()
         flash('Agora você está atuando como Prestador de Serviço!', 'success')
         return redirect(url_for('prestador'))
     else:
         new_role = 'cliente'
         session['current_role'] = 'cliente'
+        # Salvar preferência do usuário
+        user.preferred_role = 'cliente'
+        db.session.commit()
         flash('Agora você está atuando como Cliente!', 'success')
         return redirect(url_for('cliente'))
 
@@ -775,6 +796,15 @@ def cliente():
         for order in phone_orders:
             if order not in pending_orders:  # Evitar duplicatas
                 pending_orders.append(order)
+    
+    # 3. Ordens criadas por convite para este cliente específico (com cliente_id definido)
+    direct_orders = OrdemServico.query.filter_by(
+        cliente_id=user.id,
+        status='pendente'  # Ordens pendentes diretas para este cliente
+    ).all()
+    for order in direct_orders:
+        if order not in pending_orders:  # Evitar duplicatas
+            pending_orders.append(order)
     
     return render_template('cliente.html', 
                          orders=orders, 

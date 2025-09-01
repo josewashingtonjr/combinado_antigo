@@ -13,6 +13,7 @@ class User(db.Model):
     user_type = db.Column(db.Enum('admin', 'prestador', 'cliente', 'dual', name='user_types'), nullable=False)
     nome = db.Column(db.String(255), nullable=False)
     chave_pix = db.Column(db.String(255), nullable=True)  # Chave PIX para prestadores
+    preferred_role = db.Column(db.Enum('prestador', 'cliente', name='preferred_roles'), nullable=True)  # Papel preferido
     created_at = db.Column(db.DateTime, default=datetime.now)
     active = db.Column(db.Boolean, default=True)
 
