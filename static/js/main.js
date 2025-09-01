@@ -16,6 +16,7 @@
         initializeAjaxHandlers();
         initializeMobileOptimizations();
         initializeAccessibility();
+        initializeWelcomePopup();
         
         console.log('Combinado Platform initialized successfully');
     }
@@ -692,6 +693,124 @@
             minute: '2-digit'
         }).format(new Date(date));
     }
+
+    // === WELCOME POPUP ===
+    function initializeWelcomePopup() {
+        // Check if user should see welcome popup (set by backend)
+        if (window.showWelcomePopup) {
+            setTimeout(showWelcomeModal, 500); // Small delay for smooth appearance
+        }
+    }
+    
+    function showWelcomeModal() {
+        const overlay = createWelcomeOverlay();
+        document.body.appendChild(overlay);
+        
+        // Focus trap for accessibility
+        const modal = overlay.querySelector('.welcome-modal');
+        modal.focus();
+        
+        // Close on overlay click
+        overlay.addEventListener('click', function(e) {
+            if (e.target === overlay) {
+                closeWelcomeModal();
+            }
+        });
+        
+        // Close on escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeWelcomeModal();
+            }
+        });
+    }
+    
+    function createWelcomeOverlay() {
+        const overlay = document.createElement('div');
+        overlay.className = 'welcome-overlay';
+        
+        const modal = document.createElement('div');
+        modal.className = 'welcome-modal';
+        modal.setAttribute('tabindex', '-1');
+        
+        modal.innerHTML = `
+            <div class="welcome-header">
+                <div class="welcome-logo">
+                    <i class="fas fa-handshake"></i>
+                </div>
+                <h2 class="mb-0">Bem-vindo ao <span class="brand-text">Combinado</span>!</h2>
+                <p class="mb-0 mt-2">Sua plataforma de garantia de pagamentos</p>
+            </div>
+            
+            <div class="welcome-body">
+                <div class="welcome-step">
+                    <div class="welcome-step-icon">
+                        <i class="fas fa-user-plus"></i>
+                    </div>
+                    <div class="welcome-step-content">
+                        <h5>1. Complete seu Perfil</h5>
+                        <p class="mb-0">Adicione suas informações pessoais e configure sua conta para começar a usar a plataforma.</p>
+                    </div>
+                </div>
+                
+                <div class="welcome-step">
+                    <div class="welcome-step-icon">
+                        <i class="fas fa-coins"></i>
+                    </div>
+                    <div class="welcome-step-content">
+                        <h5>2. Adquira Tokens</h5>
+                        <p class="mb-0">Compre Tokens Combinado (1:1 com Real) para participar de transações seguras na plataforma.</p>
+                    </div>
+                </div>
+                
+                <div class="welcome-step">
+                    <div class="welcome-step-icon">
+                        <i class="fas fa-handshake"></i>
+                    </div>
+                    <div class="welcome-step-content">
+                        <h5>3. Crie ou Aceite Ordens</h5>
+                        <p class="mb-0">Como prestador, crie ordens de serviço. Como cliente, aceite convites e garanta seus pagamentos.</p>
+                    </div>
+                </div>
+                
+                <div class="welcome-step">
+                    <div class="welcome-step-icon">
+                        <i class="fas fa-shield-alt"></i>
+                    </div>
+                    <div class="welcome-step-content">
+                        <h5>4. Proteção Total</h5>
+                        <p class="mb-0">Seus tokens ficam em garantia até a conclusão do serviço. Segurança máxima para ambas as partes!</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="welcome-footer">
+                <button class="welcome-close-btn" onclick="closeWelcomeModal()">
+                    <i class="fas fa-rocket me-2"></i>Começar Agora!
+                </button>
+                <p class="text-muted mt-3 mb-0 small">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Este guia aparece apenas no seu primeiro acesso
+                </p>
+            </div>
+        `;
+        
+        overlay.appendChild(modal);
+        return overlay;
+    }
+    
+    function closeWelcomeModal() {
+        const overlay = document.querySelector('.welcome-overlay');
+        if (overlay) {
+            overlay.style.animation = 'fadeInOverlay 0.2s reverse';
+            setTimeout(() => {
+                overlay.remove();
+            }, 200);
+        }
+    }
+    
+    // Make closeWelcomeModal globally available
+    window.closeWelcomeModal = closeWelcomeModal;
 
     // === GLOBAL FUNCTIONS ===
     // Make some functions globally available

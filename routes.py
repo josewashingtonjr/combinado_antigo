@@ -141,6 +141,12 @@ def login():
                 # Auto-associar ordens pendentes criadas para este telefone
                 auto_associate_pending_orders(user)
                 
+                # Verificar se é o primeiro login
+                session['first_login'] = not user.first_login_completed
+                if not user.first_login_completed:
+                    user.first_login_completed = True
+                    db.session.commit()
+                
                 # Definir papel inicial baseado na preferência ou tipo do usuário
                 if user.is_dual():
                     # Usuário dual - usar preferência ou padrão
@@ -373,6 +379,10 @@ def switch_role():
 def dashboard():
     user = SessionManager.get_current_user()
     current_role = SessionManager.get_current_role()
+    
+    # Clear first_login flag after showing dashboard
+    if session.get('first_login'):
+        session.pop('first_login', None)
     
     # Para usuários duais, redirecionar baseado no papel atual
     if user.user_type == 'dual':

@@ -14,6 +14,7 @@ class User(db.Model):
     nome = db.Column(db.String(255), nullable=False)
     chave_pix = db.Column(db.String(255), nullable=True)  # Chave PIX para prestadores
     preferred_role = db.Column(db.Enum('prestador', 'cliente', name='preferred_roles'), nullable=True)  # Papel preferido
+    first_login_completed = db.Column(db.Boolean, default=False)  # Indica se já completou o primeiro login
     created_at = db.Column(db.DateTime, default=datetime.now)
     active = db.Column(db.Boolean, default=True)
 

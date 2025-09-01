@@ -3,265 +3,279 @@
 {% block title %}Área do Prestador - Combinado{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <div>
-                    <h2>
-                        <i class="fas fa-user-tie me-2"></i>Área do Prestador
-                    </h2>
-                    <p class="text-muted mb-0">Gerencie seus serviços e receba pagamentos garantidos</p>
-                </div>
-                <div class="d-flex gap-2">
-                    <a href="{{ url_for('switch_role') }}" class="btn btn-outline-info" title="Trocar para Cliente">
+<!-- Modern Dashboard Header -->
+<div class="dashboard-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h1 class="dashboard-title">
+                    <i class="fas fa-user-tie me-3"></i>Área do Prestador
+                </h1>
+                <p class="dashboard-subtitle mb-0">Gerencie seus serviços e receba pagamentos garantidos com total segurança</p>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                <div class="d-flex gap-2 justify-content-md-end flex-wrap">
+                    <a href="{{ url_for('switch_role') }}" class="btn btn-outline-light btn-sm">
                         <i class="fas fa-exchange-alt me-1"></i>Virar Cliente
                     </a>
-                    <a href="{{ url_for('criar_os') }}" class="btn btn-primary btn-lg">
-                        <i class="fas fa-plus me-2"></i>Nova Ordem de Serviço
+                    <a href="{{ url_for('criar_os') }}" class="modern-action-btn">
+                        <i class="fas fa-plus"></i>Nova Ordem
                     </a>
-                    <a href="{{ url_for('logout') }}" class="btn btn-outline-danger">
+                    <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">
                         <i class="fas fa-sign-out-alt me-1"></i>Sair
                     </a>
                 </div>
             </div>
         </div>
     </div>
+</div>
+
+<div class="container py-4">
     
-    <!-- Financial Stats Row -->
-    <div class="row g-4 mb-4">
-        <div class="col-md-3">
-            <div class="stat-card-small bg-success text-white">
-                <div class="stat-content">
-                    <i class="fas fa-dollar-sign stat-icon"></i>
-                    <div>
-                        <h6>Total Recebido</h6>
-                        <h4>R$ {{ "%.2f"|format(financial_data.total_recebido) }}</h4>
-                    </div>
-                </div>
+    <!-- Modern Stats Grid -->
+    <div class="modern-cards-container">
+        <div class="modern-stat-card">
+            <div class="stat-icon-modern">
+                <i class="fas fa-coins"></i>
+            </div>
+            <div class="stat-value">R$ {{ "%.0f"|format(financial_data.total_recebido) }}</div>
+            <div class="stat-label">Total Recebido</div>
+            <div class="stat-change positive">
+                <i class="fas fa-arrow-up me-1"></i>Pagamentos confirmados
             </div>
         </div>
         
-        <div class="col-md-3">
-            <div class="stat-card-small bg-primary text-white">
-                <div class="stat-content">
-                    <i class="fas fa-chart-line stat-icon"></i>
-                    <div>
-                        <h6>Faturamento</h6>
-                        <h4>R$ {{ "%.2f"|format(financial_data.total_faturamento) }}</h4>
-                    </div>
-                </div>
+        <div class="modern-stat-card">
+            <div class="stat-icon-modern">
+                <i class="fas fa-chart-line"></i>
+            </div>
+            <div class="stat-value">R$ {{ "%.0f"|format(financial_data.total_faturamento) }}</div>
+            <div class="stat-label">Faturamento Total</div>
+            <div class="stat-change positive">
+                <i class="fas fa-trending-up me-1"></i>Valor bruto gerado
             </div>
         </div>
         
-        <div class="col-md-3">
-            <div class="stat-card-small bg-warning text-white">
-                <div class="stat-content">
-                    <i class="fas fa-receipt stat-icon"></i>
-                    <div>
-                        <h6>Taxas Pagas</h6>
-                        <h4>R$ {{ "%.2f"|format(financial_data.total_taxas_pagas) }}</h4>
-                    </div>
-                </div>
+        <div class="modern-stat-card">
+            <div class="stat-icon-modern">
+                <i class="fas fa-tools"></i>
+            </div>
+            <div class="stat-value">{{ financial_data.total_servicos }}</div>
+            <div class="stat-label">Serviços</div>
+            <div class="stat-change positive">
+                <i class="fas fa-check me-1"></i>Ordens finalizadas
             </div>
         </div>
         
-        <div class="col-md-3">
-            <div class="stat-card-small bg-info text-white">
-                <div class="stat-content">
-                    <i class="fas fa-check-circle stat-icon"></i>
-                    <div>
-                        <h6>Serviços</h6>
-                        <h4>{{ financial_data.total_servicos }}</h4>
+        <div class="modern-stat-card">
+            <div class="stat-icon-modern">
+                <i class="fas fa-receipt"></i>
+            </div>
+            <div class="stat-value">R$ {{ "%.0f"|format(financial_data.total_taxas_pagas) }}</div>
+            <div class="stat-label">Taxas Pagas</div>
+            <div class="stat-change positive">
+                <i class="fas fa-percentage me-1"></i>Comissões plataforma
+            </div>
+        </div>
+    </div>
+    
+    <!-- Status Overview -->
+    <div class="quick-actions">
+        <h4><i class="fas fa-chart-pie me-2"></i>Status das Ordens</h4>
+        
+        <div class="row g-3">
+            <div class="col-lg-2 col-md-4 col-6">
+                <div class="modern-stat-card" style="min-height: auto; padding: 1rem;">
+                    <div class="text-center">
+                        <div class="stat-icon-modern mx-auto mb-2" style="width: 40px; height: 40px; font-size: 1rem;">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                        <div class="stat-value" style="font-size: 1.5rem;">{{ orders|selectattr("status", "equalto", "pendente")|list|length }}</div>
+                        <div class="stat-label" style="font-size: 0.8rem;">Pendentes</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-6">
+                <div class="modern-stat-card" style="min-height: auto; padding: 1rem;">
+                    <div class="text-center">
+                        <div class="stat-icon-modern mx-auto mb-2" style="width: 40px; height: 40px; font-size: 1rem;">
+                            <i class="fas fa-handshake"></i>
+                        </div>
+                        <div class="stat-value" style="font-size: 1.5rem;">{{ orders|selectattr("status", "equalto", "aceito")|list|length }}</div>
+                        <div class="stat-label" style="font-size: 0.8rem;">Em Andamento</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-6">
+                <div class="modern-stat-card" style="min-height: auto; padding: 1rem;">
+                    <div class="text-center">
+                        <div class="stat-icon-modern mx-auto mb-2" style="width: 40px; height: 40px; font-size: 1rem;">
+                            <i class="fas fa-hourglass-half"></i>
+                        </div>
+                        <div class="stat-value" style="font-size: 1.5rem;">{{ orders|selectattr("status", "equalto", "aguardando_confirmacao_cliente")|list|length }}</div>
+                        <div class="stat-label" style="font-size: 0.8rem;">Aguardando</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-6">
+                <div class="modern-stat-card" style="min-height: auto; padding: 1rem;">
+                    <div class="text-center">
+                        <div class="stat-icon-modern mx-auto mb-2" style="width: 40px; height: 40px; font-size: 1rem;">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <div class="stat-value" style="font-size: 1.5rem;">{{ orders|selectattr("status", "equalto", "contestado")|list|length }}</div>
+                        <div class="stat-label" style="font-size: 0.8rem;">Contestadas</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-6">
+                <div class="modern-stat-card" style="min-height: auto; padding: 1rem;">
+                    <div class="text-center">
+                        <div class="stat-icon-modern mx-auto mb-2" style="width: 40px; height: 40px; font-size: 1rem;">
+                            <i class="fas fa-times"></i>
+                        </div>
+                        <div class="stat-value" style="font-size: 1.5rem;">{{ (orders|selectattr("status", "equalto", "cancelado")|list|length) + (orders|selectattr("status", "equalto", "rejeitado")|list|length) }}</div>
+                        <div class="stat-label" style="font-size: 0.8rem;">Negadas</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-2 col-md-4 col-6">
+                <div class="modern-stat-card" style="min-height: auto; padding: 1rem;">
+                    <div class="text-center">
+                        <div class="stat-icon-modern mx-auto mb-2" style="width: 40px; height: 40px; font-size: 1rem;">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <div class="stat-value" style="font-size: 1.5rem;">{{ orders|selectattr("status", "equalto", "finalizado")|list|length }}</div>
+                        <div class="stat-label" style="font-size: 0.8rem;">Finalizadas</div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
     
-    <!-- Status Stats Row -->
-    <div class="row g-4 mb-4">
-        <div class="col-md-3">
-            <div class="stat-card-small bg-secondary text-white">
-                <div class="stat-content">
-                    <i class="fas fa-clock stat-icon"></i>
-                    <div>
-                        <h6>Pendentes</h6>
-                        <h4>{{ orders|selectattr("status", "equalto", "pendente")|list|length }}</h4>
+    <!-- Modern Wallet Section -->
+    <div class="quick-actions">
+        <h4><i class="fas fa-coins me-2"></i>Carteira de Tokens</h4>
+        
+        <div class="row g-4 mb-4">
+            <div class="col-md-3">
+                <div class="modern-stat-card">
+                    <div class="stat-icon-modern">
+                        <i class="fas fa-wallet"></i>
+                    </div>
+                    <div class="stat-value">{{ "%.0f"|format(saldo_tokens) }}</div>
+                    <div class="stat-label">Disponíveis</div>
+                    <div class="stat-change positive">
+                        <i class="fas fa-coins me-1"></i>Para saque
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="modern-stat-card">
+                    <div class="stat-icon-modern">
+                        <i class="fas fa-lock"></i>
+                    </div>
+                    <div class="stat-value">{{ "%.0f"|format(saldo_garantia) }}</div>
+                    <div class="stat-label">Bloqueados</div>
+                    <div class="stat-change positive">
+                        <i class="fas fa-shield-alt me-1"></i>Em garantia
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="modern-stat-card">
+                    <div class="stat-icon-modern">
+                        <i class="fas fa-calculator"></i>
+                    </div>
+                    <div class="stat-value">{{ "%.0f"|format(total_tokens) }}</div>
+                    <div class="stat-label">Total</div>
+                    <div class="stat-change positive">
+                        <i class="fas fa-plus me-1"></i>Patrimônio
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="modern-stat-card">
+                    <div class="stat-icon-modern">
+                        <i class="fas fa-exchange-alt"></i>
+                    </div>
+                    <div class="stat-value">1:1</div>
+                    <div class="stat-label">Conversão</div>
+                    <div class="stat-change positive">
+                        <i class="fas fa-equals me-1"></i>1 Token = R$ 1,00
                     </div>
                 </div>
             </div>
         </div>
         
-        <div class="col-md-3">
-            <div class="stat-card-small bg-success text-white">
-                <div class="stat-content">
-                    <i class="fas fa-handshake stat-icon"></i>
-                    <div>
-                        <h6>Aceitas</h6>
-                        <h4>{{ orders|selectattr("status", "equalto", "aceito")|list|length }}</h4>
-                    </div>
-                </div>
+        <div class="row g-3">
+            <div class="col-md-3">
+                <button class="btn btn-success w-100" data-bs-toggle="modal" data-bs-target="#buyTokensModal">
+                    <i class="fas fa-plus me-2"></i>Comprar Tokens
+                </button>
             </div>
-        </div>
-        
-        <div class="col-md-3">
-            <div class="stat-card-small bg-warning text-white">
-                <div class="stat-content">
-                    <i class="fas fa-shield-alt stat-icon"></i>
-                    <div>
-                        <h6>Garantidas</h6>
-                        <h4>{{ orders|selectattr("status", "equalto", "garantido")|list|length }}</h4>
-                    </div>
-                </div>
+            <div class="col-md-3">
+                <button class="btn btn-warning w-100" data-bs-toggle="modal" data-bs-target="#withdrawTokensModal">
+                    <i class="fas fa-money-bill-wave me-2"></i>Sacar Tokens
+                </button>
             </div>
-        </div>
-        
-        <div class="col-md-3">
-            <div class="stat-card-small bg-danger text-white">
-                <div class="stat-content">
-                    <i class="fas fa-times stat-icon"></i>
-                    <div>
-                        <h6>Canceladas</h6>
-                        <h4>{{ orders|selectattr("status", "equalto", "cancelado")|list|length }}</h4>
-                    </div>
-                </div>
+            <div class="col-md-3">
+                <button class="btn btn-info w-100" data-bs-toggle="modal" data-bs-target="#tokenHistoryModal">
+                    <i class="fas fa-history me-2"></i>Histórico
+                </button>
+            </div>
+            <div class="col-md-3">
+                <a href="{{ url_for('transacoes') }}" class="btn btn-outline-primary w-100">
+                    <i class="fas fa-chart-line me-2"></i>Transações
+                </a>
             </div>
         </div>
     </div>
     
-    <!-- Additional Status Row -->
-    <div class="row g-4 mb-4">
-        <div class="col-md-3">
-            <div class="stat-card-small bg-info text-white">
-                <div class="stat-content">
-                    <i class="fas fa-hourglass-half stat-icon"></i>
-                    <div>
-                        <h6>Aguardando</h6>
-                        <h4>{{ orders|selectattr("status", "equalto", "aguardando_confirmacao_cliente")|list|length }}</h4>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <!-- Quick Actions -->
+    <div class="quick-actions">
+        <h4><i class="fas fa-bolt me-2"></i>Ações Rápidas</h4>
         
-        <div class="col-md-3">
-            <div class="stat-card-small bg-warning text-white">
-                <div class="stat-content">
-                    <i class="fas fa-exclamation-triangle stat-icon"></i>
-                    <div>
-                        <h6>Contestadas</h6>
-                        <h4>{{ orders|selectattr("status", "equalto", "contestado")|list|length }}</h4>
-                    </div>
+        <div class="quick-action-grid">
+            <a href="{{ url_for('criar_os') }}" class="quick-action-item">
+                <div class="quick-action-icon">
+                    <i class="fas fa-plus"></i>
                 </div>
-            </div>
-        </div>
-        
-        <div class="col-md-3">
-            <div class="stat-card-small bg-dark text-white">
-                <div class="stat-content">
-                    <i class="fas fa-gavel stat-icon"></i>
-                    <div>
-                        <h6>Em Mediação</h6>
-                        <h4>{{ orders|selectattr("status", "equalto", "em_mediacao")|list|length }}</h4>
-                    </div>
+                <h6 class="mb-2">Nova Ordem</h6>
+                <p class="mb-0 small text-muted">Criar ordem de serviço para cliente</p>
+            </a>
+            
+            <button class="quick-action-item" data-bs-toggle="modal" data-bs-target="#pixModal">
+                <div class="quick-action-icon">
+                    <i class="fas fa-credit-card"></i>
                 </div>
-            </div>
-        </div>
-        
-        <div class="col-md-3">
-            <div class="stat-card-small bg-secondary text-white">
-                <div class="stat-content">
-                    <i class="fas fa-ban stat-icon"></i>
-                    <div>
-                        <h6>Rejeitadas</h6>
-                        <h4>{{ orders|selectattr("status", "equalto", "rejeitado")|list|length }}</h4>
-                    </div>
+                <h6 class="mb-2">PIX: {{ user.chave_pix[:10] + '...' if user.chave_pix else 'Não cadastrado' }}</h6>
+                <p class="mb-0 small text-muted">Configurar chave PIX para saques</p>
+            </button>
+            
+            <a href="{{ url_for('change_password') }}" class="quick-action-item">
+                <div class="quick-action-icon">
+                    <i class="fas fa-key"></i>
                 </div>
-            </div>
-        </div>
-    </div>
-    
-    <!-- Tokens Balance Card -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
-                <div class="card-body text-white">
-                    <div class="row align-items-center">
-                        <div class="col-md-8">
-                            <h5 class="mb-1">
-                                <i class="fas fa-coins me-2"></i>Tokens Combinado
-                            </h5>
-                            <div class="row">
-                                <div class="col-6">
-                                    <h3 class="mb-0 text-success">{{ "%.2f"|format(saldo_tokens) }}</h3>
-                                    <small class="opacity-75">Disponível</small>
-                                </div>
-                                <div class="col-6">
-                                    <h3 class="mb-0 text-warning">{{ "%.2f"|format(saldo_garantia) }}</h3>
-                                    <small class="opacity-75">Em garantia</small>
-                                </div>
-                            </div>
-                            <hr class="my-2 opacity-25">
-                            <small class="opacity-75">
-                                Total: {{ "%.2f"|format(total_tokens) }} Tokens | 1 Token = R$ 1,00
-                            </small>
-                        </div>
-                        <div class="col-md-4 text-end">
-                            <div class="btn-group btn-group-sm">
-                                <button class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#buyTokensModal">
-                                    <i class="fas fa-plus me-1"></i>Comprar
-                                </button>
-                                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#withdrawTokensModal">
-                                    <i class="fas fa-money-bill-wave me-1"></i>Sacar
-                                </button>
-                                <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#tokenHistoryModal">
-                                    <i class="fas fa-history me-1"></i>Histórico
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+                <h6 class="mb-2">Alterar Senha</h6>
+                <p class="mb-0 small text-muted">Atualizar senha de acesso</p>
+            </a>
+            
+            <a href="{{ url_for('switch_role') }}" class="quick-action-item">
+                <div class="quick-action-icon">
+                    <i class="fas fa-exchange-alt"></i>
                 </div>
-            </div>
-        </div>
-    </div>
-    
-    <!-- PIX Info Card -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-transparent">
-                    <h6 class="card-title mb-0">
-                        <i class="fas fa-credit-card me-2"></i>Informações de Pagamento
-                    </h6>
-                </div>
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-md-8">
-                            <strong>Chave PIX:</strong> 
-                            <span class="text-muted">{{ user.chave_pix or 'Não cadastrada' }}</span>
-                            {% if not user.chave_pix %}
-                                <small class="text-danger d-block">
-                                    <i class="fas fa-exclamation-triangle me-1"></i>
-                                    Cadastre sua chave PIX para receber pagamentos
-                                </small>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4 text-end">
-                            <div class="btn-group btn-group-sm">
-                                <button class="btn btn-outline-primary btn-sm">
-                                    <i class="fas fa-edit me-1"></i>Atualizar PIX
-                                </button>
-                                <a href="{{ url_for('change_password') }}" class="btn btn-outline-info btn-sm">
-                                    <i class="fas fa-key me-1"></i>Alterar Senha
-                                </a>
-                                <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteAccountModal">
-                                    <i class="fas fa-user-times me-1"></i>Excluir Conta
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                <h6 class="mb-2">Virar Cliente</h6>
+                <p class="mb-0 small text-muted">Alternar para contratar serviços</p>
+            </a>
         </div>
     </div>
     

@@ -16,8 +16,9 @@
     <!-- Navigation -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="{{ url_for('index') }}">
-                <i class="fas fa-handshake me-2"></i>Combinado
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <i class="fas fa-handshake brand-logo-icon"></i>
+                <span class="brand-text">Combinado</span>
             </a>
             
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
@@ -122,7 +123,7 @@
         <div class="container">
             <div class="row">
                 <div class="col-md-6">
-                    <h5><i class="fas fa-shield-alt me-2"></i>Combinado</h5>
+                    <h5><i class="fas fa-handshake me-2"></i><span class="brand-text">Combinado</span></h5>
                     <p class="mb-2">Plataforma segura de garantia de pagamentos</p>
                     <p class="text-muted">Versão 0.2 - Protótipo Funcional</p>
                 </div>
@@ -136,19 +137,51 @@
 
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Welcome Popup Control -->
+    {% if session.first_login %}
+    <script>
+        window.showWelcomePopup = true;
+    </script>
+    {% endif %}
+    
     <!-- Custom JS -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     
-    <!-- Auto-hide flash messages after 5 seconds -->
+    <!-- Auto-hide flash messages with appropriate timing -->
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            // Auto-hide all flash messages after 5 seconds
             const alerts = document.querySelectorAll('.alert');
             alerts.forEach(function(alert) {
+                // Different timing based on message type and length
+                const isError = alert.classList.contains('alert-danger') || alert.classList.contains('alert-warning');
+                const isSuccess = alert.classList.contains('alert-success');
+                const messageLength = alert.textContent.trim().length;
+                
+                let timeout = 4000; // Default 4 seconds
+                
+                // Extend timeout for longer messages (more time to read)
+                if (messageLength > 60) timeout = 6000;
+                if (messageLength > 120) timeout = 8000;
+                
+                // Error messages stay longer for user attention
+                if (isError) timeout += 2000;
+                
+                // Success messages can be shorter for positive feedback
+                if (isSuccess && messageLength < 50) timeout = 3000;
+                
                 setTimeout(function() {
-                    const bsAlert = new bootstrap.Alert(alert);
-                    bsAlert.close();
-                }, 5000); // 5 seconds
+                    // Smooth fade out animation
+                    alert.style.transition = 'opacity 0.5s ease-out';
+                    alert.style.opacity = '0';
+                    
+                    setTimeout(function() {
+                        if (alert.parentNode) {
+                            const bsAlert = new bootstrap.Alert(alert);
+                            bsAlert.close();
+                        }
+                    }, 500); // Additional 0.5s for fade animation
+                }, timeout);
             });
         });
     </script>
