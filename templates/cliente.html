@@ -205,7 +205,7 @@
                                 <div class="col-md-4 text-end">
                                     {% set saldo_suficiente = user.get_saldo_tokens() >= order.valor|float %}
                                     {% if saldo_suficiente %}
-                                        <a href="{{ url_for('order_acceptance_page') }}" class="btn btn-success btn-lg mb-2 w-100">
+                                        <a href="{{ url_for('order_acceptance_page', link_id=order.link_id) }}" class="btn btn-success btn-lg mb-2 w-100">
                                             <i class="fas fa-check-circle me-2"></i>Aceitar Ordem
                                         </a>
                                     {% else %}

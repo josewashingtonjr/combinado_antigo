@@ -806,15 +806,6 @@ def cliente():
         if order not in pending_orders:  # Evitar duplicatas
             pending_orders.append(order)
     
-    # Debug: Log quantas ordens pendentes foram encontradas
-    logging.info(f"Cliente {user.nome} (ID {user.id}) tem {len(pending_orders)} ordens pendentes")
-    for order in pending_orders:
-        logging.info(f"  - Ordem #{order.id}: {order.descricao}, valor: R${order.valor}")
-    
-    # Debug adicional: verificar saldo do usuário
-    saldo_tokens = user.get_saldo_tokens()
-    logging.info(f"Saldo de tokens do cliente: {saldo_tokens}")
-    
     return render_template('cliente.html', 
                          orders=orders, 
                          pending_orders=pending_orders,
