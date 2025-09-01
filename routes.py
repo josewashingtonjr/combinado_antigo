@@ -1453,16 +1453,19 @@ def confirmar_servico():
             ordem.id
         )
         
-        # 4. Creditar taxa para admin
-        admin = AdminUser.query.filter_by(papel='admin').first()
-        if admin:
-            admin_user = User.query.filter_by(email=admin.email).first()
-            if admin_user:
-                admin_user.add_tokens(
-                    valor_taxa_servico,
-                    f'Taxa de serviço recebida - OS #{ordem.id}',
-                    ordem.id
-                )
+        # 4. Taxa de serviço é perdida/queimada (não vai para admin)
+        # REGRA CRÍTICA: Admin não pode ganhar tokens "do nada"
+        # A taxa é descontada do prestador mas não creditada para ninguém
+        # Apenas registrar a operação para auditoria
+        transacao_taxa = TransacaoToken(
+            user_id=1,  # Sistema
+            tipo='taxa_perdida',
+            quantidade=valor_taxa_servico,
+            descricao=f'Taxa de serviço queimada/perdida - OS #{ordem.id}',
+            ordem_id=ordem.id,
+            codigo_unico=str(uuid.uuid4()).replace('-', '')
+        )
+        db.session.add(transacao_taxa)
         
         # 5. Liberar apenas os tokens de garantia específicos desta ordem
         # Calcular garantia que foi bloqueada para esta ordem específica
@@ -2577,16 +2580,18 @@ def admin_resolver_disputa():
                         ordem.id
                     )
                 
-                # Credit service fee to admin wallet
-                admin = AdminUser.query.filter_by(papel='admin').first()
-                if admin:
-                    admin_user = User.query.filter_by(email=admin.email).first()
-                    if admin_user:
-                        admin_user.add_tokens(
-                            valor_taxa_servico,
-                            f'Taxa de serviço recebida (resolução admin) - OS #{ordem.id}',
-                            ordem.id
-                        )
+                # Taxa de serviço é perdida/queimada (não vai para admin)
+                # REGRA CRÍTICA: Admin não pode ganhar tokens "do nada"
+                # A taxa é descontada do prestador mas não creditada para ninguém
+                transacao_taxa_perdida = TransacaoToken(
+                    user_id=1,  # Sistema
+                    tipo='taxa_perdida',
+                    quantidade=valor_taxa_servico,
+                    descricao=f'Taxa de serviço queimada/perdida (resolução admin) - OS #{ordem.id}',
+                    ordem_id=ordem.id,
+                    codigo_unico=str(uuid.uuid4()).replace('-', '')
+                )
+                db.session.add(transacao_taxa_perdida)
                 
                 # Update financial data
                 ordem.taxa_paga = valor_taxa_servico
@@ -2626,16 +2631,19 @@ def admin_resolver_disputa():
                     ordem.id
                 )
                 
-                # Credit penalty tokens to admin wallet
-                admin = AdminUser.query.filter_by(papel='admin').first()
-                if admin:
-                    admin_user = User.query.filter_by(email=admin.email).first()
-                    if admin_user:
-                        admin_user.add_tokens(
-                            tokens_garantia_bloqueados,
-                            f'Penalidade recebida (decisão admin a favor do cliente) - OS #{ordem.id}',
-                            ordem.id
-                        )
+                # Penalidade é perdida/queimada (não vai para admin)
+                # REGRA CRÍTICA: Admin não pode ganhar tokens "do nada"
+                # Os tokens de penalidade são removidos do prestador mas não creditados
+                # Apenas registrar a operação para auditoria
+                transacao_penalidade_perdida = TransacaoToken(
+                    user_id=1,  # Sistema
+                    tipo='penalidade_perdida',
+                    quantidade=tokens_garantia_bloqueados,
+                    descricao=f'Penalidade queimada/perdida - OS #{ordem.id}',
+                    ordem_id=ordem.id,
+                    codigo_unico=str(uuid.uuid4()).replace('-', '')
+                )
+                db.session.add(transacao_penalidade_perdida)
                 
                 # Record penalty transaction
                 transacao_penalidade = Transacao(
