@@ -712,7 +712,7 @@ document.getElementById('confirmDelete').addEventListener('input', function() {
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form method="post" action="{{ url_for('withdraw_tokens') }}">
+            <form method="post" action="{{ url_for('sell_tokens') }}">
                 <div class="modal-body">
                     <div class="alert alert-info">
                         <i class="fas fa-wallet me-2"></i>
@@ -720,8 +720,8 @@ document.getElementById('confirmDelete').addEventListener('input', function() {
                     </div>
                     
                     <div class="mb-3">
-                        <label for="withdraw_amount" class="form-label">Quantidade a Sacar</label>
-                        <input type="number" class="form-control" id="withdraw_amount" name="withdraw_amount" 
+                        <label for="token_amount" class="form-label">Quantidade a Sacar</label>
+                        <input type="number" class="form-control" id="token_amount" name="token_amount" 
                                min="1" max="{{ saldo_tokens }}" step="0.01" required placeholder="Ex: 50.00">
                         <div class="form-text">Quantidade disponível: {{ "%.2f"|format(saldo_tokens) }} Tokens</div>
                     </div>
@@ -759,11 +759,14 @@ document.getElementById('token_amount').addEventListener('input', function() {
     document.getElementById('totalToPay').textContent = amount.toFixed(2);
 });
 
-// Update total to receive when withdraw amount changes
-document.getElementById('withdraw_amount').addEventListener('input', function() {
-    const amount = parseFloat(this.value) || 0;
-    document.getElementById('totalToReceive').textContent = amount.toFixed(2);
-});
+// Update total to receive when withdraw amount changes (MODAL ESPECÍFICO)
+const withdrawInput = document.querySelector('#withdrawTokensModal #token_amount');
+if (withdrawInput) {
+    withdrawInput.addEventListener('input', function() {
+        const amount = parseFloat(this.value) || 0;
+        document.getElementById('totalToReceive').textContent = amount.toFixed(2);
+    });
+}
 
 // Auto-open buy tokens modal if coming from insufficient tokens error
 document.addEventListener('DOMContentLoaded', function() {

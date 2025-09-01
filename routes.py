@@ -1453,19 +1453,18 @@ def confirmar_servico():
             ordem.id
         )
         
-        # 4. Taxa de serviço é perdida/queimada (não vai para admin)
-        # REGRA CRÍTICA: Admin não pode ganhar tokens "do nada"
-        # A taxa é descontada do prestador mas não creditada para ninguém
-        # Apenas registrar a operação para auditoria
-        transacao_taxa = TransacaoToken(
-            user_id=1,  # Sistema
-            tipo='taxa_perdida',
-            quantidade=valor_taxa_servico,
-            descricao=f'Taxa de serviço queimada/perdida - OS #{ordem.id}',
-            ordem_id=ordem.id,
-            codigo_unico=str(uuid.uuid4()).replace('-', '')
-        )
-        db.session.add(transacao_taxa)
+        # 4. Creditar taxa de serviço para admin (CIRCULAÇÃO)
+        # NOVA REGRA: Admin recebe taxas para poder recomprar tokens dos usuários
+        # Funciona como criptomoeda circulando entre carteiras
+        admin = AdminUser.query.filter_by(papel='admin').first()
+        if admin:
+            admin_user = User.query.filter_by(email=admin.email).first()
+            if admin_user:
+                admin_user.add_tokens(
+                    valor_taxa_servico,
+                    f'Taxa de serviço recebida (circulação) - OS #{ordem.id}',
+                    ordem.id
+                )
         
         # 5. Liberar apenas os tokens de garantia específicos desta ordem
         # Calcular garantia que foi bloqueada para esta ordem específica
@@ -2580,18 +2579,17 @@ def admin_resolver_disputa():
                         ordem.id
                     )
                 
-                # Taxa de serviço é perdida/queimada (não vai para admin)
-                # REGRA CRÍTICA: Admin não pode ganhar tokens "do nada"
-                # A taxa é descontada do prestador mas não creditada para ninguém
-                transacao_taxa_perdida = TransacaoToken(
-                    user_id=1,  # Sistema
-                    tipo='taxa_perdida',
-                    quantidade=valor_taxa_servico,
-                    descricao=f'Taxa de serviço queimada/perdida (resolução admin) - OS #{ordem.id}',
-                    ordem_id=ordem.id,
-                    codigo_unico=str(uuid.uuid4()).replace('-', '')
-                )
-                db.session.add(transacao_taxa_perdida)
+                # Creditar taxa de serviço para admin (CIRCULAÇÃO)
+                # NOVA REGRA: Admin recebe taxas para poder recomprar tokens dos usuários
+                admin = AdminUser.query.filter_by(papel='admin').first()
+                if admin:
+                    admin_user = User.query.filter_by(email=admin.email).first()
+                    if admin_user:
+                        admin_user.add_tokens(
+                            valor_taxa_servico,
+                            f'Taxa de serviço recebida (circulação/resolução admin) - OS #{ordem.id}',
+                            ordem.id
+                        )
                 
                 # Update financial data
                 ordem.taxa_paga = valor_taxa_servico
@@ -2631,19 +2629,17 @@ def admin_resolver_disputa():
                     ordem.id
                 )
                 
-                # Penalidade é perdida/queimada (não vai para admin)
-                # REGRA CRÍTICA: Admin não pode ganhar tokens "do nada"
-                # Os tokens de penalidade são removidos do prestador mas não creditados
-                # Apenas registrar a operação para auditoria
-                transacao_penalidade_perdida = TransacaoToken(
-                    user_id=1,  # Sistema
-                    tipo='penalidade_perdida',
-                    quantidade=tokens_garantia_bloqueados,
-                    descricao=f'Penalidade queimada/perdida - OS #{ordem.id}',
-                    ordem_id=ordem.id,
-                    codigo_unico=str(uuid.uuid4()).replace('-', '')
-                )
-                db.session.add(transacao_penalidade_perdida)
+                # Creditar penalidade para admin (CIRCULAÇÃO)
+                # NOVA REGRA: Admin recebe penalidades para manter tokens em circulação
+                admin = AdminUser.query.filter_by(papel='admin').first()
+                if admin:
+                    admin_user = User.query.filter_by(email=admin.email).first()
+                    if admin_user:
+                        admin_user.add_tokens(
+                            tokens_garantia_bloqueados,
+                            f'Penalidade recebida (circulação) - OS #{ordem.id}',
+                            ordem.id
+                        )
                 
                 # Record penalty transaction
                 transacao_penalidade = Transacao(
@@ -2775,6 +2771,98 @@ def buy_tokens():
     
     # Redirect back based on return_to parameters or default dashboard
     return handle_redirect_after_purchase(return_to, link_id, current_role)
+
+@app.route('/vender_tokens')
+@require_login
+def vender_tokens():
+    """Página de venda/saque de tokens"""
+    
+    user = User.query.get(session['user_id'])
+    current_role = SessionManager.get_current_role()
+    
+    # Get admin token balance to show how many tokens admin can buy back
+    admin = AdminUser.query.filter_by(papel='admin').first()
+    admin_balance = 0
+    if admin:
+        admin_user = User.query.filter_by(email=admin.email).first()
+        if admin_user:
+            admin_balance = admin_user.get_saldo_tokens()
+    
+    return render_template('vender_tokens.html', 
+                         user=user, 
+                         current_role=current_role,
+                         admin_balance=admin_balance)
+
+@app.route('/sell_tokens', methods=['POST'])
+@require_login
+def sell_tokens():
+    """Venda de tokens do usuário para o admin (CIRCULAÇÃO)"""
+    
+    user = User.query.get(session['user_id'])
+    current_role = SessionManager.get_current_role()
+    
+    user_id = session['user_id']
+    token_amount = request.form.get('token_amount')
+    
+    try:
+        amount = float(token_amount)
+        if amount < 1 or amount > 10000:
+            flash('Quantidade deve ser entre 1 e 10.000 tokens', 'error')
+            return redirect(url_for('vender_tokens'))
+        
+        user = User.query.get(user_id)
+        
+        # Check if user has sufficient tokens to sell
+        user_balance = user.get_saldo_tokens()
+        if user_balance < amount:
+            flash(f'Saldo insuficiente! Você possui apenas {user_balance:.2f} tokens disponíveis', 'error')
+            return redirect(url_for('vender_tokens'))
+        
+        # Get admin user
+        admin = AdminUser.query.filter_by(papel='admin').first()
+        if not admin:
+            flash('Erro do sistema: administrador não encontrado', 'error')
+            return redirect(url_for('vender_tokens'))
+        
+        admin_user = User.query.filter_by(email=admin.email).first()
+        if not admin_user:
+            flash('Erro: conta de administrador não encontrada', 'error')
+            return redirect(url_for('vender_tokens'))
+        
+        # Process token buyback - user to admin (CIRCULAÇÃO)
+        # 1. Remove tokens from user wallet
+        user.remove_tokens(
+            amount, 
+            f'Venda de tokens para o administrador (saque)',
+            None
+        )
+        
+        # 2. Add tokens back to admin wallet (CIRCULAÇÃO)
+        admin_user.add_tokens(
+            amount, 
+            f'Recompra de {amount} tokens de {user.nome} (ID: {user.id}) - CIRCULAÇÃO',
+            None
+        )
+        
+        # 3. Commit the transaction to save changes
+        db.session.commit()
+        
+        new_user_balance = user.get_saldo_tokens()
+        flash(f'✓ {amount:.2f} tokens vendidos com sucesso! Novo saldo: {new_user_balance:.2f} Tokens. Valores serão transferidos via PIX.', 'success')
+        logging.info(f"Token sellback: User {user.nome} sold {amount} tokens to admin. New balance: {new_user_balance}")
+        
+    except ValueError:
+        flash('Quantidade inválida', 'error')
+    except Exception as e:
+        db.session.rollback()
+        flash('Erro ao vender tokens. Tente novamente.', 'error')
+        logging.error(f"Error selling tokens: {e}")
+    
+    # Redirect back to appropriate dashboard
+    if current_role == 'prestador':
+        return redirect(url_for('prestador'))
+    else:
+        return redirect(url_for('cliente'))
 
 @app.route('/withdraw_tokens', methods=['POST'])
 @require_prestador

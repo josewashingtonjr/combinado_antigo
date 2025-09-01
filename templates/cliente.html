@@ -122,12 +122,12 @@
         </div>
                         
         <div class="row g-4">
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <form method="POST" action="{{ url_for('buy_tokens') }}" class="p-4 bg-light rounded-3">
                     <h6 class="mb-3"><i class="fas fa-shopping-cart me-2"></i>Comprar Tokens</h6>
                     <div class="mb-3">
-                        <input type="number" class="form-control form-control-lg" id="token_amount" name="token_amount" 
-                               min="1" max="10000" step="1" required placeholder="Quantidade de tokens">
+                        <input type="number" class="form-control form-control-lg" id="buy_token_amount" name="token_amount" 
+                               min="1" max="10000" step="0.01" required placeholder="Quantidade de tokens">
                         <div class="form-text">1 Token = R$ 1,00 | Mínimo: 1 | Máximo: 10.000</div>
                     </div>
                     <button type="submit" class="modern-action-btn w-100">
@@ -135,14 +135,35 @@
                     </button>
                 </form>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
+                <form method="POST" action="{{ url_for('sell_tokens') }}" class="p-4 bg-success bg-opacity-10 rounded-3 border border-success">
+                    <h6 class="mb-3 text-success"><i class="fas fa-hand-holding-usd me-2"></i>Vender Tokens</h6>
+                    <div class="mb-3">
+                        <input type="number" class="form-control form-control-lg" id="sell_token_amount" name="token_amount" 
+                               min="1" max="{{ user.get_saldo_tokens() }}" step="0.01" required placeholder="Quantidade para vender"
+                               {{ 'disabled' if user.get_saldo_tokens() < 1 }}>
+                        <div class="form-text">Saldo disponível: {{ "%.2f"|format(user.get_saldo_tokens()) }} tokens</div>
+                    </div>
+                    {% if user.get_saldo_tokens() >= 1 and user.chave_pix %}
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="fas fa-hand-holding-usd"></i> Sacar via PIX
+                        </button>
+                    {% else %}
+                        <button type="button" class="btn btn-outline-secondary w-100" disabled>
+                            <i class="fas fa-exclamation-triangle"></i> 
+                            {% if user.get_saldo_tokens() < 1 %}Sem saldo{% else %}PIX não cadastrado{% endif %}
+                        </button>
+                    {% endif %}
+                </form>
+            </div>
+            <div class="col-md-4">
                 <div class="p-4 bg-gradient rounded-3 text-white" style="background: var(--brand-gradient);">
                     <h6 class="mb-3"><i class="fas fa-info-circle me-2"></i>Como Funciona</h6>
-                    <ul class="list-unstyled mb-0">
+                    <ul class="list-unstyled mb-0 small">
                         <li><i class="fas fa-check me-2"></i>Pague serviços com segurança</li>
                         <li><i class="fas fa-check me-2"></i>Pagamento liberado após conclusão</li>
                         <li><i class="fas fa-check me-2"></i>Receba devoluções instantâneas</li>
-                        <li><i class="fas fa-check me-2"></i>Mesma carteira para todos os papéis</li>
+                        <li><i class="fas fa-hand-holding-usd me-2"></i>Converta tokens em dinheiro</li>
                     </ul>
                 </div>
             </div>

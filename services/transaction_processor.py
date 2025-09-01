@@ -194,18 +194,19 @@ class TransactionProcessor:
             if not sucesso_pagamento:
                 return TransactionResult(False, "Erro ao transferir pagamento para prestador")
             
-            # 2. Taxa da plataforma é perdida/queimada (não vai para admin)
-            # REGRA CRÍTICA: Admin não pode ganhar tokens "do nada"
-            # A taxa é descontada do cliente mas não creditada para o admin
-            sucesso_taxa, _ = TokenService.remove_tokens(
+            # 2. Transferir taxa da plataforma para admin (CIRCULAÇÃO)
+            # NOVA REGRA: Admin recebe taxas para poder recomprar tokens dos usuários
+            # Funciona como criptomoeda circulando entre carteiras
+            sucesso_taxa, _ = TokenService.transfer_tokens(
                 cliente_id,
+                admin_user.id,
                 tax_calculation.platform_fee,
-                f'Taxa da plataforma queimada/perdida - OS #{ordem.id}',
+                f'Taxa da plataforma (circulação) - OS #{ordem.id}',
                 ordem.id
             )
             
             if not sucesso_taxa:
-                logging.error(f"Erro ao remover taxa da plataforma do cliente - OS {ordem.id}")
+                logging.error(f"Erro ao transferir taxa da plataforma para admin - OS {ordem.id}")
                 # Não reverter, apenas logar erro
             
             # 3. Liberar garantia do prestador

@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block title %}Vender Tokens - Combinado{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <!-- Header -->
+            <div class="text-center mb-4">
+                <h2 class="display-6">
+                    <i class="fas fa-hand-holding-usd text-success me-2"></i>Vender Tokens
+                </h2>
+                <p class="text-muted">Converta seus Tokens Combinado em dinheiro (PIX)</p>
+            </div>
+
+            <!-- Current Balance -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body text-center">
+                    <h6 class="card-title text-muted mb-1">Seu Saldo Atual</h6>
+                    <h3 class="text-success mb-0">{{ "%.2f"|format(user.get_saldo_tokens()) }} Tokens</h3>
+                    <small class="text-muted">1 Token = R$ 1,00</small>
+                </div>
+            </div>
+
+            <!-- Sale Form -->
+            <div class="card border-0 shadow-lg">
+                <div class="card-header bg-success text-white text-center py-3">
+                    <h5 class="mb-0">
+                        <i class="fas fa-money-bill-wave me-2"></i>Solicitar Saque
+                    </h5>
+                </div>
+                
+                <div class="card-body p-4">
+                    <form method="post" action="{{ url_for('sell_tokens') }}">
+                        <div class="mb-4">
+                            <label for="token_amount" class="form-label">
+                                <strong>Quantidade de Tokens para Vender</strong>
+                            </label>
+                            <div class="input-group input-group-lg">
+                                <input type="number" 
+                                       class="form-control" 
+                                       name="token_amount" 
+                                       id="token_amount" 
+                                       min="1" 
+                                       max="{{ user.get_saldo_tokens() }}" 
+                                       step="0.01" 
+                                       placeholder="Ex: 100.00" 
+                                       required>
+                                <span class="input-group-text">Tokens</span>
+                            </div>
+                            <small class="text-muted">Disponível para venda: {{ "%.2f"|format(user.get_saldo_tokens()) }} tokens</small>
+                        </div>
+
+                        <!-- Preview -->
+                        <div class="alert alert-success">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>Valor a Receber via PIX:</strong>
+                                    <span id="valor-preview">R$ 0,00</span>
+                                </div>
+                                <div>
+                                    <small class="text-white">Taxa: R$ 0,00</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- PIX Info -->
+                        <div class="alert alert-light border">
+                            <small class="text-muted">
+                                <i class="fas fa-pix me-1"></i>
+                                <strong>PIX de Recebimento:</strong> {{ user.chave_pix }}
+                                <br>
+                                <i class="fas fa-clock me-1"></i>
+                                Os valores serão transferidos em até 24 horas após a aprovação.
+                            </small>
+                        </div>
+
+                        {% if user.get_saldo_tokens() >= 1 %}
+                        <button type="submit" class="btn btn-success btn-lg w-100">
+                            <i class="fas fa-hand-holding-usd me-2"></i>
+                            Solicitar Saque
+                        </button>
+                        {% else %}
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Você não possui saldo suficiente para venda.
+                        </div>
+                        {% endif %}
+                        
+                        <div class="text-center mt-3">
+                            {% if current_role == 'prestador' %}
+                                <a href="{{ url_for('prestador') }}" class="btn btn-outline-secondary">
+                                    <i class="fas fa-arrow-left me-1"></i>Voltar ao Painel
+                                </a>
+                            {% else %}
+                                <a href="{{ url_for('cliente') }}" class="btn btn-outline-secondary">
+                                    <i class="fas fa-arrow-left me-1"></i>Voltar ao Painel
+                                </a>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Important Notice -->
+            <div class="card border-warning mt-4">
+                <div class="card-header bg-warning text-dark">
+                    <h6 class="mb-0">
+                        <i class="fas fa-info-circle me-2"></i>Como Funciona o Saque
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <ul class="mb-0 small">
+                        <li>Você vende seus tokens de volta para a plataforma</li>
+                        <li>O valor é convertido 1:1 para Real (1 Token = R$ 1,00)</li>
+                        <li>A transferência é feita via PIX em até 24 horas</li>
+                        <li>Não há taxa para saques</li>
+                        <li>Tokens vendidos voltam para circulação na plataforma</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const tokenInput = document.getElementById('token_amount');
+    const preview = document.getElementById('valor-preview');
+    
+    function updatePreview() {
+        const tokens = parseFloat(tokenInput.value) || 0;
+        const valorReais = tokens * 1.00; // 1:1 conversion
+        preview.textContent = `R$ ${valorReais.toFixed(2).replace('.', ',')}`;
+    }
+    
+    tokenInput.addEventListener('input', updatePreview);
+    updatePreview();
+});
+</script>
+{% endblock %}

@@ -8,11 +8,21 @@ Este documento contém as regras fundamentais que **DEVEM** ser respeitadas em t
 
 ## 🔒 REGRAS DE TOKENS E TRANSAÇÕES FINANCEIRAS
 
-### REGRA CRÍTICA #1: ORIGEM OBRIGATÓRIA DE TOKENS
-**❌ PROIBIDO**: Criar tokens "do nada" para qualquer usuário
-**✅ PERMITIDO**: Tokens só podem ser criados através de:
-- Admin vendendo/transferindo para usuários
-- Transferências entre usuários existentes
+### REGRA CRÍTICA #1: CIRCULAÇÃO DE TOKENS (COMO CRIPTOMOEDA)
+**💰 NOVA REGRA DE CIRCULAÇÃO**: Tokens circulam como criptomoeda entre carteiras
+
+**🔄 FLUXO DE CIRCULAÇÃO OBRIGATÓRIO:**
+1. **Admin vende tokens** → Usuários (Cliente/Prestador)
+2. **Usuários usam tokens** → Pagamentos e serviços
+3. **Taxas são cobradas** → Voltam para Admin (CIRCULAÇÃO)
+4. **Usuários vendem tokens** → Admin recompra (SAQUE/PIX)
+5. **Admin revende tokens** → Novos usuários (NOVA CIRCULAÇÃO)
+
+**✅ ORIGEM PERMITIDA DE TOKENS PARA ADMIN:**
+- Vendas oficiais (Admin → Usuários) ❌ Remove tokens do admin
+- Taxas de serviço (Usuários → Admin) ✅ Admin recebe de volta
+- Penalidades (Usuários → Admin) ✅ Admin recebe de volta
+- Recompra de tokens (Usuários → Admin) ✅ Admin compra de volta
 
 ```python
 # ❌ CÓDIGO PROIBIDO:
@@ -34,13 +44,22 @@ if not valido:
     return False, erro  # REJEITAR operação
 ```
 
-### REGRA CRÍTICA #3: CLIENTES - RESTRIÇÕES ESPECÍFICAS
-- **Clientes SÓ podem obter tokens de**:
-  1. Admin (via venda oficial ou transferência administrativa)
-  2. Outros usuários (via transferência válida)
-- **Clientes NÃO podem**:
-  - Criar tokens sem origem identificada
-  - Receber tokens de operações do sistema sem admin_id
+### REGRA CRÍTICA #3: CIRCULAÇÃO FINANCEIRA
+- **USUÁRIOS podem obter tokens de**:
+  1. Admin (via compra oficial - admin perde tokens)
+  2. Outros usuários (via transferências/pagamentos)
+  3. Sistema de garantias e liberações válidas
+
+- **ADMIN pode obter tokens de**:
+  1. Taxas de serviço cobradas dos usuários ✅
+  2. Penalidades aplicadas aos prestadores ✅
+  3. Recompra de tokens (usuários vendendo de volta) ✅
+  4. NUNCA de criação "do nada" ❌
+
+- **USUÁRIOS podem vender tokens**:
+  1. De volta para o admin (saque via PIX)
+  2. Para outros usuários (transferências)
+  3. Para pagamentos de serviços
 
 ### REGRA CRÍTICA #4: RASTREAMENTO OBRIGATÓRIO
 **Toda transação DEVE ter**:
