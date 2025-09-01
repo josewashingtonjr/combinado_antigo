@@ -1469,12 +1469,31 @@ def confirmar_servico():
                     ordem.id
                 )
         
-        # 5. Liberar TODOS os tokens de garantia do prestador (que foram bloqueados para penalidades)
-        saldo_garantia_prestador = prestador.get_saldo_garantia()
+        # 5. Liberar apenas os tokens de garantia específicos desta ordem
+        # Calcular garantia que foi bloqueada para esta ordem específica
+        taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
         
-        if saldo_garantia_prestador > 0:
+        if taxa_bloqueio_config and taxa_bloqueio_config.valor:
+            # Use specific guarantee blocking rate
+            taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
+            tokens_garantia_ordem = valor_servico * taxa_bloqueio
+        else:
+            # Fallback to old calculation method
+            taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+            taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+            
+            taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+            taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
+            
+            valor_taxa_desistencia = valor_servico * taxa_desistencia
+            valor_taxa_servico_calc = valor_servico * taxa_servico
+            tokens_garantia_ordem = max(valor_taxa_desistencia, valor_taxa_servico_calc)
+        
+        # Liberar apenas os tokens bloqueados para esta ordem específica
+        saldo_garantia_prestador = prestador.get_saldo_garantia()
+        if saldo_garantia_prestador >= tokens_garantia_ordem:
             prestador.release_tokens_guarantee(
-                saldo_garantia_prestador,
+                tokens_garantia_ordem,
                 f'Liberação de garantia após confirmação - OS #{ordem.id}',
                 ordem.id
             )
