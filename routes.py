@@ -2798,6 +2798,7 @@ def api_user_data():
         logging.error(f"Error fetching user data: {e}")
         return jsonify({'error': 'Erro interno do servidor'}), 500
 
+
 @app.route('/api/admin_stats')
 def api_admin_stats():
     """Endpoint AJAX para obter estatísticas administrativas atualizadas"""

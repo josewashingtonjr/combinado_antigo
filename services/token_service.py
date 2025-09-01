@@ -11,12 +11,58 @@ Este serviço encapsula toda a lógica de manipulação de tokens, garantindo:
 from decimal import Decimal
 from typing import Optional, Tuple
 import logging
+import uuid
 from app import db
 from models import User, CarteiraToken, TransacaoToken, AdminUser
 
 
 class TokenService:
     """Serviço centralizado para todas as operações com tokens"""
+    
+    @staticmethod
+    def validate_token_creation(quantidade: float, tipo: str, user_id: int, 
+                               origem_user_id: Optional[int] = None, 
+                               admin_id: Optional[int] = None) -> Tuple[bool, str]:
+        """
+        Valida se a criação de tokens é válida e não está criando tokens "do nada"
+        
+        Args:
+            quantidade: Quantidade de tokens
+            tipo: Tipo de transação ('credito', 'debito', etc.)
+            user_id: ID do usuário recebendo/perdendo tokens
+            origem_user_id: ID do usuário de origem (para transferências)
+            admin_id: ID do admin (para criação administrativa)
+            
+        Returns:
+            Tuple[bool, str]: (é_válido, mensagem_erro)
+        """
+        # Tokens de crédito devem ter origem válida
+        if tipo == 'credito':
+            # Crédito por admin (criação válida de tokens)
+            if admin_id:
+                admin = AdminUser.query.get(admin_id)
+                if admin and admin.papel == 'admin':
+                    return True, ""
+                else:
+                    return False, "Admin inválido para criação de tokens"
+            
+            # Crédito por transferência
+            if origem_user_id:
+                origem_user = User.query.get(origem_user_id)
+                if origem_user:
+                    # Verificar se o usuário de origem tem saldo suficiente
+                    if TokenService.has_sufficient_balance(origem_user_id, quantidade):
+                        return True, ""
+                    else:
+                        return False, f"Usuário origem {origem_user_id} não tem saldo suficiente"
+                else:
+                    return False, f"Usuário origem {origem_user_id} não encontrado"
+            
+            # Crédito sem origem identificada (suspeito)
+            return False, "Crédito de tokens deve ter origem válida (admin ou transferência)"
+        
+        # Outros tipos de transação (débito, etc.) são normalmente válidos
+        return True, ""
     
     @staticmethod
     def get_balance(user_id: int) -> float:
@@ -78,23 +124,34 @@ class TokenService:
     
     @staticmethod
     def add_tokens(user_id: int, quantidade: float, descricao: str = "", 
-                   ordem_id: Optional[int] = None) -> Tuple[bool, float]:
+                   ordem_id: Optional[int] = None, origem_user_id: Optional[int] = None,
+                   admin_id: Optional[int] = None) -> Tuple[bool, float]:
         """
-        Adiciona tokens à carteira do usuário
+        Adiciona tokens à carteira do usuário com validação de origem
         
         Args:
             user_id: ID do usuário
             quantidade: Quantidade de tokens a adicionar
             descricao: Descrição da transação
             ordem_id: ID da ordem relacionada (opcional)
+            origem_user_id: ID do usuário de origem (para transferências)
+            admin_id: ID do admin (para criação administrativa)
             
         Returns:
             Tuple[bool, float]: (sucesso, novo_saldo)
         """
         try:
-            # Validações
+            # Validações básicas
             if quantidade <= 0:
                 logging.error(f"TokenService.add_tokens: Quantidade inválida {quantidade}")
+                return False, 0.0
+            
+            # Validar origem dos tokens
+            valido, erro = TokenService.validate_token_creation(
+                quantidade, 'credito', user_id, origem_user_id, admin_id
+            )
+            if not valido:
+                logging.error(f"TokenService.add_tokens: Validação falhou - {erro}")
                 return False, 0.0
             
             # Obter ou criar carteira
@@ -109,13 +166,16 @@ class TokenService:
             # Adicionar tokens
             carteira.saldo += Decimal(str(quantidade))
             
-            # Log da transação
+            # Log da transação com código único e rastreamento
             transacao = TransacaoToken()
             transacao.user_id = user_id
             transacao.tipo = 'credito'
             transacao.quantidade = quantidade
             transacao.descricao = descricao or f'Crédito de {quantidade} tokens'
             transacao.ordem_id = ordem_id
+            transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
+            transacao.origem_user_id = origem_user_id
+            transacao.admin_id = admin_id
             db.session.add(transacao)
             
             novo_saldo = float(carteira.saldo)
@@ -156,13 +216,14 @@ class TokenService:
             # Remover tokens
             carteira.saldo -= Decimal(str(quantidade))
             
-            # Log da transação
+            # Log da transação com código único
             transacao = TransacaoToken()
             transacao.user_id = user_id
             transacao.tipo = 'debito'
             transacao.quantidade = quantidade
             transacao.descricao = descricao or f'Débito de {quantidade} tokens'
             transacao.ordem_id = ordem_id
+            transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
             db.session.add(transacao)
             
             novo_saldo = float(carteira.saldo)
@@ -204,13 +265,14 @@ class TokenService:
             carteira.saldo -= Decimal(str(quantidade))
             carteira.saldo_garantia += Decimal(str(quantidade))
             
-            # Log da transação
+            # Log da transação com código único
             transacao = TransacaoToken()
             transacao.user_id = user_id
             transacao.tipo = 'debito'
             transacao.quantidade = quantidade
             transacao.descricao = f'Bloqueio em garantia: {descricao}' if descricao else f'Bloqueio de {quantidade} tokens em garantia'
             transacao.ordem_id = ordem_id
+            transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
             db.session.add(transacao)
             
             novo_saldo = float(carteira.saldo)
@@ -252,13 +314,14 @@ class TokenService:
             carteira.saldo_garantia -= Decimal(str(quantidade))
             carteira.saldo += Decimal(str(quantidade))
             
-            # Log da transação
+            # Log da transação com código único
             transacao = TransacaoToken()
             transacao.user_id = user_id
             transacao.tipo = 'credito'
             transacao.quantidade = quantidade
             transacao.descricao = f'Liberação de garantia: {descricao}' if descricao else f'Liberação de {quantidade} tokens da garantia'
             transacao.ordem_id = ordem_id
+            transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
             db.session.add(transacao)
             
             novo_saldo = float(carteira.saldo)
@@ -299,13 +362,14 @@ class TokenService:
             # Remover tokens da garantia permanentemente
             carteira.saldo_garantia -= Decimal(str(quantidade))
             
-            # Log da transação
+            # Log da transação com código único
             transacao = TransacaoToken()
             transacao.user_id = user_id
             transacao.tipo = 'debito'
             transacao.quantidade = quantidade
             transacao.descricao = f'Débito de garantia: {descricao}' if descricao else f'Débito de {quantidade} tokens da garantia'
             transacao.ordem_id = ordem_id
+            transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
             db.session.add(transacao)
             
             novo_saldo_garantia = float(carteira.saldo_garantia)
@@ -345,28 +409,44 @@ class TokenService:
             if not TokenService.has_sufficient_balance(from_user_id, quantidade):
                 return False, "Saldo insuficiente do remetente"
             
-            # Realizar transferência
-            sucesso_remocao, _ = TokenService.remove_tokens(
-                from_user_id, 
-                quantidade, 
-                f'Transferência para usuário {to_user_id}: {descricao}',
-                ordem_id
-            )
+            # Criar transação de débito no remetente
+            carteira_origem = CarteiraToken.query.filter_by(user_id=from_user_id).first()
+            carteira_origem.saldo -= Decimal(str(quantidade))
             
-            if not sucesso_remocao:
-                return False, "Erro ao debitar tokens do remetente"
+            transacao_debito = TransacaoToken()
+            transacao_debito.user_id = from_user_id
+            transacao_debito.tipo = 'debito'
+            transacao_debito.quantidade = quantidade
+            transacao_debito.descricao = f'Transferência para usuário {to_user_id}: {descricao}'
+            transacao_debito.ordem_id = ordem_id
+            transacao_debito.codigo_unico = str(uuid.uuid4()).replace('-', '')
+            transacao_debito.origem_user_id = to_user_id  # Para onde os tokens estão indo
+            db.session.add(transacao_debito)
             
-            sucesso_adicao, _ = TokenService.add_tokens(
-                to_user_id,
-                quantidade,
-                f'Transferência de usuário {from_user_id}: {descricao}',
-                ordem_id
-            )
+            # Forçar flush para obter o ID da transação de débito
+            db.session.flush()
             
-            if not sucesso_adicao:
-                # Reverter remoção em caso de erro
-                TokenService.add_tokens(from_user_id, quantidade, f'Reversão de transferência falhada: {descricao}', ordem_id)
-                return False, "Erro ao creditar tokens ao destinatário"
+            # Criar transação de crédito no destinatário
+            carteira_destino = CarteiraToken.query.filter_by(user_id=to_user_id).first()
+            if not carteira_destino:
+                carteira_destino = CarteiraToken()
+                carteira_destino.user_id = to_user_id
+                carteira_destino.saldo = Decimal('0.0')
+                carteira_destino.saldo_garantia = Decimal('0.0')
+                db.session.add(carteira_destino)
+            
+            carteira_destino.saldo += Decimal(str(quantidade))
+            
+            transacao_credito = TransacaoToken()
+            transacao_credito.user_id = to_user_id
+            transacao_credito.tipo = 'credito'
+            transacao_credito.quantidade = quantidade
+            transacao_credito.descricao = f'Transferência de usuário {from_user_id}: {descricao}'
+            transacao_credito.ordem_id = ordem_id
+            transacao_credito.codigo_unico = str(uuid.uuid4()).replace('-', '')
+            transacao_credito.origem_user_id = from_user_id  # De onde os tokens vieram
+            transacao_credito.transacao_origem_id = transacao_debito.id  # Conecta com a transação de débito
+            db.session.add(transacao_credito)
             
             logging.info(f"TokenService.transfer_tokens: {quantidade} tokens transferidos de {from_user_id} para {to_user_id}")
             return True, "Transferência realizada com sucesso"

@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+import uuid
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db
 
@@ -51,8 +52,8 @@ class User(db.Model):
         carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
         return float(carteira.saldo) if carteira else 0.0
     
-    def add_tokens(self, quantidade, descricao="", ordem_id=None):
-        """Add tokens to user's wallet"""
+    def add_tokens(self, quantidade, descricao="", ordem_id=None, origem_user_id=None, transacao_origem_id=None):
+        """Add tokens to user's wallet with tracking"""
         carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
         if not carteira:
             carteira = CarteiraToken(user_id=self.id, saldo=Decimal('0.0'), saldo_garantia=Decimal('0.0'))
@@ -60,33 +61,38 @@ class User(db.Model):
         
         carteira.saldo += Decimal(str(quantidade))
         
-        # Log the transaction
+        # Log the transaction with unique tracking code
         transacao = TransacaoToken(
             user_id=self.id,
             tipo='credito',
             quantidade=quantidade,
             descricao=descricao or f'Crédito de {quantidade} tokens',
-            ordem_id=ordem_id
+            ordem_id=ordem_id,
+            codigo_unico=str(uuid.uuid4()).replace('-', ''),
+            origem_user_id=origem_user_id,
+            transacao_origem_id=transacao_origem_id
         )
         db.session.add(transacao)
         # Note: commit is handled by caller
         return float(carteira.saldo)
     
-    def remove_tokens(self, quantidade, descricao="", ordem_id=None):
-        """Remove tokens from user's wallet"""
+    def remove_tokens(self, quantidade, descricao="", ordem_id=None, destino_user_id=None):
+        """Remove tokens from user's wallet with tracking"""
         carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
         if not carteira or carteira.saldo < quantidade:
             return False
         
         carteira.saldo -= Decimal(str(quantidade))
         
-        # Log the transaction
+        # Log the transaction with unique tracking code
         transacao = TransacaoToken(
             user_id=self.id,
             tipo='debito',
             quantidade=quantidade,
             descricao=descricao or f'Débito de {quantidade} tokens',
-            ordem_id=ordem_id
+            ordem_id=ordem_id,
+            codigo_unico=str(uuid.uuid4()).replace('-', ''),
+            origem_user_id=destino_user_id  # where the tokens are going
         )
         db.session.add(transacao)
         # Note: commit is handled by caller
@@ -153,13 +159,14 @@ class User(db.Model):
         carteira.saldo -= Decimal(str(quantidade))
         carteira.saldo_garantia += Decimal(str(quantidade))
         
-        # Log the transaction
+        # Log the transaction with unique tracking code
         transacao = TransacaoToken(
             user_id=self.id,
             tipo='debito',
             quantidade=quantidade,
             descricao=f'Bloqueio em garantia: {descricao}' if descricao else f'Bloqueio de {quantidade} tokens em garantia',
-            ordem_id=ordem_id
+            ordem_id=ordem_id,
+            codigo_unico=str(uuid.uuid4()).replace('-', '')
         )
         db.session.add(transacao)
         # Note: commit is handled by caller
@@ -175,13 +182,14 @@ class User(db.Model):
         carteira.saldo_garantia -= Decimal(str(quantidade))
         carteira.saldo += Decimal(str(quantidade))
         
-        # Log the transaction
+        # Log the transaction with unique tracking code
         transacao = TransacaoToken(
             user_id=self.id,
             tipo='credito',
             quantidade=quantidade,
             descricao=f'Liberação de garantia: {descricao}' if descricao else f'Liberação de {quantidade} tokens da garantia',
-            ordem_id=ordem_id
+            ordem_id=ordem_id,
+            codigo_unico=str(uuid.uuid4()).replace('-', '')
         )
         db.session.add(transacao)
         # Note: commit is handled by caller
@@ -196,13 +204,14 @@ class User(db.Model):
         # Remove tokens from guarantee (they're gone)
         carteira.saldo_garantia -= Decimal(str(quantidade))
         
-        # Log the transaction
+        # Log the transaction with unique tracking code
         transacao = TransacaoToken(
             user_id=self.id,
             tipo='debito',
             quantidade=quantidade,
             descricao=f'Débito de garantia: {descricao}' if descricao else f'Débito de {quantidade} tokens da garantia',
-            ordem_id=ordem_id
+            ordem_id=ordem_id,
+            codigo_unico=str(uuid.uuid4()).replace('-', '')
         )
         db.session.add(transacao)
         # Note: commit is handled by caller
@@ -396,10 +405,18 @@ class TransacaoToken(db.Model):
     descricao = db.Column(db.Text)
     ordem_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=True)  # Link to service order if applicable
     admin_id = db.Column(db.Integer, db.ForeignKey('admin_users.id'), nullable=True)  # Admin who created the tokens
+    
+    # Campos para rastreamento único de tokens
+    codigo_unico = db.Column(db.String(64), unique=True, nullable=False, default=lambda: str(uuid.uuid4()).replace('-', ''))  # Código único para cada transação
+    origem_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)  # De onde os tokens vieram
+    transacao_origem_id = db.Column(db.Integer, db.ForeignKey('transacoes_tokens.id'), nullable=True)  # Transação que originou estes tokens
+    
     created_at = db.Column(db.DateTime, default=datetime.now)
     
     # Relationships
-    user = db.relationship('User', backref='transacoes_tokens')
+    user = db.relationship('User', foreign_keys=[user_id], backref='transacoes_tokens')
+    origem_user = db.relationship('User', foreign_keys=[origem_user_id])
+    transacao_origem = db.relationship('TransacaoToken', foreign_keys=[transacao_origem_id], remote_side=[id])
     ordem = db.relationship('OrdemServico', backref='transacoes_tokens')
     
     def __repr__(self):
