@@ -295,6 +295,9 @@
         
         // Form submissions with AJAX
         initializeAjaxForms();
+        
+        // Auto-refresh for dashboard data
+        initializeAutoRefresh();
     }
 
     function initializeOrderStatusUpdates() {
@@ -811,6 +814,99 @@
     
     // Make closeWelcomeModal globally available
     window.closeWelcomeModal = closeWelcomeModal;
+    
+    // === AUTO-REFRESH FUNCTIONALITY ===
+    function initializeAutoRefresh() {
+        const refreshInterval = 30000; // 30 segundos
+        
+        // Verificar se estamos em uma página que precisa de auto-refresh
+        const currentPath = window.location.pathname;
+        
+        if (currentPath.includes('/prestador') || currentPath.includes('/cliente') || currentPath.includes('/admin')) {
+            // Primeira atualização após 5 segundos
+            setTimeout(updateDashboardData, 5000);
+            
+            // Atualizações periódicas
+            setInterval(updateDashboardData, refreshInterval);
+            
+            console.log('Auto-refresh habilitado para:', currentPath);
+        }
+    }
+    
+    function updateDashboardData() {
+        const currentPath = window.location.pathname;
+        
+        if (currentPath.includes('/admin')) {
+            updateAdminStats();
+        } else {
+            updateUserData();
+        }
+    }
+    
+    function updateUserData() {
+        fetch('/api/user_data')
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    console.error('Erro ao buscar dados:', data.error);
+                    return;
+                }
+                
+                // Atualizar saldos
+                updateElement('.saldo-tokens', data.saldo_tokens.toFixed(2));
+                updateElement('.saldo-garantia', data.saldo_garantia.toFixed(2));
+                updateElement('.total-tokens', data.total_tokens.toFixed(2));
+                
+                // Atualizar estatísticas específicas por papel
+                if (data.role === 'prestador') {
+                    updateElement('.convites-aceitos', data.convites_aceitos);
+                } else {
+                    updateElement('.ordens-pendentes', data.pending_orders);
+                }
+                
+                console.log('Dados do usuário atualizados:', data.role);
+            })
+            .catch(error => {
+                console.error('Erro na atualização automática:', error);
+            });
+    }
+    
+    function updateAdminStats() {
+        fetch('/api/admin_stats')
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    console.error('Erro ao buscar stats admin:', data.error);
+                    return;
+                }
+                
+                // Atualizar estatísticas administrativas
+                updateElement('.total-users', data.total_users);
+                updateElement('.total-orders', data.total_orders);
+                updateElement('.total-transactions', data.total_transactions);
+                updateElement('.admin-tokens', data.admin_tokens.toFixed(2));
+                
+                console.log('Stats administrativas atualizadas');
+            })
+            .catch(error => {
+                console.error('Erro na atualização admin:', error);
+            });
+    }
+    
+    function updateElement(selector, value) {
+        const elements = document.querySelectorAll(selector);
+        elements.forEach(element => {
+            if (element.textContent !== value.toString()) {
+                element.textContent = value;
+                // Efeito visual de atualização
+                element.style.transition = 'color 0.3s ease';
+                element.style.color = '#28a745';
+                setTimeout(() => {
+                    element.style.color = '';
+                }, 1000);
+            }
+        });
+    }
 
     // === GLOBAL FUNCTIONS ===
     // Make some functions globally available
@@ -820,7 +916,8 @@
         hideLoading: hideLoading,
         formatCurrency: formatCurrency,
         formatDate: formatDate,
-        copyToClipboard: window.copyToClipboard
+        copyToClipboard: window.copyToClipboard,
+        updateDashboardData: updateDashboardData
     };
 
     // === ERROR HANDLING ===

@@ -2659,3 +2659,128 @@ def api_order_status(order_id):
         return jsonify({'status': ordem.status})
     
     return jsonify({'error': 'Order not found'}), 404
+
+# === NOVOS ENDPOINTS AJAX PARA AUTO-REFRESH ===
+
+@app.route('/api/user_data')
+@require_login
+def api_user_data():
+    """Endpoint AJAX para obter dados atualizados do usuário"""
+    user = SessionManager.get_current_user()
+    current_role = SessionManager.get_current_role()
+    
+    if not user:
+        return jsonify({'error': 'Usuário não encontrado'}), 404
+    
+    try:
+        # Dados básicos do usuário
+        saldo_tokens = user.get_saldo_tokens()
+        saldo_garantia = user.get_saldo_garantia()
+        total_tokens = saldo_tokens + saldo_garantia
+        
+        # Estatísticas baseadas no papel atual
+        if current_role == 'prestador':
+            # Dados específicos do prestador
+            orders = OrdemServico.query.filter_by(prestador_id=user.id).order_by(OrdemServico.created_at.desc()).limit(5).all()
+            convites_aceitos = ConvitePrestador.query.filter_by(prestador_cadastrado_id=user.id, status='usado', ordem_gerada_id=None).all()
+            
+            orders_data = []
+            for order in orders:
+                orders_data.append({
+                    'id': order.id,
+                    'descricao': order.descricao,
+                    'valor': float(order.valor),
+                    'status': order.status,
+                    'cliente_nome': order.cliente.nome if order.cliente else 'N/A',
+                    'created_at': order.created_at.strftime('%d/%m/%Y %H:%M')
+                })
+                
+            return jsonify({
+                'saldo_tokens': saldo_tokens,
+                'saldo_garantia': saldo_garantia,
+                'total_tokens': total_tokens,
+                'orders': orders_data,
+                'convites_aceitos': len(convites_aceitos),
+                'role': 'prestador'
+            })
+            
+        else:  # cliente
+            # Dados específicos do cliente
+            orders = OrdemServico.query.filter_by(cliente_id=user.id).order_by(OrdemServico.created_at.desc()).limit(5).all()
+            pending_orders = OrdemServico.query.filter(
+                OrdemServico.phone == user.phone,
+                OrdemServico.cliente_id.is_(None),
+                OrdemServico.status == 'pendente'
+            ).all()
+            
+            orders_data = []
+            for order in orders:
+                orders_data.append({
+                    'id': order.id,
+                    'descricao': order.descricao,
+                    'valor': float(order.valor),
+                    'status': order.status,
+                    'prestador_nome': order.prestador.nome if order.prestador else 'N/A',
+                    'created_at': order.created_at.strftime('%d/%m/%Y %H:%M')
+                })
+                
+            return jsonify({
+                'saldo_tokens': saldo_tokens,
+                'saldo_garantia': saldo_garantia,
+                'total_tokens': total_tokens,
+                'orders': orders_data,
+                'pending_orders': len(pending_orders),
+                'role': 'cliente'
+            })
+            
+    except Exception as e:
+        logging.error(f"Error fetching user data: {e}")
+        return jsonify({'error': 'Erro interno do servidor'}), 500
+
+@app.route('/api/admin_stats')
+def api_admin_stats():
+    """Endpoint AJAX para obter estatísticas administrativas atualizadas"""
+    # Verificar se é admin
+    if 'admin_id' not in session:
+        return jsonify({'error': 'Acesso negado'}), 401
+        
+    try:
+        # Estatísticas gerais
+        total_users = User.query.count()
+        total_orders = OrdemServico.query.count()
+        total_transactions = TransacaoToken.query.count()
+        
+        # Estatísticas de tokens
+        admin = AdminUser.query.filter_by(papel='admin').first()
+        admin_tokens = 0
+        if admin:
+            admin_user = User.query.filter_by(email=admin.email).first()
+            if admin_user:
+                admin_tokens = admin_user.get_saldo_tokens()
+        
+        # Ordens recentes
+        recent_orders = OrdemServico.query.order_by(OrdemServico.created_at.desc()).limit(10).all()
+        orders_data = []
+        
+        for order in recent_orders:
+            orders_data.append({
+                'id': order.id,
+                'descricao': order.descricao[:30] + '...' if len(order.descricao) > 30 else order.descricao,
+                'valor': float(order.valor),
+                'status': order.status,
+                'prestador_nome': order.prestador.nome if order.prestador else 'N/A',
+                'cliente_nome': order.cliente.nome if order.cliente else 'Pendente',
+                'created_at': order.created_at.strftime('%d/%m/%Y %H:%M')
+            })
+        
+        return jsonify({
+            'total_users': total_users,
+            'total_orders': total_orders,
+            'total_transactions': total_transactions,
+            'admin_tokens': admin_tokens,
+            'recent_orders': orders_data
+        })
+        
+    except Exception as e:
+        logging.error(f"Error fetching admin stats: {e}")
+        return jsonify({'error': 'Erro interno do servidor'}), 500
