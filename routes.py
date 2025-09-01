@@ -1429,15 +1429,12 @@ def confirmar_servico():
                     ordem.id
                 )
         
-        # 5. Liberar tokens de garantia do prestador (que foram bloqueados para penalidades)
-        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-        valor_taxa_desistencia = valor_servico * taxa_desistencia
-        tokens_garantia_prestador = max(valor_taxa_desistencia, valor_taxa_servico)
+        # 5. Liberar TODOS os tokens de garantia do prestador (que foram bloqueados para penalidades)
+        saldo_garantia_prestador = prestador.get_saldo_garantia()
         
-        if prestador.get_saldo_garantia() >= tokens_garantia_prestador:
+        if saldo_garantia_prestador > 0:
             prestador.release_tokens_guarantee(
-                tokens_garantia_prestador,
+                saldo_garantia_prestador,
                 f'Liberação de garantia após confirmação - OS #{ordem.id}',
                 ordem.id
             )
@@ -2708,7 +2705,7 @@ def api_user_data():
             # Dados específicos do cliente
             orders = OrdemServico.query.filter_by(cliente_id=user.id).order_by(OrdemServico.created_at.desc()).limit(5).all()
             pending_orders = OrdemServico.query.filter(
-                OrdemServico.phone == user.phone,
+                OrdemServico.cliente_phone == user.phone,
                 OrdemServico.cliente_id.is_(None),
                 OrdemServico.status == 'pendente'
             ).all()
