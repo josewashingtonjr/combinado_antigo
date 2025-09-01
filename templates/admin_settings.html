@@ -112,6 +112,64 @@
             </div>
         </div>
         
+        <!-- Current Blocking Percentage Display -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-warning text-white">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-shield-alt me-2"></i>Percentual Atual de Bloqueio
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-md-4">
+                                <div class="p-3 border rounded">
+                                    <h3 class="text-primary mb-2" id="current-transaction-rate">{{ "%.1f"|format(configs.taxa_transacao|float if configs.taxa_transacao else 3.5) }}%</h3>
+                                    <p class="mb-0 text-muted">Taxa de Transação</p>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="p-3 border rounded">
+                                    <h3 class="text-danger mb-2" id="current-penalty-rate">{{ "%.1f"|format(configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0) }}%</h3>
+                                    <p class="mb-0 text-muted">Taxa de Penalidade</p>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="p-3 border rounded bg-light">
+                                    <h3 class="text-success mb-2" id="current-blocking-rate">
+                                        {{ "%.1f"|format(
+                                            (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0)
+                                            if (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0) > 
+                                               (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
+                                            else (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
+                                        ) }}%
+                                    </h3>
+                                    <p class="mb-0 text-muted"><strong>Bloqueio de Garantia</strong></p>
+                                    <small class="text-muted">Maior valor entre as taxas</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-3 text-center">
+                            <div class="alert alert-info mb-0">
+                                <i class="fas fa-info-circle me-2"></i>
+                                <strong>Sistema atual:</strong> O sistema bloqueia 
+                                <span id="blocking-explanation">
+                                    {{ "%.1f"|format(
+                                        (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0)
+                                        if (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0) > 
+                                           (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
+                                        else (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
+                                    ) }}%
+                                </span>
+                                do valor de cada ordem como garantia do prestador (máximo entre taxa de transação e penalidade).
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- System Information -->
         <div class="row mb-4">
             <div class="col-12">
@@ -179,10 +237,83 @@
                     <li>Mudanças nas taxas afetarão apenas novos contratos</li>
                     <li>Contratos existentes manterão as taxas originais</li>
                     <li>A carteira da plataforma é onde serão depositadas as taxas de transação</li>
+                    <li>Alterações nos percentuais atualizam automaticamente todas as mensagens do sistema</li>
                     <li>Esta é uma versão de protótipo - funcionalidades de blockchain serão implementadas posteriormente</li>
                 </ul>
             </div>
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Get form inputs
+    const taxaTransacaoInput = document.getElementById('taxa_transacao');
+    const taxaPenalidadeInput = document.getElementById('taxa_penalidade_desistencia');
+    
+    // Update display function
+    function updateBlockingDisplay() {
+        const taxaTransacao = parseFloat(taxaTransacaoInput.value) || 3.5;
+        const taxaPenalidade = parseFloat(taxaPenalidadeInput.value) || 10.0;
+        const blockingRate = Math.max(taxaTransacao, taxaPenalidade);
+        
+        // Update current values display
+        document.getElementById('current-transaction-rate').textContent = taxaTransacao.toFixed(1) + '%';
+        document.getElementById('current-penalty-rate').textContent = taxaPenalidade.toFixed(1) + '%';
+        document.getElementById('current-blocking-rate').textContent = blockingRate.toFixed(1) + '%';
+        document.getElementById('blocking-explanation').textContent = blockingRate.toFixed(1) + '%';
+        
+        // Show notification about updated messages
+        showUpdateNotification();
+    }
+    
+    // Show notification function
+    function showUpdateNotification() {
+        // Remove existing notification
+        const existingNotification = document.getElementById('update-notification');
+        if (existingNotification) {
+            existingNotification.remove();
+        }
+        
+        // Create new notification
+        const notification = document.createElement('div');
+        notification.id = 'update-notification';
+        notification.className = 'alert alert-info alert-dismissible fade show mt-2';
+        notification.innerHTML = `
+            <i class="fas fa-sync-alt me-2"></i>
+            <strong>Atualização automática:</strong> Todas as mensagens do sistema foram atualizadas com os novos percentuais.
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        // Insert after the form
+        const form = document.querySelector('form');
+        form.parentNode.insertBefore(notification, form.nextSibling);
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.remove();
+            }
+        }, 5000);
+    }
+    
+    // Add event listeners
+    taxaTransacaoInput.addEventListener('input', updateBlockingDisplay);
+    taxaPenalidadeInput.addEventListener('input', updateBlockingDisplay);
+    
+    // Real-time preview for percentage changes
+    document.querySelectorAll('input[type="number"]').forEach(input => {
+        input.addEventListener('input', function() {
+            // Add visual feedback for changes
+            this.style.borderColor = '#28a745';
+            this.style.boxShadow = '0 0 0 0.2rem rgba(40, 167, 69, 0.25)';
+            
+            setTimeout(() => {
+                this.style.borderColor = '';
+                this.style.boxShadow = '';
+            }, 2000);
+        });
+    });
+});
+</script>
 {% endblock %}

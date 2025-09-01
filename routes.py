@@ -1749,7 +1749,12 @@ def admin_settings():
                         db.session.add(config)
             
             db.session.commit()
-            flash('Configurações atualizadas com sucesso!', 'success')
+            
+            # Invalidar cache das taxas para que as novas configurações sejam aplicadas
+            from services.tax_calculator import TaxCalculator
+            TaxCalculator.clear_cache()
+            
+            flash('Configurações atualizadas com sucesso! Todas as mensagens do sistema foram atualizadas automaticamente.', 'success')
         except Exception as e:
             db.session.rollback()
             flash('Erro ao atualizar configurações', 'error')
