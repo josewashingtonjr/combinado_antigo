@@ -1896,7 +1896,7 @@ def admin_auditoria():
             TransacaoToken.descricao,
             TransacaoToken.created_at,
             User.nome.label('usuario_nome')
-        ).join(User).filter(
+        ).join(User, TransacaoToken.user_id == User.id).filter(
             TransacaoToken.tipo.in_(['criacao_admin']),
             TransacaoToken.admin_id.is_not(None)
         ).order_by(TransacaoToken.created_at.desc()).all()
