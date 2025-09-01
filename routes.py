@@ -1804,6 +1804,115 @@ def admin_transacoes():
                          status_filtro=status_filtro,
                          busca=busca)
 
+@app.route('/admin/auditoria')
+@admin_required
+def admin_auditoria():
+    """Página de auditoria completa de tokens"""
+    
+    try:
+        # 1. Análise geral do sistema
+        total_criado = db.session.query(
+            db.func.sum(TransacaoToken.quantidade)
+        ).filter(
+            TransacaoToken.tipo.in_(['criacao_admin', 'credito']),
+            TransacaoToken.origem_user_id.is_(None),
+            TransacaoToken.admin_id.is_not(None)
+        ).scalar() or 0
+        
+        total_carteiras = db.session.query(
+            db.func.sum(CarteiraToken.saldo + CarteiraToken.saldo_garantia)
+        ).scalar() or 0
+        
+        diferenca_sistema = float(total_criado - total_carteiras)
+        
+        # 2. Análise por usuário
+        usuarios_analise = []
+        usuarios_com_tokens = db.session.query(User).join(CarteiraToken).filter(
+            (CarteiraToken.saldo > 0) | (CarteiraToken.saldo_garantia > 0)
+        ).all()
+        
+        for user in usuarios_com_tokens:
+            creditos = db.session.query(
+                db.func.sum(TransacaoToken.quantidade)
+            ).filter(
+                TransacaoToken.user_id == user.id,
+                TransacaoToken.tipo == 'credito'
+            ).scalar() or 0
+            
+            debitos = db.session.query(
+                db.func.sum(TransacaoToken.quantidade)
+            ).filter(
+                TransacaoToken.user_id == user.id,
+                TransacaoToken.tipo == 'debito'
+            ).scalar() or 0
+            
+            saldo_calculado = float(creditos - debitos)
+            saldo_real = float(user.carteira_token.saldo + user.carteira_token.saldo_garantia)
+            diferenca = saldo_real - saldo_calculado
+            
+            usuarios_analise.append({
+                'user': user,
+                'creditos': float(creditos),
+                'debitos': float(debitos),
+                'saldo_calculado': saldo_calculado,
+                'saldo_real': saldo_real,
+                'diferenca': diferenca,
+                'status': 'OK' if abs(diferenca) < 0.01 else 'INCONSISTÊNCIA'
+            })
+        
+        # 3. Análise de taxas do sistema
+        taxas_recebidas = db.session.query(
+            db.func.sum(TransacaoToken.quantidade)
+        ).filter(
+            TransacaoToken.descricao.like('%taxa%'),
+            TransacaoToken.tipo == 'credito'
+        ).scalar() or 0
+        
+        taxas_pagas = db.session.query(
+            db.func.sum(TransacaoToken.quantidade)
+        ).filter(
+            TransacaoToken.descricao.like('%taxa%'),
+            TransacaoToken.tipo == 'debito'
+        ).scalar() or 0
+        
+        # 4. Últimas transações com problemas potenciais
+        transacoes_suspeitas = TransacaoToken.query.filter(
+            TransacaoToken.origem_user_id.is_(None),
+            TransacaoToken.admin_id.is_(None),
+            TransacaoToken.tipo == 'credito'
+        ).order_by(TransacaoToken.created_at.desc()).limit(10).all()
+        
+        # 5. Rastreamento de tokens criados
+        tokens_origem = db.session.query(
+            TransacaoToken.codigo_unico,
+            TransacaoToken.quantidade,
+            TransacaoToken.descricao,
+            TransacaoToken.created_at,
+            User.nome.label('usuario_nome')
+        ).join(User).filter(
+            TransacaoToken.tipo.in_(['criacao_admin']),
+            TransacaoToken.admin_id.is_not(None)
+        ).order_by(TransacaoToken.created_at.desc()).all()
+        
+        context = {
+            'total_criado': float(total_criado),
+            'total_carteiras': float(total_carteiras),
+            'diferenca_sistema': diferenca_sistema,
+            'usuarios_analise': usuarios_analise,
+            'taxas_recebidas': float(taxas_recebidas),
+            'taxas_pagas': float(taxas_pagas),
+            'diferenca_taxas': float(taxas_pagas - taxas_recebidas),
+            'transacoes_suspeitas': transacoes_suspeitas,
+            'tokens_origem': tokens_origem
+        }
+        
+        return render_template('admin_auditoria.html', **context)
+        
+    except Exception as e:
+        logging.error(f"Error in admin_auditoria: {e}")
+        flash('Erro ao carregar auditoria', 'error')
+        return redirect(url_for('admin_dashboard'))
+
 @app.route('/admin/settings', methods=['GET', 'POST'])
 @admin_required
 def admin_settings():

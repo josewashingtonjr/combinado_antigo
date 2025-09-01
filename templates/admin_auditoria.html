@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+
+{% block title %}Auditoria de Tokens - Combinado{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2><i class="fas fa-search-dollar me-2"></i>Auditoria de Tokens</h2>
+            <p class="text-muted">Rastreamento completo e análise de integridade do sistema</p>
+        </div>
+    </div>
+
+    <!-- Resumo Geral -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h5><i class="fas fa-coins me-2"></i>Tokens Criados</h5>
+                    <h3>{{ "{:,.2f}".format(total_criado) }} TC</h3>
+                    <small>Total criado pelo sistema</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h5><i class="fas fa-wallet me-2"></i>Em Carteiras</h5>
+                    <h3>{{ "{:,.2f}".format(total_carteiras) }} TC</h3>
+                    <small>Total em carteiras de usuários</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card {% if diferenca_sistema == 0 %}bg-success{% else %}bg-warning{% endif %} text-white">
+                <div class="card-body">
+                    <h5><i class="fas fa-balance-scale me-2"></i>Diferença</h5>
+                    <h3>{{ "{:,.2f}".format(diferenca_sistema) }} TC</h3>
+                    <small>{% if diferenca_sistema == 0 %}Sistema íntegro{% else %}Requer investigação{% endif %}</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <h5><i class="fas fa-percent me-2"></i>Diferença Taxas</h5>
+                    <h3>{{ "{:,.2f}".format(diferenca_taxas) }} TC</h3>
+                    <small>Taxas pagas - recebidas</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Análise por Usuário -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-users me-2"></i>Análise por Usuário</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Usuário</th>
+                                    <th>Papel</th>
+                                    <th class="text-end">Créditos</th>
+                                    <th class="text-end">Débitos</th>
+                                    <th class="text-end">Saldo Calculado</th>
+                                    <th class="text-end">Saldo Real</th>
+                                    <th class="text-end">Diferença</th>
+                                    <th class="text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for analise in usuarios_analise %}
+                                <tr class="{% if analise.status == 'INCONSISTÊNCIA' %}table-warning{% endif %}">
+                                    <td>
+                                        <strong>{{ analise.user.nome }}</strong>
+                                        <br><small class="text-muted">ID: {{ analise.user.id }}</small>
+                                    </td>
+                                    <td>
+                                        {% if analise.user.is_admin() %}
+                                            <span class="badge bg-danger">Admin</span>
+                                        {% elif analise.user.is_prestador() %}
+                                            <span class="badge bg-primary">Prestador</span>
+                                        {% elif analise.user.is_cliente() %}
+                                            <span class="badge bg-success">Cliente</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Indefinido</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end text-success">{{ "{:,.2f}".format(analise.creditos) }} TC</td>
+                                    <td class="text-end text-danger">{{ "{:,.2f}".format(analise.debitos) }} TC</td>
+                                    <td class="text-end">{{ "{:,.2f}".format(analise.saldo_calculado) }} TC</td>
+                                    <td class="text-end"><strong>{{ "{:,.2f}".format(analise.saldo_real) }} TC</strong></td>
+                                    <td class="text-end {% if analise.diferenca != 0 %}text-warning{% endif %}">
+                                        {{ "{:,.2f}".format(analise.diferenca) }} TC
+                                    </td>
+                                    <td class="text-center">
+                                        {% if analise.status == 'OK' %}
+                                            <span class="badge bg-success">✓ OK</span>
+                                        {% else %}
+                                            <span class="badge bg-warning">⚠ {{ analise.status }}</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tokens Originais -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-history me-2"></i>Tokens Criados Originalmente</h5>
+                </div>
+                <div class="card-body">
+                    {% if tokens_origem %}
+                        {% for token in tokens_origem %}
+                        <div class="border-bottom pb-2 mb-2">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <strong>{{ "{:,.2f}".format(token.quantidade) }} TC</strong>
+                                    <br><small class="text-muted">{{ token.descricao }}</small>
+                                </div>
+                                <div class="text-end">
+                                    <small class="text-muted">{{ token.created_at.strftime('%d/%m/%Y %H:%M') }}</small>
+                                    <br><code style="font-size: 10px;">{{ token.codigo_unico[:12] }}...</code>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">Nenhum token criado encontrado.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-exclamation-triangle me-2"></i>Transações Suspeitas</h5>
+                </div>
+                <div class="card-body">
+                    {% if transacoes_suspeitas %}
+                        {% for transacao in transacoes_suspeitas %}
+                        <div class="alert alert-warning p-2 mb-2">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <strong>{{ "{:,.2f}".format(transacao.quantidade) }} TC</strong>
+                                    <br><small>{{ transacao.descricao }}</small>
+                                </div>
+                                <div class="text-end">
+                                    <small>{{ transacao.created_at.strftime('%d/%m/%Y %H:%M') }}</small>
+                                    <br><code style="font-size: 10px;">{{ transacao.codigo_unico[:12] }}...</code>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="alert alert-success">
+                            <i class="fas fa-check-circle me-2"></i>
+                            Nenhuma transação suspeita encontrada!
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Análise de Taxas -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-receipt me-2"></i>Análise de Taxas do Sistema</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="text-center p-3 border rounded">
+                                <h4 class="text-success">{{ "{:,.2f}".format(taxas_recebidas) }} TC</h4>
+                                <p class="mb-0">Taxas Recebidas pelo Admin</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center p-3 border rounded">
+                                <h4 class="text-danger">{{ "{:,.2f}".format(taxas_pagas) }} TC</h4>
+                                <p class="mb-0">Taxas Pagas pelos Usuários</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center p-3 border rounded {% if diferenca_taxas == 0 %}bg-light-success{% else %}bg-light-warning{% endif %}">
+                                <h4 class="{% if diferenca_taxas == 0 %}text-success{% else %}text-warning{% endif %}">{{ "{:,.2f}".format(diferenca_taxas) }} TC</h4>
+                                <p class="mb-0">
+                                    {% if diferenca_taxas == 0 %}
+                                        Taxas Balanceadas ✓
+                                    {% elif diferenca_taxas > 0 %}
+                                        Taxas "perdidas" ⚠
+                                    {% else %}
+                                        Taxas em excesso ⚠
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ações de Correção -->
+    {% if diferenca_sistema != 0 or diferenca_taxas != 0 %}
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-warning">
+                <div class="card-header bg-warning text-dark">
+                    <h5><i class="fas fa-tools me-2"></i>Ações de Correção Sugeridas</h5>
+                </div>
+                <div class="card-body">
+                    {% if diferenca_sistema != 0 %}
+                    <div class="alert alert-warning">
+                        <h6><i class="fas fa-exclamation-triangle me-2"></i>Diferença no Sistema: {{ "{:,.2f}".format(diferenca_sistema) }} TC</h6>
+                        <p class="mb-2">Existe uma discrepância entre tokens criados e tokens em carteiras.</p>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-warning btn-sm" onclick="alert('Funcionalidade em desenvolvimento')">
+                                <i class="fas fa-sync me-1"></i>Recalcular Saldos
+                            </button>
+                            <button class="btn btn-info btn-sm" onclick="alert('Funcionalidade em desenvolvimento')">
+                                <i class="fas fa-file-export me-1"></i>Exportar Relatório
+                            </button>
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    {% if diferenca_taxas != 0 %}
+                    <div class="alert alert-info">
+                        <h6><i class="fas fa-percent me-2"></i>Diferença em Taxas: {{ "{:,.2f}".format(diferenca_taxas) }} TC</h6>
+                        <p class="mb-2">
+                            {% if diferenca_taxas > 0 %}
+                            Estas taxas foram pagas pelos usuários mas não creditadas ao admin.
+                            {% else %}
+                            O admin recebeu mais taxas do que foi pago pelos usuários.
+                            {% endif %}
+                        </p>
+                        {% if diferenca_taxas > 0 %}
+                        <button class="btn btn-success btn-sm" onclick="alert('Funcionalidade em desenvolvimento')">
+                            <i class="fas fa-plus me-1"></i>Creditar Taxas ao Admin
+                        </button>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.bg-light-success {
+    background-color: #d1edff !important;
+}
+.bg-light-warning {
+    background-color: #fff3cd !important;
+}
+</style>
+{% endblock %}
