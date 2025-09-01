@@ -2503,7 +2503,7 @@ def comprar_tokens():
     """Página de compra de tokens"""
     
     user = User.query.get(session['user_id'])
-    current_role = session.get('current_role', user.user_type)
+    current_role = SessionManager.get_current_role()
     
     # Get query parameters for redirect after purchase
     return_to = request.args.get('return_to')
@@ -2530,7 +2530,7 @@ def buy_tokens():
     
     # Anyone can buy tokens - both clients and service providers need them
     user = User.query.get(session['user_id'])
-    current_role = session.get('current_role', user.user_type)
+    current_role = SessionManager.get_current_role()
     
     user_id = session['user_id']
     token_amount = request.form.get('token_amount')
