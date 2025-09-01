@@ -83,7 +83,7 @@
                             <div class="step-number">1</div>
                             <div class="step-content">
                                 <strong>Pagamento Seguro:</strong>
-                                <p class="mb-0">Ao aceitar, você autoriza a compra automática de <strong>{{ "%.2f"|format(ordem.valor) }} Tokens Combinado</strong> (1 Token = R$ 1,00) que ficarão bloqueados como garantia de pagamento.</p>
+                                <p class="mb-0">Ao aceitar, <strong>{{ "%.2f"|format(ordem.valor) }} Tokens Combinado</strong> (1 Token = R$ 1,00) do seu saldo ficarão bloqueados como garantia de pagamento.</p>
                             </div>
                         </div>
                         
@@ -129,7 +129,7 @@
                     <form method="post" action="{{ url_for('process_order_acceptance') }}">
                         {% if saldo_suficiente %}
                             <button type="submit" class="btn btn-success btn-lg w-100" onclick="return confirm('Confirma que deseja aceitar esta ordem? Serão bloqueados {{ ordem.valor|round(2) }} tokens do seu saldo como garantia de pagamento.')">
-                                <i class="fas fa-check-circle me-2"></i>Aceitar e Bloquear Pagamento
+                                <i class="fas fa-check-circle me-2"></i>Aceitar Ordem
                             </button>
                         {% else %}
                             <button type="button" class="btn btn-secondary btn-lg w-100" disabled title="Saldo insuficiente de tokens">
@@ -162,7 +162,7 @@
                                 Você precisa de <strong>{{ "%.2f"|format(ordem.valor|float - cliente.get_saldo_tokens()) }} tokens</strong> adicionais para aceitar esta ordem.
                             </p>
                             <a href="{{ url_for('comprar_tokens', return_to='order_acceptance', link_id=ordem.link_id) }}" class="btn btn-warning btn-lg">
-                                <i class="fas fa-shopping-cart me-2"></i>Comprar Tokens
+                                <i class="fas fa-plus-circle me-2"></i>Adquirir Tokens
                             </a>
                         </div>
                     </div>
