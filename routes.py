@@ -496,16 +496,24 @@ def gerar_ordem_convite(convite_id):
     valor_servico = float(convite.valor_estimado)
     
     try:
-        # Calcular tokens de garantia necessários (igual à ordem normal)
-        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-        taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+        # Calcular tokens de garantia necessários usando nova configuração
+        taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
         
-        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-        taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
-        
-        valor_taxa_desistencia = valor_servico * taxa_desistencia
-        valor_taxa_servico = valor_servico * taxa_servico
-        tokens_garantia_necessarios = max(valor_taxa_desistencia, valor_taxa_servico)
+        if taxa_bloqueio_config and taxa_bloqueio_config.valor:
+            # Use specific guarantee blocking rate
+            taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
+            tokens_garantia_necessarios = valor_servico * taxa_bloqueio
+        else:
+            # Fallback to old calculation method
+            taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+            taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+            
+            taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+            taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
+            
+            valor_taxa_desistencia = valor_servico * taxa_desistencia
+            valor_taxa_servico = valor_servico * taxa_servico
+            tokens_garantia_necessarios = max(valor_taxa_desistencia, valor_taxa_servico)
         
         # Verificar se prestador tem tokens suficientes para garantia
         if not user.has_sufficient_tokens(tokens_garantia_necessarios):
@@ -807,17 +815,24 @@ def criar_os():
             # Get prestador info first
             prestador = User.query.get(prestador_id)
             
-            # Calculate guarantee tokens needed (desistência + taxa de serviço)
-            taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-            taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+            # Calculate guarantee tokens needed using new configuration
+            taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
             
-            taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-            taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
-            
-            # Calculate maximum possible fees (worst case scenario)
-            valor_taxa_desistencia = valor_servico * taxa_desistencia
-            valor_taxa_servico = valor_servico * taxa_servico
-            tokens_garantia_necessarios = max(valor_taxa_desistencia, valor_taxa_servico)  # Block the higher amount
+            if taxa_bloqueio_config and taxa_bloqueio_config.valor:
+                # Use specific guarantee blocking rate
+                taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
+                tokens_garantia_necessarios = valor_servico * taxa_bloqueio
+            else:
+                # Fallback to old calculation method
+                taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+                taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+                
+                taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+                taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
+                
+                valor_taxa_desistencia = valor_servico * taxa_desistencia
+                valor_taxa_servico = valor_servico * taxa_servico
+                tokens_garantia_necessarios = max(valor_taxa_desistencia, valor_taxa_servico)
             
             # Check if prestador has sufficient tokens for guarantee
             if not prestador.has_sufficient_tokens(tokens_garantia_necessarios):
@@ -949,16 +964,29 @@ def excluir_os():
     try:
         prestador = User.query.get(session['user_id'])
         
-        # Calculate guarantee tokens and penalty
+        # Calculate guarantee tokens and penalty using new configuration
+        taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
+        
+        if taxa_bloqueio_config and taxa_bloqueio_config.valor:
+            # Use specific guarantee blocking rate
+            taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
+            tokens_garantia_bloqueados = float(ordem.valor) * taxa_bloqueio
+        else:
+            # Fallback to old calculation method
+            taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+            taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+            
+            taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+            taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
+            
+            valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
+            valor_taxa_servico = float(ordem.valor) * taxa_servico
+            tokens_garantia_bloqueados = max(valor_taxa_desistencia, valor_taxa_servico)
+        
+        # Always calculate penalty fee for comparison
         taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-        taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
-        
         taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-        taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
-        
         valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
-        valor_taxa_servico = float(ordem.valor) * taxa_servico
-        tokens_garantia_bloqueados = max(valor_taxa_desistencia, valor_taxa_servico)
         
         # Check if client has accepted the order
         if ordem.status == 'pendente':
@@ -1734,7 +1762,7 @@ def admin_settings():
         # Update configurations
         config_keys = [
             'taxa_transacao', 'taxa_penalidade_desistencia', 
-            'taxa_contestacao', 'carteira_plataforma', 'mensagem_cliente'
+            'taxa_contestacao', 'taxa_bloqueio_garantia', 'carteira_plataforma', 'mensagem_cliente'
         ]
         
         try:
@@ -1764,7 +1792,7 @@ def admin_settings():
     configs = {}
     config_keys = [
         'taxa_transacao', 'taxa_penalidade_desistencia', 
-        'taxa_contestacao', 'carteira_plataforma', 'mensagem_cliente'
+        'taxa_contestacao', 'taxa_bloqueio_garantia', 'carteira_plataforma', 'mensagem_cliente'
     ]
     
     for key in config_keys:

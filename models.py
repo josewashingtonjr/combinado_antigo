@@ -119,19 +119,27 @@ class User(db.Model):
         if ordem.cliente_id == self.id:
             return float(ordem.valor)
         
-        # For SERVICE PROVIDERS: blocked amount is based on penalty/service fees
+        # For SERVICE PROVIDERS: blocked amount is based on guarantee blocking rate
         elif ordem.prestador_id == self.id:
-            # Get rates from configuration
-            taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-            taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+            # Get guarantee blocking rate from configuration
+            taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
             
-            taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-            taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
-            
-            # Calculate the blocked amount (penalty/service fee guarantee)
-            valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
-            valor_taxa_servico = float(ordem.valor) * taxa_servico
-            return max(valor_taxa_desistencia, valor_taxa_servico)
+            if taxa_bloqueio_config and taxa_bloqueio_config.valor:
+                # Use specific guarantee blocking rate
+                taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
+                return float(ordem.valor) * taxa_bloqueio
+            else:
+                # Fallback to old calculation method (max between penalty and service fee)
+                taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+                taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+                
+                taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
+                taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
+                
+                # Calculate the blocked amount (penalty/service fee guarantee)
+                valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
+                valor_taxa_servico = float(ordem.valor) * taxa_servico
+                return max(valor_taxa_desistencia, valor_taxa_servico)
         
         return 0.0
     

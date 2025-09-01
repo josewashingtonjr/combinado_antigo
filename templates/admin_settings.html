@@ -56,7 +56,7 @@
                             </small>
                         </div>
                         
-                        <div class="mb-0">
+                        <div class="mb-3">
                             <label for="taxa_contestacao" class="form-label">
                                 <i class="fas fa-gavel me-2"></i>Taxa de Contestação (%)
                             </label>
@@ -68,6 +68,22 @@
                             </div>
                             <small class="form-text text-muted">
                                 Percentual cobrado da parte que perder a contestação
+                            </small>
+                        </div>
+                        
+                        <div class="mb-0">
+                            <label for="taxa_bloqueio_garantia" class="form-label">
+                                <i class="fas fa-shield-alt me-2"></i>Taxa de Bloqueio de Garantia do Prestador (%)
+                            </label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="taxa_bloqueio_garantia" 
+                                       name="taxa_bloqueio_garantia" step="0.1" min="0" max="100"
+                                       value="{{ configs.taxa_bloqueio_garantia or '10.0' }}">
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <small class="form-text text-muted">
+                                <strong>Percentual específico bloqueado do valor de cada ordem como garantia do prestador</strong><br>
+                                <em>Substitui o cálculo automático baseado no máximo entre taxa de transação e penalidade</em>
                             </small>
                         </div>
                     </div>
@@ -138,15 +154,25 @@
                             <div class="col-md-4">
                                 <div class="p-3 border rounded bg-light">
                                     <h3 class="text-success mb-2" id="current-blocking-rate">
-                                        {{ "%.1f"|format(
-                                            (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0)
-                                            if (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0) > 
-                                               (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
-                                            else (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
-                                        ) }}%
+                                        {% if configs.taxa_bloqueio_garantia %}
+                                            {{ "%.1f"|format(configs.taxa_bloqueio_garantia|float) }}%
+                                        {% else %}
+                                            {{ "%.1f"|format(
+                                                (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0)
+                                                if (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0) > 
+                                                   (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
+                                                else (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
+                                            ) }}%
+                                        {% endif %}
                                     </h3>
                                     <p class="mb-0 text-muted"><strong>Bloqueio de Garantia</strong></p>
-                                    <small class="text-muted">Maior valor entre as taxas</small>
+                                    <small class="text-muted">
+                                        {% if configs.taxa_bloqueio_garantia %}
+                                            Taxa específica configurada
+                                        {% else %}
+                                            Maior valor entre as taxas
+                                        {% endif %}
+                                    </small>
                                 </div>
                             </div>
                         </div>
@@ -155,14 +181,23 @@
                                 <i class="fas fa-info-circle me-2"></i>
                                 <strong>Sistema atual:</strong> O sistema bloqueia 
                                 <span id="blocking-explanation">
-                                    {{ "%.1f"|format(
-                                        (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0)
-                                        if (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0) > 
-                                           (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
-                                        else (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
-                                    ) }}%
+                                    {% if configs.taxa_bloqueio_garantia %}
+                                        {{ "%.1f"|format(configs.taxa_bloqueio_garantia|float) }}%
+                                    {% else %}
+                                        {{ "%.1f"|format(
+                                            (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0)
+                                            if (configs.taxa_penalidade_desistencia|float if configs.taxa_penalidade_desistencia else 10.0) > 
+                                               (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
+                                            else (configs.taxa_transacao|float if configs.taxa_transacao else 3.5)
+                                        ) }}%
+                                    {% endif %}
                                 </span>
-                                do valor de cada ordem como garantia do prestador (máximo entre taxa de transação e penalidade).
+                                do valor de cada ordem como garantia do prestador 
+                                {% if configs.taxa_bloqueio_garantia %}
+                                    (taxa específica configurada).
+                                {% else %}
+                                    (máximo entre taxa de transação e penalidade).
+                                {% endif %}
                             </div>
                         </div>
                     </div>
@@ -255,7 +290,11 @@ document.addEventListener('DOMContentLoaded', function() {
     function updateBlockingDisplay() {
         const taxaTransacao = parseFloat(taxaTransacaoInput.value) || 3.5;
         const taxaPenalidade = parseFloat(taxaPenalidadeInput.value) || 10.0;
-        const blockingRate = Math.max(taxaTransacao, taxaPenalidade);
+        const taxaBloqueioInput = document.getElementById('taxa_bloqueio_garantia');
+        const taxaBloqueio = parseFloat(taxaBloqueioInput.value) || 0;
+        
+        // If guarantee blocking rate is set, use it; otherwise use max of transaction and penalty
+        const blockingRate = taxaBloqueio > 0 ? taxaBloqueio : Math.max(taxaTransacao, taxaPenalidade);
         
         // Update current values display
         document.getElementById('current-transaction-rate').textContent = taxaTransacao.toFixed(1) + '%';
@@ -300,6 +339,10 @@ document.addEventListener('DOMContentLoaded', function() {
     // Add event listeners
     taxaTransacaoInput.addEventListener('input', updateBlockingDisplay);
     taxaPenalidadeInput.addEventListener('input', updateBlockingDisplay);
+    const taxaBloqueioInput = document.getElementById('taxa_bloqueio_garantia');
+    if (taxaBloqueioInput) {
+        taxaBloqueioInput.addEventListener('input', updateBlockingDisplay);
+    }
     
     // Real-time preview for percentage changes
     document.querySelectorAll('input[type="number"]').forEach(input => {
