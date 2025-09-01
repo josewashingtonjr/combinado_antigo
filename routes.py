@@ -481,14 +481,21 @@ def gerar_ordem_convite(convite_id):
         return redirect(url_for('prestador'))
     
     try:
-        # Criar ordem de serviço
+        # Gerar link_id único para a ordem
+        import uuid
+        link_id = str(uuid.uuid4())[:8].upper()
+        
+        # Criar ordem de serviço com todos os campos necessários
         nova_ordem = OrdemServico(
             cliente_id=convite.cliente_id,
             prestador_id=user.id,
+            cliente_phone=convite.cliente.phone,  # Telefone do cliente que criou o convite
             descricao=convite.servico_solicitado,
             valor=valor_servico,
             data_agendada=convite.data_agendada or datetime.now() + timedelta(days=7),
-            status='aguardando_prestador'
+            plataforma_envio='manual',  # Ordem gerada por convite
+            status='aguardando_prestador',
+            link_id=link_id
         )
         
         db.session.add(nova_ordem)
