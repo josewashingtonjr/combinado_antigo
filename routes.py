@@ -1847,7 +1847,14 @@ def admin_auditoria():
             ).scalar() or 0
             
             saldo_calculado = float(creditos - debitos)
-            saldo_real = float(user.carteira_token.saldo + user.carteira_token.saldo_garantia)
+            
+            # Obter carteira do usuário corretamente
+            carteira = CarteiraToken.query.filter_by(user_id=user.id).first()
+            if carteira:
+                saldo_real = float(carteira.saldo + carteira.saldo_garantia)
+            else:
+                saldo_real = 0.0
+            
             diferenca = saldo_real - saldo_calculado
             
             usuarios_analise.append({
