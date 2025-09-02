@@ -222,8 +222,8 @@ def admin_wallet_detail(wallet_address):
     
     # Buscar transações
     transactions = WalletTransaction.query.filter(
-        (WalletTransaction.from_wallet == wallet.wallet_address) |
-        (WalletTransaction.to_wallet == wallet.wallet_address)
+        (WalletTransaction.from_wallet_id == wallet.id) |
+        (WalletTransaction.to_wallet_id == wallet.id)
     ).order_by(WalletTransaction.created_at.desc()).limit(50).all()
     
     return render_template('admin/wallet_detail.html',
