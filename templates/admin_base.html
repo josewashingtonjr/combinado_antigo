@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Admin - Combinado{% endblock %}</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Admin CSS -->
+    <style>
+        :root {
+            --admin-primary: #2c3e50;
+            --admin-secondary: #34495e;
+            --admin-accent: #3498db;
+            --admin-success: #27ae60;
+            --admin-warning: #f39c12;
+            --admin-danger: #e74c3c;
+            --admin-sidebar-width: 280px;
+            --admin-header-height: 70px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+
+        /* Admin Header */
+        .admin-header {
+            background: var(--admin-primary);
+            color: white;
+            height: var(--admin-header-height);
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1030;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .admin-header .navbar-brand {
+            color: white !important;
+            font-weight: 700;
+            font-size: 1.5rem;
+        }
+
+        .admin-header .navbar-nav .nav-link {
+            color: rgba(255,255,255,0.8) !important;
+            transition: color 0.3s ease;
+        }
+
+        .admin-header .navbar-nav .nav-link:hover {
+            color: white !important;
+        }
+
+        /* Sidebar */
+        .admin-sidebar {
+            background: white;
+            width: var(--admin-sidebar-width);
+            height: calc(100vh - var(--admin-header-height));
+            position: fixed;
+            top: var(--admin-header-height);
+            left: 0;
+            z-index: 1020;
+            overflow-y: auto;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            border-right: 1px solid #e9ecef;
+        }
+
+        .sidebar-section {
+            padding: 1.5rem 0;
+            border-bottom: 1px solid #f8f9fa;
+        }
+
+        .sidebar-section:last-child {
+            border-bottom: none;
+        }
+
+        .sidebar-title {
+            color: var(--admin-secondary);
+            font-size: 0.875rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 0 1.5rem 1rem;
+            margin: 0;
+        }
+
+        .sidebar-nav {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .sidebar-nav-item {
+            margin: 0;
+        }
+
+        .sidebar-nav-link {
+            display: flex;
+            align-items: center;
+            padding: 0.875rem 1.5rem;
+            color: var(--admin-secondary);
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+
+        .sidebar-nav-link:hover {
+            background: linear-gradient(90deg, rgba(52, 152, 219, 0.1) 0%, rgba(52, 152, 219, 0.05) 100%);
+            color: var(--admin-accent);
+            border-left-color: var(--admin-accent);
+            text-decoration: none;
+        }
+
+        .sidebar-nav-link.active {
+            background: linear-gradient(90deg, rgba(52, 152, 219, 0.15) 0%, rgba(52, 152, 219, 0.08) 100%);
+            color: var(--admin-accent);
+            border-left-color: var(--admin-accent);
+            font-weight: 600;
+        }
+
+        .sidebar-nav-icon {
+            width: 20px;
+            margin-right: 1rem;
+            text-align: center;
+        }
+
+        .sidebar-badge {
+            margin-left: auto;
+            font-size: 0.75rem;
+        }
+
+        /* Main Content */
+        .admin-content {
+            margin-left: var(--admin-sidebar-width);
+            margin-top: var(--admin-header-height);
+            padding: 2rem;
+            min-height: calc(100vh - var(--admin-header-height));
+        }
+
+        /* Cards */
+        .admin-card {
+            background: white;
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .admin-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+        }
+
+        .admin-card-header {
+            background: linear-gradient(135deg, var(--admin-primary) 0%, var(--admin-secondary) 100%);
+            color: white;
+            border: none;
+            border-radius: 12px 12px 0 0 !important;
+            padding: 1.25rem 1.5rem;
+        }
+
+        .admin-card-title {
+            margin: 0;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+        }
+
+        .admin-card-title i {
+            margin-right: 0.5rem;
+        }
+
+        /* Stats Cards */
+        .stats-card {
+            background: white;
+            border: none;
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stats-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+        }
+
+        .stats-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--admin-accent), var(--admin-success));
+        }
+
+        .stats-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .stats-value {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .stats-label {
+            color: #6c757d;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        /* Buttons */
+        .btn-admin {
+            border-radius: 8px;
+            font-weight: 500;
+            padding: 0.625rem 1.25rem;
+            transition: all 0.3s ease;
+            border: none;
+        }
+
+        .btn-admin-primary {
+            background: linear-gradient(135deg, var(--admin-accent) 0%, #2980b9 100%);
+            color: white;
+        }
+
+        .btn-admin-primary:hover {
+            background: linear-gradient(135deg, #2980b9 0%, var(--admin-accent) 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+        }
+
+        /* Responsive */
+        @media (max-width: 991.98px) {
+            .admin-sidebar {
+                transform: translateX(-100%);
+                transition: transform 0.3s ease;
+            }
+            
+            .admin-sidebar.show {
+                transform: translateX(0);
+            }
+            
+            .admin-content {
+                margin-left: 0;
+            }
+        }
+
+        /* Page Title */
+        .page-title {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .page-title h1 {
+            margin: 0;
+            color: var(--admin-primary);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+        }
+
+        .page-title h1 i {
+            margin-right: 1rem;
+            color: var(--admin-accent);
+        }
+
+        .page-subtitle {
+            color: #6c757d;
+            margin: 0.5rem 0 0 0;
+        }
+
+        /* Table Styles */
+        .admin-table {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+
+        .admin-table .table {
+            margin: 0;
+        }
+
+        .admin-table .table thead th {
+            background: #f8f9fa;
+            border: none;
+            font-weight: 600;
+            color: var(--admin-secondary);
+            padding: 1rem;
+        }
+
+        .admin-table .table tbody td {
+            padding: 1rem;
+            border-color: #f8f9fa;
+        }
+    </style>
+</head>
+<body>
+    <!-- Admin Header -->
+    <header class="admin-header">
+        <nav class="navbar navbar-expand-lg h-100">
+            <div class="container-fluid">
+                <button class="btn btn-outline-light d-lg-none me-3" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminSidebar">
+                    <i class="fas fa-bars"></i>
+                </button>
+                
+                <a class="navbar-brand" href="{{ url_for('admin_dashboard') }}">
+                    <i class="fas fa-shield-alt me-2"></i>Combinado Admin
+                </a>
+                
+                <div class="navbar-nav ms-auto">
+                    <div class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-user-circle me-2"></i>
+                            {{ session.admin_nome or 'Admin' }}
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="{{ url_for('admin_settings') }}">
+                                <i class="fas fa-cog me-2"></i>Configurações
+                            </a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ url_for('index') }}">
+                                <i class="fas fa-home me-2"></i>Ir para Site
+                            </a></li>
+                            <li><a class="dropdown-item" href="{{ url_for('admin_logout') }}">
+                                <i class="fas fa-sign-out-alt me-2"></i>Sair
+                            </a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Admin Sidebar -->
+    <aside class="admin-sidebar offcanvas-lg offcanvas-start" id="adminSidebar">
+        <!-- Dashboard -->
+        <div class="sidebar-section">
+            <h6 class="sidebar-title">Dashboard</h6>
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item">
+                    <a href="{{ url_for('admin_dashboard') }}" class="sidebar-nav-link {% if request.endpoint == 'admin_dashboard' %}active{% endif %}">
+                        <i class="fas fa-tachometer-alt sidebar-nav-icon"></i>
+                        Visão Geral
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Gestão de Usuários -->
+        <div class="sidebar-section">
+            <h6 class="sidebar-title">Usuários</h6>
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item">
+                    <a href="{{ url_for('admin_users') }}" class="sidebar-nav-link {% if request.endpoint == 'admin_users' %}active{% endif %}">
+                        <i class="fas fa-users sidebar-nav-icon"></i>
+                        Gerenciar Usuários
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Sistema Financeiro -->
+        <div class="sidebar-section">
+            <h6 class="sidebar-title">Sistema Financeiro</h6>
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item">
+                    <a href="{{ url_for('admin_wallets') }}" class="sidebar-nav-link {% if request.endpoint == 'admin_wallets' %}active{% endif %}">
+                        <i class="fas fa-wallet sidebar-nav-icon"></i>
+                        Carteiras Digitais
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="{{ url_for('admin_tokens') }}" class="sidebar-nav-link {% if request.endpoint == 'admin_tokens' %}active{% endif %}">
+                        <i class="fas fa-coins sidebar-nav-icon"></i>
+                        Gestão de Tokens
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="{{ url_for('admin_escrow_management') }}" class="sidebar-nav-link {% if request.endpoint == 'admin_escrow_management' %}active{% endif %}">
+                        <i class="fas fa-lock sidebar-nav-icon"></i>
+                        Escrows & Garantias
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="{{ url_for('admin_auditoria') }}" class="sidebar-nav-link {% if request.endpoint == 'admin_auditoria' %}active{% endif %}">
+                        <i class="fas fa-search-dollar sidebar-nav-icon"></i>
+                        Auditoria Financeira
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Ordens e Disputas -->
+        <div class="sidebar-section">
+            <h6 class="sidebar-title">Operações</h6>
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item">
+                    <a href="{{ url_for('admin_disputas') }}" class="sidebar-nav-link {% if request.endpoint == 'admin_disputas' %}active{% endif %}">
+                        <i class="fas fa-gavel sidebar-nav-icon"></i>
+                        Disputas & Mediação
+                        {% if contestacoes_pendentes and contestacoes_pendentes > 0 %}
+                            <span class="badge bg-danger sidebar-badge">{{ contestacoes_pendentes }}</span>
+                        {% endif %}
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Sistema -->
+        <div class="sidebar-section">
+            <h6 class="sidebar-title">Sistema</h6>
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item">
+                    <a href="{{ url_for('admin_configuracoes') }}" class="sidebar-nav-link {% if request.endpoint == 'admin_configuracoes' %}active{% endif %}">
+                        <i class="fas fa-cogs sidebar-nav-icon"></i>
+                        Configurações
+                    </a>
+                </li>
+                <li class="sidebar-nav-item">
+                    <a href="{{ url_for('admin_logs_rebalanceamento') }}" class="sidebar-nav-link {% if request.endpoint == 'admin_logs_rebalanceamento' %}active{% endif %}">
+                        <i class="fas fa-file-alt sidebar-nav-icon"></i>
+                        Logs do Sistema
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="admin-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Custom Admin JS -->
+    <script>
+        // Auto-hide sidebar on mobile after navigation
+        document.addEventListener('DOMContentLoaded', function() {
+            const sidebarLinks = document.querySelectorAll('.sidebar-nav-link');
+            const sidebar = document.getElementById('adminSidebar');
+            
+            sidebarLinks.forEach(link => {
+                link.addEventListener('click', function() {
+                    if (window.innerWidth < 992) {
+                        const bsOffcanvas = bootstrap.Offcanvas.getInstance(sidebar);
+                        if (bsOffcanvas) {
+                            bsOffcanvas.hide();
+                        }
+                    }
+                });
+            });
+        });
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

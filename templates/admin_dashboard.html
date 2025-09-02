@@ -1,83 +1,68 @@
-{% extends "base.html" %}
+{% extends "admin_base.html" %}
 
 {% block title %}Dashboard Administrativo - Combinado{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
-    <!-- Modern Admin Header -->
-    <div class="dashboard-header admin-header mb-4">
-        <div class="container">
-            <div class="row align-items-center">
-                <div class="col">
-                    <h1 class="dashboard-title mb-2">
-                        <i class="fas fa-user-shield me-3"></i>Dashboard Administrativo
-                    </h1>
-                    <p class="dashboard-subtitle mb-0">Painel de controle e monitoramento da plataforma</p>
-                </div>
-                <div class="col-auto">
-                    <span class="badge badge-admin">{{ session.admin_papel|title }}</span>
-                </div>
-            </div>
-        </div>
-    </div>
+<!-- Page Title -->
+<div class="page-title">
+    <h1>
+        <i class="fas fa-tachometer-alt"></i>Dashboard Administrativo
+    </h1>
+    <p class="page-subtitle">Painel de controle e monitoramento da plataforma Combinado</p>
+</div>
     
-    <!-- Statistics Cards -->
-    <div class="modern-cards-container">
-        <div class="modern-stat-card">
-            <div class="stat-icon-modern bg-primary">
+<!-- Statistics Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-3 col-md-6">
+        <div class="stats-card">
+            <div class="stats-icon text-primary">
                 <i class="fas fa-users"></i>
             </div>
-            <div class="stat-value">{{ stats.total_users }}</div>
-            <p class="stat-label">Total de Usuários</p>
-            <div class="stat-change positive">
-                <i class="fas fa-arrow-up"></i> Sistema ativo
-            </div>
-        </div>
-        
-        <div class="modern-stat-card">
-            <div class="stat-icon-modern bg-success">
-                <i class="fas fa-file-contract"></i>
-            </div>
-            <div class="stat-value">{{ stats.total_orders }}</div>
-            <p class="stat-label">Total de Ordens</p>
-            <div class="stat-change positive">
-                <i class="fas fa-chart-line"></i> Contratos
-            </div>
-        </div>
-        
-        <div class="modern-stat-card">
-            <div class="stat-icon-modern bg-info">
-                <i class="fas fa-clock"></i>
-            </div>
-            <div class="stat-value">{{ stats.active_orders }}</div>
-            <p class="stat-label">Ordens Ativas</p>
-            <div class="stat-change">
-                <i class="fas fa-sync-alt"></i> Em andamento
-            </div>
-        </div>
-        
-        <div class="modern-stat-card">
-            <div class="stat-icon-modern bg-warning">
-                <i class="fas fa-exclamation-triangle"></i>
-            </div>
-            <div class="stat-value">{{ stats.contestacoes_pendentes or 0 }}</div>
-            <p class="stat-label">Contestações Pendentes</p>
-            <div class="stat-change {{ 'negative' if (stats.contestacoes_pendentes or 0) > 0 else 'positive' }}">
-                <i class="fas fa-{{ 'alert' if (stats.contestacoes_pendentes or 0) > 0 else 'check' }}"></i> 
-                {{ 'Requer atenção' if (stats.contestacoes_pendentes or 0) > 0 else 'Tudo ok' }}
-            </div>
+            <div class="stats-value text-primary">{{ stats.total_users }}</div>
+            <div class="stats-label">Total de Usuários</div>
         </div>
     </div>
     
-    <!-- Gestão de Tokens e Contestações -->
-    <div class="row g-4 mb-5">
-        <div class="col-xl-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-transparent">
-                    <h5 class="card-title mb-0">
-                        <i class="fas fa-coins me-2 text-warning"></i>Gestão de Tokens
-                    </h5>
-                </div>
+    <div class="col-lg-3 col-md-6">
+        <div class="stats-card">
+            <div class="stats-icon text-success">
+                <i class="fas fa-file-contract"></i>
+            </div>
+            <div class="stats-value text-success">{{ stats.total_orders }}</div>
+            <div class="stats-label">Total de Ordens</div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6">
+        <div class="stats-card">
+            <div class="stats-icon text-info">
+                <i class="fas fa-clock"></i>
+            </div>
+            <div class="stats-value text-info">{{ stats.active_orders }}</div>
+            <div class="stats-label">Ordens Ativas</div>
+        </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6">
+        <div class="stats-card">
+            <div class="stats-icon {{ 'text-danger' if (stats.contestacoes_pendentes or 0) > 0 else 'text-success' }}">
+                <i class="fas fa-{{ 'exclamation-triangle' if (stats.contestacoes_pendentes or 0) > 0 else 'check-circle' }}"></i>
+            </div>
+            <div class="stats-value {{ 'text-danger' if (stats.contestacoes_pendentes or 0) > 0 else 'text-success' }}">{{ stats.contestacoes_pendentes or 0 }}</div>
+            <div class="stats-label">Contestações Pendentes</div>
+        </div>
+    </div>
+</div>
+    
+<!-- Gestão de Tokens e Contestações -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-6">
+        <div class="admin-card">
+            <div class="admin-card-header">
+                <h5 class="admin-card-title">
+                    <i class="fas fa-coins"></i>Gestão de Tokens
+                </h5>
+            </div>
                 <div class="card-body">
                     <div class="row g-3">
                         <div class="col-md-6">
@@ -94,14 +79,14 @@
                         </div>
                         <div class="col-12">
                             <div class="d-grid gap-2 d-md-flex mt-3">
-                                <a href="{{ url_for('admin_tokens') }}" class="btn btn-primary">
-                                    <i class="fas fa-cog"></i> Gerenciar Tokens
+                                <a href="{{ url_for('admin_tokens') }}" class="btn btn-admin btn-admin-primary">
+                                    <i class="fas fa-cog me-2"></i>Gerenciar Tokens
                                 </a>
                                 <a href="{{ url_for('admin_auditoria') }}" class="btn btn-warning">
-                                    <i class="fas fa-search-dollar"></i> Auditoria
+                                    <i class="fas fa-search-dollar me-2"></i>Auditoria
                                 </a>
                                 <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createTokenModal">
-                                    <i class="fas fa-plus"></i> Criar Tokens
+                                    <i class="fas fa-plus me-2"></i>Criar Tokens
                                 </button>
                             </div>
                         </div>
@@ -110,13 +95,13 @@
             </div>
         </div>
         
-        <div class="col-xl-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-transparent">
-                    <h5 class="card-title mb-0">
-                        <i class="fas fa-exclamation-triangle me-2 text-danger"></i>Contestações Recentes
-                    </h5>
-                </div>
+    <div class="col-xl-6">
+        <div class="admin-card">
+            <div class="admin-card-header">
+                <h5 class="admin-card-title">
+                    <i class="fas fa-exclamation-triangle"></i>Contestações Recentes
+                </h5>
+            </div>
                 <div class="card-body">
                     {% if contestacoes_recentes %}
                         <div class="list-group list-group-flush">

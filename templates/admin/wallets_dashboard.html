@@ -1,78 +1,77 @@
-{% extends "base.html" %}
+{% extends "admin_base.html" %}
 
 {% block title %}Dashboard de Carteiras - Admin - Combinado{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
-    <div class="row">
-        <div class="col-12">
-            <h2 class="mb-4">
-                <i class="fas fa-wallet me-2"></i>Dashboard de Carteiras
-            </h2>
+<!-- Page Title -->
+<div class="page-title">
+    <h1>
+        <i class="fas fa-wallet"></i>Dashboard de Carteiras
+    </h1>
+    <p class="page-subtitle">Gestão completa do sistema de carteiras digitais</p>
+</div>
+
+<!-- Estatísticas Gerais -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon text-primary">
+                <i class="fas fa-wallet"></i>
+            </div>
+            <div class="stats-value text-primary">{{ stats.total_wallets }}</div>
+            <div class="stats-label">Total de Carteiras</div>
         </div>
     </div>
-
-    <!-- Estatísticas Gerais -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card shadow-sm border-primary">
-                <div class="card-body">
-                    <h6 class="text-muted">Total de Carteiras</h6>
-                    <h3 class="text-primary">{{ stats.total_wallets }}</h3>
-                    <small class="text-muted">Carteiras criadas</small>
-                </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon text-success">
+                <i class="fas fa-coins"></i>
             </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm border-success">
-                <div class="card-body">
-                    <h6 class="text-muted">Saldo Total</h6>
-                    <h3 class="text-success">{{ "{:,.2f}".format(stats.total_balance) }} TC</h3>
-                    <small class="text-muted">Em circulação</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm border-warning">
-                <div class="card-body">
-                    <h6 class="text-muted">Total Bloqueado</h6>
-                    <h3 class="text-warning">{{ "{:,.2f}".format(stats.total_locked) }} TC</h3>
-                    <small class="text-muted">Em garantia</small>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm border-info">
-                <div class="card-body">
-                    <h6 class="text-muted">Total em Escrow</h6>
-                    <h3 class="text-info">{{ "{:,.2f}".format(stats.total_in_escrow) }} TC</h3>
-                    <small class="text-muted">{{ stats.active_escrows }} ativos</small>
-                </div>
-            </div>
+            <div class="stats-value text-success">{{ "{:,.2f}".format(stats.total_balance) }} TC</div>
+            <div class="stats-label">Saldo Total</div>
         </div>
     </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon text-warning">
+                <i class="fas fa-lock"></i>
+            </div>
+            <div class="stats-value text-warning">{{ "{:,.2f}".format(stats.total_locked) }} TC</div>
+            <div class="stats-label">Total Bloqueado</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon text-info">
+                <i class="fas fa-shield-alt"></i>
+            </div>
+            <div class="stats-value text-info">{{ "{:,.2f}".format(stats.total_in_escrow) }} TC</div>
+            <div class="stats-label">Total em Escrow</div>
+        </div>
+    </div>
+</div>
 
-    <!-- Ações Administrativas -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card shadow-sm">
-                <div class="card-header bg-secondary text-white">
-                    <h5 class="mb-0">
-                        <i class="fas fa-tools me-2"></i>Ações Administrativas
-                    </h5>
-                </div>
-                <div class="card-body">
-                    <div class="btn-group" role="group">
-                        <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#mintTokensModal">
-                            <i class="fas fa-hammer me-2"></i>Emitir Tokens
-                        </button>
-                        <a href="{{ url_for('admin_escrow_management') }}" class="btn btn-info">
-                            <i class="fas fa-lock me-2"></i>Gerenciar Escrow
-                        </a>
-                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#searchWalletModal">
-                            <i class="fas fa-search me-2"></i>Buscar Carteira
-                        </button>
-                        <button class="btn btn-success" onclick="exportWalletsReport()">
+<!-- Ações Administrativas -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="admin-card">
+            <div class="admin-card-header">
+                <h5 class="admin-card-title">
+                    <i class="fas fa-tools"></i>Ações Administrativas
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#mintTokensModal">
+                        <i class="fas fa-hammer me-2"></i>Emitir Tokens
+                    </button>
+                    <a href="{{ url_for('admin_escrow_management') }}" class="btn btn-info">
+                        <i class="fas fa-lock me-2"></i>Gerenciar Escrow
+                    </a>
+                    <button class="btn btn-admin btn-admin-primary" data-bs-toggle="modal" data-bs-target="#searchWalletModal">
+                        <i class="fas fa-search me-2"></i>Buscar Carteira
+                    </button>
+                    <button class="btn btn-success" onclick="exportWalletsReport()">
                             <i class="fas fa-file-excel me-2"></i>Exportar Relatório
                         </button>
                     </div>

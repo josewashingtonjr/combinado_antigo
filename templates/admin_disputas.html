@@ -1,19 +1,24 @@
-{% extends "base.html" %}
+{% extends "admin_base.html" %}
 
 {% block title %}Disputas e Mediação{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
-    <div class="row">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2><i class="fas fa-gavel text-warning me-2"></i>Disputas e Mediação</h2>
-                <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary">
-                    <i class="fas fa-arrow-left me-1"></i>Voltar ao Dashboard
-                </a>
-            </div>
+<!-- Page Title -->
+<div class="page-title">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1>
+                <i class="fas fa-gavel"></i>Disputas e Mediação
+            </h1>
+            <p class="page-subtitle">Resolução de conflitos e mediação entre usuários</p>
+        </div>
+        <div>
+            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Voltar
+            </a>
         </div>
     </div>
+</div>
 
     <!-- Filtros -->
     <div class="row mb-4">

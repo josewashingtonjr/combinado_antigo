@@ -1,57 +1,64 @@
-{% extends "base.html" %}
+{% extends "admin_base.html" %}
 
 {% block title %}Gestão de Escrow - Admin - Combinado{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
-    <div class="row">
-        <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2>
-                    <i class="fas fa-lock me-2"></i>Gestão de Escrow
-                </h2>
-                <a href="{{ url_for('admin_wallets') }}" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left me-2"></i>Voltar ao Dashboard
-                </a>
-            </div>
+<!-- Page Title -->
+<div class="page-title">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1>
+                <i class="fas fa-lock"></i>Gestão de Escrow
+            </h1>
+            <p class="page-subtitle">Auditoria e gerenciamento de carteiras de escrow</p>
+        </div>
+        <div>
+            <a href="{{ url_for('admin_wallets') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Voltar
+            </a>
         </div>
     </div>
+</div>
 
-    <!-- Estatísticas de Escrow -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card shadow-sm border-success">
-                <div class="card-body text-center">
-                    <h4 class="text-success">{{ active_escrows|length }}</h4>
-                    <p class="text-muted mb-0">Escrows Ativos</p>
-                </div>
+<!-- Estatísticas de Escrow -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon text-success">
+                <i class="fas fa-play-circle"></i>
             </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm border-warning">
-                <div class="card-body text-center">
-                    <h4 class="text-warning">{{ contested_escrows|length }}</h4>
-                    <p class="text-muted mb-0">Contestados</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm border-info">
-                <div class="card-body text-center">
-                    <h4 class="text-info">{{ released_escrows|length }}</h4>
-                    <p class="text-muted mb-0">Liberados</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card shadow-sm border-secondary">
-                <div class="card-body text-center">
-                    <h4 class="text-secondary">{{ reverted_escrows|length }}</h4>
-                    <p class="text-muted mb-0">Revertidos</p>
-                </div>
-            </div>
+            <div class="stats-value text-success">{{ active_escrows|length }}</div>
+            <div class="stats-label">Escrows Ativos</div>
         </div>
     </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon text-warning">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <div class="stats-value text-warning">{{ contested_escrows|length }}</div>
+            <div class="stats-label">Contestados</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon text-info">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <div class="stats-value text-info">{{ released_escrows|length }}</div>
+            <div class="stats-label">Liberados</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="stats-icon text-secondary">
+                <i class="fas fa-undo"></i>
+            </div>
+            <div class="stats-value text-secondary">{{ reverted_escrows|length }}</div>
+            <div class="stats-label">Revertidos</div>
+        </div>
+    </div>
+</div>
 
     <!-- Tabs para diferentes status -->
     <ul class="nav nav-tabs mb-4" role="tablist">
