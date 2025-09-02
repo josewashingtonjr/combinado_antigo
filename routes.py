@@ -8,6 +8,7 @@ from app import app, db
 from models import User, AdminUser, OrdemServico, Transacao, Configuracao, TransacaoToken, CarteiraToken, ConvitePrestador
 from messaging_service import messaging_service
 from smart_contract_service import smart_contract_service
+from services.token_service import TokenService
 
 # Novos imports para sistema unificado de autenticação
 from auth.session_manager import SessionManager
@@ -2651,10 +2652,26 @@ def admin_resolver_disputa():
                 )
                 db.session.add(transacao_penalidade)
                 
-                # The client should get the payment refunded (simulated)
+                # CORREÇÃO: Devolver tokens bloqueados do cliente
+                if ordem.cliente_id:
+                    cliente = User.query.get(ordem.cliente_id)
+                    if cliente:
+                        # Liberar tokens do cliente que estavam em garantia
+                        sucesso_liberacao, _ = TokenService.release_tokens_guarantee(
+                            ordem.cliente_id,
+                            float(ordem.valor),
+                            f'Devolução por decisão administrativa a favor do cliente - OS #{ordem.id}',
+                            ordem.id
+                        )
+                        
+                        if sucesso_liberacao:
+                            logging.info(f"Tokens {ordem.valor} devolvidos para cliente {ordem.cliente_id} - ordem contestada ganha")
+                        else:
+                            logging.error(f"Erro ao devolver tokens para cliente {ordem.cliente_id} - ordem {ordem.id}")
+                
                 ordem.valor_recebido = 0  # Prestador não recebe nada
                 
-                flash(f'Disputa resolvida a favor do cliente. Penalidade de {tokens_garantia_bloqueados:.2f} tokens aplicada ao prestador.', 'info')
+                flash(f'Disputa resolvida a favor do cliente. Penalidade de {tokens_garantia_bloqueados:.2f} tokens aplicada ao prestador. Pagamento de {ordem.valor:.2f} tokens devolvido ao cliente.', 'info')
         
         db.session.commit()
         
