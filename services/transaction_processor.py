@@ -118,6 +118,15 @@ class TransactionProcessor:
             # Apenas confirmar que a garantia está disponível (já verificamos acima)
             logging.info(f"TransactionProcessor.process_order_acceptance: Prestador {prestador_id} tem {saldo_garantia_prestador:.2f} tokens em garantia para ordem {ordem_id}")
             
+            # Criar carteiras de escrow para segregação de fundos
+            from services.escrow_service import EscrowService
+            sucesso_escrow, msg_escrow = EscrowService.create_escrow_for_order(ordem_id)
+            
+            if not sucesso_escrow:
+                logging.warning(f"Aviso: Não foi possível criar carteiras de escrow - {msg_escrow}. Continuando com Wallet Digital.")
+            else:
+                logging.info(f"Carteiras de escrow criadas com sucesso para ordem {ordem_id}")
+            
             db.session.commit()
             
             logging.info(f"TransactionProcessor.process_order_acceptance: Ordem {ordem_id} aceita com sucesso")
