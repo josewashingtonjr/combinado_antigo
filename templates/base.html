@@ -66,6 +66,9 @@
                                 <li><a class="dropdown-item" href="{{ url_for('wallet_view') }}">
                                     <i class="fas fa-wallet me-2 text-success"></i>Minha Carteira
                                 </a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('my_escrows') }}">
+                                    <i class="fas fa-lock me-2 text-info"></i>Meus Escrows
+                                </a></li>
                                 {% if session.user_type == 'dual' %}
                                     <li><hr class="dropdown-divider"></li>
                                     <li><h6 class="dropdown-header text-primary">Alternar Papel:</h6></li>
