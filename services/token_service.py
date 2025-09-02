@@ -748,13 +748,14 @@ class TokenService:
             wallet.balance_locked -= Decimal(str(quantidade))
             
             # Log da transação na Wallet
+            # Para débito de garantia, usar mesma carteira como origem e destino
             from wallet_models import WalletTransaction
             transaction = WalletTransaction(
                 from_wallet_id=wallet.id,
-                to_wallet_id=None,  # Débito de garantia não tem destino
+                to_wallet_id=wallet.id,  # Usar mesma carteira para débito interno
                 amount=Decimal(str(quantidade)),
                 description=descricao or f'Débito de {quantidade} tokens da garantia',
-                transaction_type='debit',
+                transaction_type='debit_guarantee',  # Tipo específico para débito de garantia
                 order_id=ordem_id
             )
             transaction.confirm()
