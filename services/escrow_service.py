@@ -51,7 +51,7 @@ class EscrowService:
             # Criar carteira TAXA (taxa da plataforma)
             escrow_taxa = EscrowWallet(
                 ordem_id=ordem_id,
-                escrow_type=EscrowType.TAXA,
+                escrow_type=EscrowType.PLATFORM_FEE,
                 amount=valor_taxa
             )
             db.session.add(escrow_taxa)
@@ -59,7 +59,7 @@ class EscrowService:
             # Criar carteira GARANTIA (garantia do prestador)
             escrow_garantia = EscrowWallet(
                 ordem_id=ordem_id,
-                escrow_type=EscrowType.GARANTIA,
+                escrow_type=EscrowType.GUARANTEE,
                 amount=valor_garantia
             )
             db.session.add(escrow_garantia)
@@ -320,7 +320,7 @@ class EscrowService:
                     )
                     results.append(f"Principal: {msg}")
                     
-                elif escrow.escrow_type == EscrowType.TAXA:
+                elif escrow.escrow_type == EscrowType.PLATFORM_FEE:
                     # Liberar taxa para a plataforma
                     success, msg = EscrowService.release_escrow(
                         escrow,
@@ -329,7 +329,7 @@ class EscrowService:
                     )
                     results.append(f"Taxa: {msg}")
                     
-                elif escrow.escrow_type == EscrowType.GARANTIA:
+                elif escrow.escrow_type == EscrowType.GUARANTEE:
                     # Devolver garantia ao prestador
                     success, msg = EscrowService.release_escrow(
                         escrow,
