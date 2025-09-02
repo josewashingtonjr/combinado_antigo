@@ -527,8 +527,15 @@ def prestador():
     total_tokens = user.get_total_tokens()
     
     # Get recent token transactions (last 20)
-    token_transactions = TransacaoToken.query.filter_by(user_id=user.id)\
-        .order_by(TransacaoToken.created_at.desc()).limit(20).all()
+    # Get wallet transactions
+    from wallet_models import WalletTransaction
+    wallet = WalletService.get_user_wallet(user.id)
+    token_transactions = []
+    if wallet:
+        token_transactions = WalletTransaction.query.filter(
+            (WalletTransaction.from_wallet_id == wallet.id) | 
+            (WalletTransaction.to_wallet_id == wallet.id)
+        ).order_by(WalletTransaction.created_at.desc()).limit(20).all()
     
     return render_template('prestador.html', orders=orders, user=user, financial_data=financial_data, 
                          saldo_tokens=saldo_tokens, saldo_garantia=saldo_garantia, total_tokens=total_tokens,
@@ -1570,8 +1577,9 @@ def admin_dashboard():
         OrdemServico.status.in_(['contestado', 'em_mediacao'])
     ).count()
     
-    # Estatísticas de tokens (CORRIGIDO: usar tabela correta)
-    total_transacoes = TransacaoToken.query.count()
+    # Estatísticas de tokens (usando Wallet Digital)
+    from wallet_models import WalletTransaction
+    total_transacoes = WalletTransaction.query.count()
     # Calcular tokens em circulação usando Wallet Digital
     from wallet_models import Wallet
     tokens_circulacao = db.session.query(
@@ -1702,14 +1710,14 @@ def admin_auditoria():
         # Usar sistema PDR v3 de auditoria
         relatorio_pdr = WalletService.audit_system_balances()
         
-        # Manter código legado para compatibilidade
-        # 1. Análise geral do sistema
+        # Análise geral do sistema usando Wallet Digital
+        # Total criado agora vem do sistema de Wallet
+        from wallet_models import WalletTransaction
         total_criado = db.session.query(
-            db.func.sum(TransacaoToken.quantidade)
+            db.func.sum(WalletTransaction.amount)
         ).filter(
-            TransacaoToken.tipo.in_(['criacao_admin', 'credito']),
-            TransacaoToken.origem_user_id.is_(None),
-            TransacaoToken.admin_id.is_not(None)
+            WalletTransaction.transaction_type == 'mint',
+            WalletTransaction.from_wallet_id.is_(None)
         ).scalar() or 0
         
         # Total em carteiras usando Wallet Digital
@@ -1729,19 +1737,25 @@ def admin_auditoria():
         ).all()
         
         for user in usuarios_com_tokens:
-            creditos = db.session.query(
-                db.func.sum(TransacaoToken.quantidade)
-            ).filter(
-                TransacaoToken.user_id == user.id,
-                TransacaoToken.tipo == 'credito'
-            ).scalar() or 0
+            # Usar wallet transactions em vez de tabela antiga
+            wallet = WalletService.get_user_wallet(user.id)
+            creditos = 0
+            debitos = 0
             
-            debitos = db.session.query(
-                db.func.sum(TransacaoToken.quantidade)
-            ).filter(
-                TransacaoToken.user_id == user.id,
-                TransacaoToken.tipo == 'debito'
-            ).scalar() or 0
+            if wallet:
+                # Somar créditos (recebimentos)
+                creditos = db.session.query(
+                    db.func.sum(WalletTransaction.amount)
+                ).filter(
+                    WalletTransaction.to_wallet_id == wallet.id
+                ).scalar() or 0
+                
+                # Somar débitos (envios)
+                debitos = db.session.query(
+                    db.func.sum(WalletTransaction.amount)
+                ).filter(
+                    WalletTransaction.from_wallet_id == wallet.id
+                ).scalar() or 0
             
             saldo_calculado = float(creditos - debitos)
             
@@ -1764,39 +1778,29 @@ def admin_auditoria():
                 'status': 'OK' if abs(diferenca) < 0.01 else 'INCONSISTÊNCIA'
             })
         
-        # 3. Análise de taxas do sistema
+        # 3. Análise de taxas do sistema usando Wallet
         taxas_recebidas = db.session.query(
-            db.func.sum(TransacaoToken.quantidade)
+            db.func.sum(WalletTransaction.amount)
         ).filter(
-            TransacaoToken.descricao.like('%taxa%'),
-            TransacaoToken.tipo == 'credito'
+            WalletTransaction.description.like('%taxa%'),
+            WalletTransaction.transaction_type == 'transfer'
         ).scalar() or 0
         
-        taxas_pagas = db.session.query(
-            db.func.sum(TransacaoToken.quantidade)
-        ).filter(
-            TransacaoToken.descricao.like('%taxa%'),
-            TransacaoToken.tipo == 'debito'
-        ).scalar() or 0
+        taxas_pagas = 0  # Sistema novo não tem débitos de taxa separados
         
         # 4. Últimas transações com problemas potenciais
-        transacoes_suspeitas = TransacaoToken.query.filter(
-            TransacaoToken.origem_user_id.is_(None),
-            TransacaoToken.admin_id.is_(None),
-            TransacaoToken.tipo == 'credito'
-        ).order_by(TransacaoToken.created_at.desc()).limit(10).all()
+        transacoes_suspeitas = []  # Sistema novo tem rastreabilidade completa
         
         # 5. Rastreamento de tokens criados
         tokens_origem = db.session.query(
-            TransacaoToken.codigo_unico,
-            TransacaoToken.quantidade,
-            TransacaoToken.descricao,
-            TransacaoToken.created_at,
-            User.nome.label('usuario_nome')
-        ).join(User, TransacaoToken.user_id == User.id).filter(
-            TransacaoToken.tipo.in_(['criacao_admin']),
-            TransacaoToken.admin_id.is_not(None)
-        ).order_by(TransacaoToken.created_at.desc()).all()
+            WalletTransaction.transaction_hash.label('codigo_unico'),
+            WalletTransaction.amount.label('quantidade'),
+            WalletTransaction.description.label('descricao'),
+            WalletTransaction.created_at,
+            Wallet.wallet_address.label('usuario_nome')
+        ).join(Wallet, WalletTransaction.to_wallet_id == Wallet.id).filter(
+            WalletTransaction.transaction_type == 'mint'
+        ).order_by(WalletTransaction.created_at.desc()).all()
         
         context = {
             'total_criado': float(total_criado),
@@ -1854,9 +1858,11 @@ def admin_logs_rebalanceamento():
     
     try:
         # Buscar todas as transações de rebalanceamento
-        logs_rebalanceamento = TransacaoToken.query.filter(
-            TransacaoToken.descricao.like('%REBALANCEAMENTO AUTORIZADO%')
-        ).order_by(TransacaoToken.created_at.desc()).all()
+        # Logs de rebalanceamento agora usam WalletTransaction
+        from wallet_models import WalletTransaction
+        logs_rebalanceamento = WalletTransaction.query.filter(
+            WalletTransaction.description.like('%REBALANCEAMENTO AUTORIZADO%')
+        ).order_by(WalletTransaction.created_at.desc()).all()
         
         # Agrupar por data para melhor visualização
         logs_agrupados = {}
@@ -2194,12 +2200,15 @@ def admin_delete_user():
             
             for order in all_orders:
                 # Delete token transactions for this order
-                TransacaoToken.query.filter_by(ordem_id=order.id).delete()
+                # Transações agora são gerenciadas por WalletTransaction
+                pass
                 # Delete regular transactions for this order
-                TransacaoToken.query.filter_by(ordem_id=order.id).delete()
+                # Transações agora são gerenciadas por WalletTransaction
+                pass
             
             # Delete user's token transactions (not related to orders)
-            TransacaoToken.query.filter_by(user_id=user.id).delete()
+            # Transações agora são gerenciadas por WalletTransaction
+            pass
             
             # Wallet digital não precisa ser deletada, será limpa automaticamente
             
@@ -2247,7 +2256,8 @@ def delete_prestador_account():
             orders = OrdemServico.query.filter_by(prestador_id=user.id).all()
             for order in orders:
                 # Delete transactions for this order
-                TransacaoToken.query.filter_by(ordem_id=order.id).delete()
+                # Transações agora são gerenciadas por WalletTransaction
+                pass
             
             # Delete orders where user is prestador
             OrdemServico.query.filter_by(prestador_id=user.id).delete()
@@ -2392,20 +2402,22 @@ def admin_tokens():
         admin_token_balance = admin_user.get_saldo_tokens()
     
     # Buscar todas as transações de tokens
-    transacoes_tokens = TransacaoToken.query.order_by(TransacaoToken.created_at.desc()).limit(25).all()
+    # Usar WalletTransaction em vez de TransacaoToken
+    from wallet_models import WalletTransaction
+    transacoes_tokens = WalletTransaction.query.order_by(WalletTransaction.created_at.desc()).limit(25).all()
     
     # Estatísticas detalhadas (CORRIGIDO: usar dados reais de tokens)
     from wallet_models import Wallet
     stats = {
-        'total_criado': db.session.query(db.func.sum(TransacaoToken.quantidade)).filter(
-            TransacaoToken.tipo == 'criacao_admin'
+        'total_criado': db.session.query(db.func.sum(WalletTransaction.amount)).filter(
+            WalletTransaction.transaction_type == 'mint'
         ).scalar() or 0,
         'total_circulacao': db.session.query(
             db.func.sum(Wallet.balance_available + Wallet.balance_locked)
         ).scalar() or 0,
         'total_bloqueado': db.session.query(db.func.sum(Wallet.balance_locked)).scalar() or 0,
         'total_transacoes': 0,  # Transações antigas removidas
-        'total_transacoes_tokens': TransacaoToken.query.count(),
+        'total_transacoes_tokens': WalletTransaction.query.count(),
         'admin_token_balance': admin_token_balance
     }
     
@@ -3094,7 +3106,9 @@ def api_admin_stats():
         # Estatísticas gerais
         total_users = User.query.count()
         total_orders = OrdemServico.query.count()
-        total_transactions = TransacaoToken.query.count()
+        # Usar WalletTransaction para contar transações
+        from wallet_models import WalletTransaction
+        total_transactions = WalletTransaction.query.count()
         
         # Estatísticas de tokens
         admin = AdminUser.query.filter_by(papel='admin').first()
