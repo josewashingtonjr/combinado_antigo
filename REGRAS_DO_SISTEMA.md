@@ -8,6 +8,44 @@ Este documento contém as regras fundamentais que **DEVEM** ser respeitadas em t
 
 ## 🔒 REGRAS DE TOKENS E TRANSAÇÕES FINANCEIRAS
 
+### REGRA CRÍTICA IMPLEMENTADA: SEPARAÇÃO SALDO LIVRE x SALDO GARANTIA
+
+**⚠️ CORREÇÃO CRÍTICA PDR v2 - Seção 7 IMPLEMENTADA:**
+
+#### 1. ACEITAÇÃO DE ORDEM
+- Cliente **BLOQUEIA** valor total do serviço do seu **saldo livre** para **saldo garantia**
+- Prestador **BLOQUEIA** valor da garantia do seu **saldo livre** para **saldo garantia**
+
+#### 2. FINALIZAÇÃO DE ORDEM (CORREÇÃO CRÍTICA IMPLEMENTADA)
+- ✅ **Pagamento do serviço**: `saldo garantia` do cliente → `saldo livre` do prestador
+- ✅ **Taxa da plataforma**: `saldo garantia` do cliente → `saldo livre` do admin
+- ✅ **Garantia do prestador**: `saldo garantia` → `saldo livre` (liberação)
+
+#### 3. FUNÇÕES IMPLEMENTADAS
+
+**TokenService.transfer_tokens_from_guarantee()**
+- **NOVA FUNÇÃO PDR v2**: Move tokens DA GARANTIA de um usuário para saldo livre de outro
+- **USO**: Pagamentos finais de serviços (cliente paga prestador via escrow)
+- **VALIDAÇÃO**: Verifica saldo em garantia antes de debitar
+
+**TokenService.transfer_tokens()**
+- **USO**: Transferências normais entre saldos livres
+- **❌ NÃO USAR**: Para pagamentos finais de serviços
+
+#### 4. VALIDAÇÕES IMPLEMENTADAS
+
+**TokenService.validate_guarantee_balance()**
+- Verifica se usuário tem saldo suficiente em garantia
+- Retorna detalhes completos do saldo para auditoria
+
+**TokenService.validate_available_balance()**
+- Verifica se usuário tem saldo suficiente livre
+- Evita bloqueios indevidos
+
+#### 5. ERRO CORRIGIDO
+❌ **ANTES**: `transfer_tokens()` debitava saldo livre para pagamentos finais
+✅ **AGORA**: `transfer_tokens_from_guarantee()` debita saldo garantia
+
 ### REGRA CRÍTICA #1: CIRCULAÇÃO DE TOKENS (COMO CRIPTOMOEDA)
 **💰 NOVA REGRA DE CIRCULAÇÃO**: Tokens circulam como criptomoeda entre carteiras
 

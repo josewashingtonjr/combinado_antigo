@@ -182,8 +182,8 @@ class TransactionProcessor:
             if not admin_user:
                 return TransactionResult(False, "Erro: administrador não encontrado")
             
-            # 1. Transferir valor líquido para o prestador (cliente → prestador)
-            sucesso_pagamento, _ = TokenService.transfer_tokens(
+            # 1. CORREÇÃO PDR v2: Transferir valor líquido DA GARANTIA para o prestador
+            sucesso_pagamento, msg_pagamento = TokenService.transfer_tokens_from_guarantee(
                 cliente_id,
                 prestador_id,
                 tax_calculation.net_amount,
@@ -192,12 +192,12 @@ class TransactionProcessor:
             )
             
             if not sucesso_pagamento:
-                return TransactionResult(False, "Erro ao transferir pagamento para prestador")
+                return TransactionResult(False, f"Erro ao transferir pagamento para prestador: {msg_pagamento}")
             
-            # 2. Transferir taxa da plataforma para admin (CIRCULAÇÃO)
+            # 2. CORREÇÃO PDR v2: Transferir taxa DA GARANTIA para admin (CIRCULAÇÃO)
             # NOVA REGRA: Admin recebe taxas para poder recomprar tokens dos usuários
             # Funciona como criptomoeda circulando entre carteiras
-            sucesso_taxa, _ = TokenService.transfer_tokens(
+            sucesso_taxa, msg_taxa = TokenService.transfer_tokens_from_guarantee(
                 cliente_id,
                 admin_user.id,
                 tax_calculation.platform_fee,
@@ -206,7 +206,7 @@ class TransactionProcessor:
             )
             
             if not sucesso_taxa:
-                logging.error(f"Erro ao transferir taxa da plataforma para admin - OS {ordem.id}")
+                logging.error(f"Erro ao transferir taxa da plataforma para admin - OS {ordem.id}: {msg_taxa}")
                 # Não reverter, apenas logar erro
             
             # 3. Liberar garantia do prestador

@@ -397,7 +397,137 @@ class TokenService:
         except Exception as e:
             logging.error(f"TokenService.release_tokens_guarantee error: {e}")
             return False, 0.0
+
+    @staticmethod
+    def transfer_tokens_from_guarantee(from_user_id: int, to_user_id: int, quantidade: float,
+                                       descricao: str = "", ordem_id: Optional[int] = None) -> Tuple[bool, str]:
+        """
+        NOVA FUNÇÃO PDR v2 - Seção 7: Transfere tokens DA GARANTIA de um usuário para o saldo livre de outro
+        Esta função implementa o controle correto de escrow/garantia
+        
+        Args:
+            from_user_id: ID do usuário que está pagando (tokens saem da garantia)
+            to_user_id: ID do usuário que vai receber (tokens vão para saldo livre)
+            quantidade: Quantidade de tokens a transferir
+            descricao: Descrição da transação
+            ordem_id: ID da ordem relacionada (opcional)
+            
+        Returns:
+            Tuple[bool, str]: (sucesso, mensagem)
+        """
+        try:
+            # Validações básicas
+            if quantidade <= 0:
+                return False, "Quantidade deve ser positiva"
+            
+            if from_user_id == to_user_id:
+                return False, "Não é possível transferir para o mesmo usuário"
+            
+            # Verificar carteiras
+            carteira_origem = CarteiraToken.query.filter_by(user_id=from_user_id).first()
+            carteira_destino = CarteiraToken.query.filter_by(user_id=to_user_id).first()
+            
+            if not carteira_origem:
+                return False, f"Carteira do usuário {from_user_id} não encontrada"
+            
+            if not carteira_destino:
+                return False, f"Carteira do usuário {to_user_id} não encontrada"
+            
+            # VALIDAÇÃO CRÍTICA: Verificar se há saldo suficiente EM GARANTIA
+            if carteira_origem.saldo_garantia < Decimal(str(quantidade)):
+                return False, f"Saldo em garantia insuficiente. Disponível: {carteira_origem.saldo_garantia}, Necessário: {quantidade}"
+            
+            # ESCROW TRANSFER: Garantia → Saldo livre
+            carteira_origem.saldo_garantia -= Decimal(str(quantidade))
+            carteira_destino.saldo += Decimal(str(quantidade))
+            
+            # Logs detalhados para auditoria (conforme PDR Seção 7.3)
+            # Log do débito de garantia
+            transacao_debito = TransacaoToken()
+            transacao_debito.user_id = from_user_id
+            transacao_debito.tipo = 'debito'
+            transacao_debito.quantidade = quantidade
+            transacao_debito.descricao = f'Débito de garantia: {descricao}' if descricao else f'Transferência de {quantidade} tokens da garantia'
+            transacao_debito.ordem_id = ordem_id
+            transacao_debito.codigo_unico = str(uuid.uuid4()).replace('-', '')
+            db.session.add(transacao_debito)
+            
+            # Log do crédito no destino
+            transacao_credito = TransacaoToken()
+            transacao_credito.user_id = to_user_id
+            transacao_credito.tipo = 'credito'
+            transacao_credito.quantidade = quantidade
+            transacao_credito.descricao = f'Pagamento recebido - {descricao}' if descricao else f'Recebimento de {quantidade} tokens'
+            transacao_credito.ordem_id = ordem_id
+            transacao_credito.codigo_unico = str(uuid.uuid4()).replace('-', '')
+            db.session.add(transacao_credito)
+            
+            logging.info(f"TokenService.transfer_tokens_from_guarantee: {quantidade} tokens transferidos da garantia do usuário {from_user_id} para usuário {to_user_id}")
+            
+            return True, "Transferência de garantia realizada com sucesso"
+            
+        except Exception as e:
+            logging.error(f"TokenService.transfer_tokens_from_guarantee error: {e}")
+            return False, f"Erro interno: {str(e)}"
     
+    @staticmethod
+    def validate_guarantee_balance(user_id: int, quantidade_necessaria: float) -> Tuple[bool, str, float]:
+        """
+        PDR v2 - Seção 7.2: Validação rigorosa de saldo de garantia antes de operações
+        
+        Args:
+            user_id: ID do usuário
+            quantidade_necessaria: Quantidade que precisa estar disponível
+            
+        Returns:
+            Tuple[bool, str, float]: (válido, mensagem, saldo_garantia_atual)
+        """
+        try:
+            carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
+            
+            if not carteira:
+                return False, f"Carteira do usuário {user_id} não encontrada", 0.0
+            
+            saldo_garantia = float(carteira.saldo_garantia)
+            
+            if saldo_garantia < quantidade_necessaria:
+                return False, f"Saldo em garantia insuficiente. Disponível: {saldo_garantia:.2f} TC, Necessário: {quantidade_necessaria:.2f} TC", saldo_garantia
+            
+            return True, "Saldo em garantia suficiente", saldo_garantia
+            
+        except Exception as e:
+            logging.error(f"TokenService.validate_guarantee_balance error: {e}")
+            return False, f"Erro ao validar saldo: {str(e)}", 0.0
+
+    @staticmethod
+    def validate_available_balance(user_id: int, quantidade_necessaria: float) -> Tuple[bool, str, float]:
+        """
+        PDR v2 - Seção 7.2: Validação rigorosa de saldo disponível antes de operações
+        
+        Args:
+            user_id: ID do usuário
+            quantidade_necessaria: Quantidade que precisa estar disponível
+            
+        Returns:
+            Tuple[bool, str, float]: (válido, mensagem, saldo_disponivel_atual)
+        """
+        try:
+            carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
+            
+            if not carteira:
+                return False, f"Carteira do usuário {user_id} não encontrada", 0.0
+            
+            saldo_disponivel = float(carteira.saldo)
+            
+            if saldo_disponivel < quantidade_necessaria:
+                return False, f"Saldo disponível insuficiente. Disponível: {saldo_disponivel:.2f} TC, Necessário: {quantidade_necessaria:.2f} TC", saldo_disponivel
+            
+            return True, "Saldo disponível suficiente", saldo_disponivel
+            
+        except Exception as e:
+            logging.error(f"TokenService.validate_available_balance error: {e}")
+            return False, f"Erro ao validar saldo: {str(e)}", 0.0
+
     @staticmethod
     def debit_tokens_guarantee(user_id: int, quantidade: float, descricao: str = "",
                                ordem_id: Optional[int] = None) -> Tuple[bool, float]:
