@@ -828,15 +828,19 @@ def criar_os():
             # Get prestador info first
             prestador = User.query.get(prestador_id)
             
-            # Calculate guarantee tokens needed using new configuration
+            # CORREÇÃO: Calculate guarantee tokens INCLUDING taxa de contestação
             taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
+            taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
+            taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
+            valor_taxa_contestacao = valor_servico * taxa_contestacao
             
             if taxa_bloqueio_config and taxa_bloqueio_config.valor:
-                # Use specific guarantee blocking rate
+                # Use specific guarantee blocking rate + taxa de contestação
                 taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
-                tokens_garantia_necessarios = valor_servico * taxa_bloqueio
+                tokens_garantia_base = valor_servico * taxa_bloqueio
+                tokens_garantia_necessarios = tokens_garantia_base + valor_taxa_contestacao
             else:
-                # Fallback to old calculation method
+                # Fallback to old calculation method + taxa de contestação
                 taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
                 taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
                 
@@ -845,7 +849,8 @@ def criar_os():
                 
                 valor_taxa_desistencia = valor_servico * taxa_desistencia
                 valor_taxa_servico = valor_servico * taxa_servico
-                tokens_garantia_necessarios = max(valor_taxa_desistencia, valor_taxa_servico)
+                tokens_garantia_base = max(valor_taxa_desistencia, valor_taxa_servico)
+                tokens_garantia_necessarios = tokens_garantia_base + valor_taxa_contestacao
             
             # Check if prestador has sufficient tokens for guarantee
             if not prestador.has_sufficient_tokens(tokens_garantia_necessarios):
@@ -2561,62 +2566,86 @@ def admin_resolver_disputa():
         tokens_garantia_bloqueados = max(valor_taxa_desistencia, valor_taxa_servico)
         
         if decisao == 'prestador':
-            # Decisão a favor do prestador - liberar tokens normalmente
+            # Decisão a favor do prestador - CORREÇÃO: Transferir pagamento do cliente e cobrar taxa
             ordem.status = 'finalizado'
             
-            if prestador and prestador.get_saldo_garantia() >= valor_taxa_servico:
-                # Debit service fee from guarantee
-                prestador.debit_tokens_guarantee(
-                    valor_taxa_servico,
-                    f'Taxa de serviço - OS #{ordem.id} (decisão administrativa a favor do prestador)',
-                    ordem.id
-                )
-                
-                # Release remaining guarantee tokens
-                tokens_restantes_garantia = tokens_garantia_bloqueados - valor_taxa_servico
-                if tokens_restantes_garantia > 0:
-                    prestador.release_tokens_guarantee(
-                        tokens_restantes_garantia,
-                        f'Liberação de garantia - decisão admin a favor do prestador - OS #{ordem.id}',
+            if prestador and ordem.cliente_id:
+                cliente = User.query.get(ordem.cliente_id)
+                if cliente:
+                    # 1. Transferir pagamento DA GARANTIA do cliente para prestador (valor líquido)
+                    valor_liquido_prestador = float(ordem.valor) - valor_taxa_servico
+                    sucesso_pagamento, _ = TokenService.transfer_tokens_from_guarantee(
+                        ordem.cliente_id,
+                        ordem.prestador_id,
+                        valor_liquido_prestador,
+                        f'Pagamento por decisão administrativa a favor do prestador - OS #{ordem.id}',
                         ordem.id
                     )
-                
-                # Creditar taxa de serviço para admin (CIRCULAÇÃO)
-                # NOVA REGRA: Admin recebe taxas para poder recomprar tokens dos usuários
-                admin = AdminUser.query.filter_by(papel='admin').first()
-                if admin:
-                    admin_user = User.query.filter_by(email=admin.email).first()
+                    
+                    # 2. Transferir taxa DA GARANTIA do cliente para admin
+                    admin = AdminUser.query.filter_by(papel='admin').first()
+                    admin_user = User.query.filter_by(email=admin.email).first() if admin else None
+                    
                     if admin_user:
-                        admin_user.add_tokens(
+                        sucesso_taxa, _ = TokenService.transfer_tokens_from_guarantee(
+                            ordem.cliente_id,
+                            admin_user.id,
                             valor_taxa_servico,
-                            f'Taxa de serviço recebida (circulação/resolução admin) - OS #{ordem.id}',
+                            f'Taxa de serviço (decisão administrativa) - OS #{ordem.id}',
                             ordem.id
                         )
-                
-                # Update financial data
-                ordem.taxa_paga = valor_taxa_servico
-                ordem.valor_recebido = float(ordem.valor) - valor_taxa_servico
-                
-                # Record transactions
-                transacao_taxa = Transacao(
-                    ordem_id=ordem.id,
-                    tipo='taxa',
-                    valor=valor_taxa_servico,
-                    descricao='Taxa da plataforma (decisão administrativa)'
-                )
-                db.session.add(transacao_taxa)
-                
-                transacao_finalizacao = Transacao(
-                    ordem_id=ordem.id,
-                    tipo='pagamento',
-                    valor=ordem.valor_recebido,
-                    descricao=f'Decisão administrativa a favor do prestador - tokens liberados'
-                )
-                db.session.add(transacao_finalizacao)
-                
-                flash(f'Disputa resolvida a favor do prestador. Tokens liberados.', 'success')
+                    
+                    # 3. Devolver taxa de contestação do cliente (não foi usada)
+                    taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
+                    taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
+                    valor_taxa_contestacao = float(ordem.valor) * taxa_contestacao
+                    
+                    TokenService.release_tokens_guarantee(
+                        ordem.cliente_id,
+                        valor_taxa_contestacao,
+                        f'Devolução taxa de contestação não usada - decisão a favor do prestador - OS #{ordem.id}',
+                        ordem.id
+                    )
+                    
+                    # 4. Liberar TODA a garantia do prestador (não há penalidade)
+                    garantia_total_prestador = tokens_garantia_bloqueados + valor_taxa_contestacao
+                    prestador.release_tokens_guarantee(
+                        garantia_total_prestador,
+                        f'Liberação total de garantia - decisão admin a favor do prestador - OS #{ordem.id}',
+                        ordem.id
+                    )
+                    
+                    if sucesso_pagamento:
+                        # Update financial data
+                        ordem.taxa_paga = valor_taxa_servico
+                        ordem.valor_recebido = valor_liquido_prestador
+                        
+                        # Record transactions
+                        transacao_pagamento = Transacao(
+                            ordem_id=ordem.id,
+                            tipo='pagamento',
+                            valor=valor_liquido_prestador,
+                            descricao=f'Pagamento por decisão administrativa a favor do prestador'
+                        )
+                        db.session.add(transacao_pagamento)
+                        
+                        transacao_taxa = Transacao(
+                            ordem_id=ordem.id,
+                            tipo='taxa',
+                            valor=valor_taxa_servico,
+                            descricao='Taxa da plataforma (decisão administrativa)'
+                        )
+                        db.session.add(transacao_taxa)
+                        
+                        flash(f'Disputa resolvida a favor do prestador. Pagamento de {valor_liquido_prestador:.2f} tokens transferido. Taxa de {valor_taxa_servico:.2f} tokens cobrada.', 'success')
+                    else:
+                        flash('Erro ao processar pagamento para prestador', 'error')
+                        return redirect(url_for('admin_disputas'))
+                else:
+                    flash('Cliente não encontrado', 'error')
+                    return redirect(url_for('admin_disputas'))
             else:
-                flash('Erro: Garantia insuficiente para processar pagamento', 'error')
+                flash('Erro: Prestador ou cliente não encontrado', 'error')
                 return redirect(url_for('admin_disputas'))
                 
         else:  # decisao == 'cliente'
@@ -2652,20 +2681,26 @@ def admin_resolver_disputa():
                 )
                 db.session.add(transacao_penalidade)
                 
-                # CORREÇÃO: Devolver tokens bloqueados do cliente
+                # CORREÇÃO: Devolver TODOS os tokens bloqueados do cliente (valor + taxa de contestação)
                 if ordem.cliente_id:
                     cliente = User.query.get(ordem.cliente_id)
                     if cliente:
-                        # Liberar tokens do cliente que estavam em garantia
+                        # Calcular valor total que foi bloqueado (valor + taxa de contestação)
+                        taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
+                        taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
+                        valor_taxa_contestacao = float(ordem.valor) * taxa_contestacao
+                        valor_total_devolucao = float(ordem.valor) + valor_taxa_contestacao
+                        
+                        # Liberar todos os tokens do cliente que estavam em garantia
                         sucesso_liberacao, _ = TokenService.release_tokens_guarantee(
                             ordem.cliente_id,
-                            float(ordem.valor),
-                            f'Devolução por decisão administrativa a favor do cliente - OS #{ordem.id}',
+                            valor_total_devolucao,
+                            f'Devolução total por decisão administrativa a favor do cliente - OS #{ordem.id}',
                             ordem.id
                         )
                         
                         if sucesso_liberacao:
-                            logging.info(f"Tokens {ordem.valor} devolvidos para cliente {ordem.cliente_id} - ordem contestada ganha")
+                            logging.info(f"Tokens {valor_total_devolucao} devolvidos para cliente {ordem.cliente_id} - ordem contestada ganha")
                         else:
                             logging.error(f"Erro ao devolver tokens para cliente {ordem.cliente_id} - ordem {ordem.id}")
                 

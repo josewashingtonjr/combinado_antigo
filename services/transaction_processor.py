@@ -65,19 +65,25 @@ class TransactionProcessor:
             # Calcular taxas usando TaxCalculator
             tax_calculation = TaxCalculator.calculate_service_taxes(valor_servico)
             
-            # Verificar se cliente tem tokens suficientes
-            if not TokenService.has_sufficient_balance(cliente_id, valor_servico):
+            # CORREÇÃO: Cliente deve bloquear valor + taxa de contestação para cobertura total
+            taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
+            taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
+            valor_taxa_contestacao = valor_servico * taxa_contestacao
+            valor_total_bloqueio_cliente = valor_servico + valor_taxa_contestacao
+            
+            # Verificar se cliente tem tokens suficientes para valor + taxa de contestação
+            if not TokenService.has_sufficient_balance(cliente_id, valor_total_bloqueio_cliente):
                 saldo_atual = TokenService.get_balance(cliente_id)
                 return TransactionResult(
                     False, 
-                    f"Saldo insuficiente! Necessário: {valor_servico:.2f} tokens, disponível: {saldo_atual:.2f} tokens"
+                    f"Saldo insuficiente! Necessário: {valor_total_bloqueio_cliente:.2f} tokens (serviço: {valor_servico:.2f} + taxa contestação: {valor_taxa_contestacao:.2f}), disponível: {saldo_atual:.2f} tokens"
                 )
             
-            # Bloquear tokens do cliente como garantia de pagamento
+            # Bloquear tokens do cliente (valor + taxa de contestação) como garantia total
             sucesso_bloqueio, novo_saldo = TokenService.block_tokens_guarantee(
                 cliente_id,
-                valor_servico,
-                f'Pagamento garantido - OS #{ordem.id}',
+                valor_total_bloqueio_cliente,
+                f'Pagamento + taxa contestação garantido - OS #{ordem.id}',
                 ordem.id
             )
             
