@@ -1188,86 +1188,23 @@ def process_order_acceptance():
         return redirect(url_for('cliente'))
     
     try:
-        ordem = OrdemServico.query.get(order_id)
-        cliente = User.query.get(session['user_id'])
-        prestador = User.query.get(ordem.prestador_id)
-        admin = AdminUser.query.filter_by(papel='admin').first()
+        # CORREÇÃO: Usar TransactionProcessor para validação correta
+        resultado = TransactionProcessor.process_order_acceptance(session['user_id'], order_id)
         
-        if not ordem or not cliente:
-            flash('Erro ao processar ordem', 'error')
-            return redirect(url_for('cliente'))
-        
-        valor_servico = float(ordem.valor)
-        
-        # 1. Check if client has sufficient available tokens
-        if not cliente.has_sufficient_tokens(valor_servico):
-            flash(f'Saldo insuficiente! Você precisa de {valor_servico:.2f} tokens, mas possui apenas {cliente.get_saldo_tokens():.2f} tokens disponíveis.', 'error')
-            return redirect(url_for('order_acceptance_page', link_id=ordem.link_id))
-        
-        # 2. Block tokens from client as payment guarantee
-        resultado_bloqueio = cliente.block_tokens_guarantee(valor_servico, f'Pagamento garantido - OS #{ordem.id}', ordem.id)
-        if resultado_bloqueio is False:
-            flash('Erro ao bloquear tokens para garantia. Tente novamente.', 'error')
-            return redirect(url_for('order_acceptance_page', link_id=ordem.link_id))
-        
-        # 3. Update order status and link client
-        ordem.status = 'aceito'
-        ordem.cliente_id = cliente.id
-        
-        # 4. Handle prestador guarantee tokens
-        # Calculate guarantee tokens needed for prestador
-        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-        taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
-        
-        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-        taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
-        
-        valor_taxa_desistencia = valor_servico * taxa_desistencia
-        valor_taxa_servico = valor_servico * taxa_servico
-        tokens_garantia_prestador = max(valor_taxa_desistencia, valor_taxa_servico)
-        
-        # CORREÇÃO: Verificar se prestador JÁ TEM tokens suficientes em garantia (bloqueados quando criou a ordem)
-        saldo_garantia_prestador = prestador.get_saldo_garantia()
-        
-        if saldo_garantia_prestador < tokens_garantia_prestador:
-            # Reverter bloqueio do cliente se prestador não tem garantia suficiente
-            cliente.release_tokens_guarantee(valor_servico, f'Reversão - prestador sem garantia - OS #{ordem.id}', ordem.id)
-            flash(f'Prestador não possui garantia suficiente em depósito! Necessário: {tokens_garantia_prestador:.2f} TC, Em garantia: {saldo_garantia_prestador:.2f} TC', 'error')
-            return redirect(url_for('order_acceptance_page', link_id=ordem.link_id))
-        
-        # CORREÇÃO: O prestador JÁ BLOQUEOU a garantia quando criou a ordem - não bloquear novamente
-        logging.info(f"Prestador {prestador.id} tem {saldo_garantia_prestador:.2f} tokens em garantia (necessário: {tokens_garantia_prestador:.2f})")
-        
-        # 5. Update order to guaranteed status
-        ordem.status = 'garantido'
-        
-        # 6. Create transactions for tracking
-        # Pagamento garantido via sistema de tokens já processado
-        logging.info(f'Pagamento garantido processado - OS #{ordem.id}: {valor_servico} tokens')
-        
-        # 8. Smart contract acceptance
-        contract_id, contract = smart_contract_service.get_contract_by_order_id(ordem.id)
-        if contract_id:
-            success, message = smart_contract_service.accept_contract(contract_id)
-            if success:
-                logging.info(f"Contract {contract_id} accepted")
-            else:
-                logging.error(f"Failed to accept contract: {message}")
-        
-        db.session.commit()
+        if not resultado.success:
+            flash(resultado.message, 'error')
+            return redirect(url_for('order_acceptance_page'))
         
         # Clear session variables
         session.pop('accepting_order_id', None)
         session.pop('accepting_order_link', None)
         session.pop('redirect_after_login', None)
         
-        flash(f'Ordem aceita com sucesso! Pagamento de {valor_servico:.2f} tokens garantido. O prestador foi notificado.', 'success')
+        flash(resultado.message, 'success')
         return redirect(url_for('cliente'))
         
     except Exception as e:
-        db.session.rollback()
-        logging.error(f"Error processing order acceptance: {e}")
-        flash('Erro ao processar aceite da ordem', 'error')
+        flash(f'Erro ao processar ordem: {str(e)}', 'error')
         return redirect(url_for('order_acceptance_page'))
 
 @app.route('/recusar_os', methods=['POST'])
