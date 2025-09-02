@@ -210,9 +210,16 @@ def admin_wallets():
     total_balance = sum(w.get_total_balance() for w in wallets)
     total_locked = sum(w.balance_locked for w in wallets)
     
-    # Buscar carteiras de escrow ativas
-    active_escrows = EscrowWallet.query.filter_by(status='ATIVA').all()
-    total_in_escrow = sum(float(e.amount) for e in active_escrows)
+    # Buscar carteiras de escrow ativas (CORRIGIDO)
+    from escrow_models import EscrowWallet, EscrowStatus
+    active_escrows = EscrowWallet.query.filter_by(status=EscrowStatus.ATIVA).all()
+    
+    # CORREÇÃO CRÍTICA: Buscar saldo real das carteiras Wallet, não o campo amount
+    total_in_escrow = 0
+    for escrow in active_escrows:
+        escrow_wallet = Wallet.query.filter_by(wallet_address=escrow.wallet_address).first()
+        if escrow_wallet:
+            total_in_escrow += escrow_wallet.balance_available + escrow_wallet.balance_locked
     
     stats = {
         'total_wallets': total_wallets,
