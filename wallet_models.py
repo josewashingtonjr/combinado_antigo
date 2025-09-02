@@ -169,7 +169,7 @@ class WalletTransaction(db.Model):
     
     # Carteiras envolvidas
     from_wallet_id = db.Column(db.Integer, db.ForeignKey('wallets.id'), nullable=True)
-    to_wallet_id = db.Column(db.Integer, db.ForeignKey('wallets.id'), nullable=False)
+    to_wallet_id = db.Column(db.Integer, db.ForeignKey('wallets.id'), nullable=True)
     
     # Valor e descrição
     amount = db.Column(db.Numeric(15, 2), nullable=False)
