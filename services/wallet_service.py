@@ -73,9 +73,8 @@ class WalletService:
     
     @staticmethod
     def get_user_wallet(user_id: int) -> Optional[Wallet]:
-        """Busca carteira de um usuário"""
+        """Busca carteira de um usuário (USER ou ADMIN)"""
         return Wallet.query.filter_by(
-            wallet_type=WalletType.USER,
             owner_id=user_id
         ).first()
     
