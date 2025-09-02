@@ -2301,6 +2301,7 @@ def admin_tokens():
     transacoes_tokens = TransacaoToken.query.order_by(TransacaoToken.created_at.desc()).limit(25).all()
     
     # Estatísticas detalhadas (CORRIGIDO: usar dados reais de tokens)
+    from wallet_models import Wallet
     stats = {
         'total_criado': db.session.query(db.func.sum(TransacaoToken.quantidade)).filter(
             TransacaoToken.tipo == 'criacao_admin'
