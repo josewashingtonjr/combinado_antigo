@@ -2445,9 +2445,9 @@ def admin_resolver_disputa():
                     )
                     
                     # 4. Liberar TODA a garantia do prestador (não há penalidade)
-                    garantia_total_prestador = tokens_garantia_bloqueados + valor_taxa_contestacao
+                    # CORREÇÃO: Prestador tinha apenas taxa de contestação bloqueada, não dobrado
                     prestador.release_tokens_guarantee(
-                        garantia_total_prestador,
+                        valor_taxa_contestacao,
                         f'Liberação total de garantia - decisão admin a favor do prestador - OS #{ordem.id}',
                         ordem.id
                     )
