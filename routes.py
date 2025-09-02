@@ -2458,6 +2458,45 @@ def admin_disputas():
     
     return render_template('admin_disputas.html', disputas=disputas)
 
+
+@app.route('/admin/wallets')
+@admin_required
+def admin_wallets():
+    """Dashboard de carteiras para admin - CORRIGIDO"""
+    from wallet_models import Wallet, WalletTransaction
+    from escrow_models import EscrowWallet, EscrowStatus
+    
+    # Buscar todas as carteiras
+    wallets = Wallet.query.order_by(Wallet.created_at.desc()).all()
+    
+    # Estatísticas
+    total_wallets = len(wallets)
+    total_balance = sum(w.get_total_balance() for w in wallets)
+    total_locked = sum(w.balance_locked for w in wallets)
+    
+    # Buscar carteiras de escrow ativas (CORRIGIDO)
+    active_escrows = EscrowWallet.query.filter_by(status=EscrowStatus.ATIVA).all()
+    
+    # CORREÇÃO CRÍTICA: Buscar saldo real das carteiras Wallet, não o campo amount
+    total_in_escrow = 0
+    for escrow in active_escrows:
+        escrow_wallet = Wallet.query.filter_by(wallet_address=escrow.wallet_address).first()
+        if escrow_wallet:
+            total_in_escrow += escrow_wallet.balance_available + escrow_wallet.balance_locked
+    
+    stats = {
+        'total_wallets': total_wallets,
+        'total_balance': total_balance,
+        'total_locked': total_locked,
+        'total_in_escrow': total_in_escrow,
+        'active_escrows': len(active_escrows)
+    }
+    
+    return render_template('admin/wallets_dashboard.html',
+                         wallets=wallets,
+                         stats=stats,
+                         active_escrows=active_escrows)
+
 @app.route('/admin/resolver_disputa', methods=['POST'])
 @admin_required
 def admin_resolver_disputa():
