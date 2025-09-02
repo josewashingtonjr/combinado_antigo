@@ -1376,13 +1376,19 @@ def confirmar_servico():
             ordem.id
         )
         
-        # 3. Transferir valor líquido para prestador (origem: cliente)
-        prestador.add_tokens(
+        # 3. Transferir valor líquido DA GARANTIA para prestador
+        from services.token_service import TokenService
+        sucesso_pagamento, msg_pagamento = TokenService.transfer_tokens_from_guarantee(
+            cliente.id,
+            prestador.id,
             valor_liquido_prestador,
             f'Pagamento recebido - OS #{ordem.id} (líquido: R$ {valor_liquido_prestador:.2f})',
-            ordem.id,
-            cliente.id  # origem: cliente está transferindo para prestador
+            ordem.id
         )
+        
+        if not sucesso_pagamento:
+            flash(f'Erro ao transferir pagamento: {msg_pagamento}', 'error')
+            return redirect(url_for('cliente'))
         
         # 4. Creditar taxa de serviço para admin (CIRCULAÇÃO)
         # NOVA REGRA: Admin recebe taxas para poder recomprar tokens dos usuários
