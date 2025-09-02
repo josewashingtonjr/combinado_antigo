@@ -7,6 +7,7 @@ from app import db
 from datetime import datetime
 import hashlib
 import uuid
+import time
 from decimal import Decimal
 from enum import Enum
 from sqlalchemy import UniqueConstraint, Index
@@ -198,7 +199,9 @@ class WalletTransaction(db.Model):
     
     def calculate_hash(self):
         """Calcula hash da transação para garantir imutabilidade"""
-        data = f"{self.transaction_id}{self.from_wallet_id}{self.to_wallet_id}{self.amount}{self.previous_hash}"
+        # Incluir timestamp para garantir unicidade absoluta
+        timestamp = self.created_at.timestamp() if self.created_at else time.time()
+        data = f"{self.transaction_id}{self.from_wallet_id}{self.to_wallet_id}{self.amount}{self.previous_hash}{timestamp}"
         return hashlib.sha256(data.encode()).hexdigest()
     
     def confirm(self):
