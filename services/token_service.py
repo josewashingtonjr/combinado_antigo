@@ -897,9 +897,13 @@ class TokenService:
             }
     
     @staticmethod
-    def fix_balance_inconsistencies() -> Tuple[bool, str]:
+    def fix_balance_inconsistencies(admin_approved: bool = False) -> Tuple[bool, str]:
         """
         PDR v3 - RF049: Ferramenta de ajuste de saldo para corrigir inconsistências
+        REGRA DE SEGURANÇA: Só executa correções com aprovação explícita do admin
+        
+        Args:
+            admin_approved: Deve ser True para executar correções
         
         Returns:
             Tuple[bool, str]: (sucesso, relatório)
@@ -909,6 +913,10 @@ class TokenService:
             
             if not relatorio_auditoria['inconsistencias']:
                 return True, "✅ Sistema já está consistente. Nenhum ajuste necessário."
+            
+            # SEGURANÇA: Não corrigir sem aprovação explícita
+            if not admin_approved:
+                return False, f"⚠️ APROVAÇÃO NECESSÁRIA: {len(relatorio_auditoria['inconsistencias'])} inconsistências encontradas. Execute com aprovação do admin para corrigir."
             
             correcoes_aplicadas = []
             

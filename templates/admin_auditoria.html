@@ -6,10 +6,114 @@
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h2><i class="fas fa-search-dollar me-2"></i>Auditoria de Tokens</h2>
+            <h2><i class="fas fa-search-dollar me-2"></i>Auditoria de Tokens <span class="badge bg-success">PDR v3</span></h2>
             <p class="text-muted">Rastreamento completo e análise de integridade do sistema</p>
         </div>
     </div>
+
+    <!-- PDR v3 - Seção de Auditoria Avançada -->
+    {% if relatorio_pdr %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-primary">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-microscope me-2"></i>
+                        Auditoria Automática PDR v3
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6 class="text-primary">Status do Sistema:</h6>
+                            {% if relatorio_pdr.status == 'OK' %}
+                                <span class="badge bg-success fs-6">✅ Sistema Consistente</span>
+                            {% else %}
+                                <span class="badge bg-danger fs-6">🚨 {{ relatorio_pdr.status }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="text-primary">Inconsistências Detectadas:</h6>
+                            <span class="badge bg-warning fs-6">{{ relatorio_pdr.inconsistencias|length }} problemas</span>
+                        </div>
+                    </div>
+
+                    {% if relatorio_pdr.resumo %}
+                    <div class="row mt-3">
+                        <div class="col-md-4">
+                            <div class="text-center">
+                                <small class="text-muted">Tokens Calculados</small>
+                                <div class="fs-5 fw-bold text-success">{{ "%.2f"|format(relatorio_pdr.resumo.total_tokens_calculado or 0) }} TC</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center">
+                                <small class="text-muted">Tokens Armazenados</small>
+                                <div class="fs-5 fw-bold text-info">{{ "%.2f"|format(relatorio_pdr.resumo.total_tokens_armazenado or 0) }} TC</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="text-center">
+                                <small class="text-muted">Diferença</small>
+                                {% set diferenca = relatorio_pdr.resumo.diferenca_total or 0 %}
+                                <div class="fs-5 fw-bold {{ 'text-danger' if diferenca != 0 else 'text-success' }}">{{ "%.2f"|format(diferenca) }} TC</div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% if relatorio_pdr.inconsistencias %}
+                    <div class="mt-4">
+                        <h6 class="text-danger">🚨 Problemas Detectados:</h6>
+                        {% for inconsistencia in relatorio_pdr.inconsistencias %}
+                        <div class="alert alert-warning mb-2">
+                            <strong>{{ inconsistencia.tipo }}:</strong>
+                            {% if inconsistencia.tipo == 'SALDO_INCORRETO' %}
+                                Usuário <strong>{{ inconsistencia.nome }}</strong> (ID: {{ inconsistencia.user_id }})
+                                - Calculado: {{ "%.2f"|format(inconsistencia.saldo_calculado) }} TC
+                                - Armazenado: {{ "%.2f"|format(inconsistencia.saldo_armazenado) }} TC
+                                - Diferença: {{ "%.2f"|format(inconsistencia.diferenca) }} TC
+                            {% else %}
+                                {{ inconsistencia.descricao or inconsistencia }}
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+
+                        <!-- Formulário de Rebalanceamento Controlado -->
+                        <div class="mt-3">
+                            <form method="POST" action="{{ url_for('admin_rebalanceamento') }}" onsubmit="return confirm('ATENÇÃO: Esta operação irá corrigir automaticamente os saldos inconsistentes. Tem certeza de que deseja prosseguir? Esta ação será registrada nos logs do sistema.')">
+                                <div class="alert alert-info">
+                                    <h6 class="alert-heading">🔧 Correção Automática Disponível</h6>
+                                    <p class="mb-2">O sistema pode corrigir automaticamente estas inconsistências, mas <strong>requer sua aprovação explícita</strong>.</p>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="aprovar_rebalanceamento" name="aprovar_rebalanceamento" value="true" required>
+                                        <label class="form-check-label fw-bold text-danger" for="aprovar_rebalanceamento">
+                                            Eu autorizo a correção automática dos saldos inconsistentes
+                                        </label>
+                                    </div>
+                                    <button type="submit" class="btn btn-warning mt-2">
+                                        <i class="fas fa-tools me-2"></i>Executar Rebalanceamento
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    {% endif %}
+
+                    {% if relatorio_pdr.acoes_recomendadas %}
+                    <div class="mt-3">
+                        <h6 class="text-info">📋 Ações Recomendadas:</h6>
+                        <ul class="mb-0">
+                            {% for acao in relatorio_pdr.acoes_recomendadas %}
+                            <li>{{ acao }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <!-- Resumo Geral -->
     <div class="row mb-4">

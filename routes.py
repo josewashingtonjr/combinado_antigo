@@ -1792,9 +1792,13 @@ def admin_transacoes():
 @app.route('/admin/auditoria')
 @admin_required
 def admin_auditoria():
-    """Página de auditoria completa de tokens"""
+    """Página de auditoria completa de tokens com PDR v3"""
     
     try:
+        # Usar sistema PDR v3 de auditoria
+        relatorio_pdr = TokenService.audit_system_balances()
+        
+        # Manter código legado para compatibilidade
         # 1. Análise geral do sistema
         total_criado = db.session.query(
             db.func.sum(TransacaoToken.quantidade)
@@ -1895,7 +1899,9 @@ def admin_auditoria():
             'taxas_pagas': float(taxas_pagas),
             'diferenca_taxas': float(taxas_pagas - taxas_recebidas),
             'transacoes_suspeitas': transacoes_suspeitas,
-            'tokens_origem': tokens_origem
+            'tokens_origem': tokens_origem,
+            # PDR v3 - Relatório de auditoria avançada
+            'relatorio_pdr': relatorio_pdr
         }
         
         return render_template('admin_auditoria.html', **context)
@@ -1904,6 +1910,34 @@ def admin_auditoria():
         logging.error(f"Error in admin_auditoria: {e}")
         flash('Erro ao carregar auditoria', 'error')
         return redirect(url_for('admin_dashboard'))
+
+@app.route('/admin/rebalanceamento', methods=['POST'])
+@admin_required
+def admin_rebalanceamento():
+    """Rota para rebalanceamento controlado pelo administrador"""
+    
+    try:
+        # Só executa se o admin aprovar explicitamente
+        aprovacao = request.form.get('aprovar_rebalanceamento') == 'true'
+        
+        if not aprovacao:
+            flash('Rebalanceamento cancelado. É necessária aprovação explícita.', 'warning')
+            return redirect(url_for('admin_auditoria'))
+        
+        # Executar rebalanceamento com aprovação
+        sucesso, mensagem = TokenService.fix_balance_inconsistencies(admin_approved=True)
+        
+        if sucesso:
+            flash(f'✅ {mensagem}', 'success')
+            logging.info(f"Admin {session.get('admin_id')} executou rebalanceamento do sistema")
+        else:
+            flash(f'❌ {mensagem}', 'error')
+            
+    except Exception as e:
+        logging.error(f"Erro no rebalanceamento administrativo: {e}")
+        flash('Erro interno no rebalanceamento. Verifique os logs.', 'error')
+    
+    return redirect(url_for('admin_auditoria'))
 
 @app.route('/admin/settings', methods=['GET', 'POST'])
 @admin_required
