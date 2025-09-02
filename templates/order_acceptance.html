@@ -133,7 +133,7 @@
                             </button>
                         {% else %}
                             <button type="button" class="btn btn-secondary btn-lg w-100" disabled title="Saldo insuficiente de tokens">
-                                <i class="fas fa-lock me-2"></i>Saldo Insuficiente ({{ "%.2f"|format(ordem.valor|float - cliente.get_saldo_tokens()) }} tokens faltando)
+                                <i class="fas fa-lock me-2"></i>Saldo Insuficiente ({{ "%.2f"|format((ordem.valor|float - cliente.get_saldo_tokens()) if (ordem.valor|float - cliente.get_saldo_tokens()) > 0 else 0) }} tokens faltando)
                             </button>
                         {% endif %}
                     </form>
@@ -159,7 +159,7 @@
                                 <i class="fas fa-exclamation-triangle me-2"></i>Saldo Insuficiente de Tokens
                             </h6>
                             <p class="card-text">
-                                Você precisa de <strong>{{ "%.2f"|format(ordem.valor|float - cliente.get_saldo_tokens()) }} tokens</strong> adicionais para aceitar esta ordem.
+                                Você precisa de <strong>{{ "%.2f"|format((ordem.valor|float - cliente.get_saldo_tokens()) if (ordem.valor|float - cliente.get_saldo_tokens()) > 0 else 0) }} tokens</strong> adicionais para aceitar esta ordem.
                             </p>
                             <a href="{{ url_for('comprar_tokens', return_to='order_acceptance', link_id=ordem.link_id) }}" class="btn btn-warning btn-lg">
                                 <i class="fas fa-plus-circle me-2"></i>Adquirir Tokens

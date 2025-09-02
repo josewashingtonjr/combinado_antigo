@@ -92,7 +92,11 @@ class TransactionProcessor:
             prestador_id = ordem.prestador_id
             garantia_necessaria = tax_calculation.guarantee_amount
             
-            if not TokenService.has_sufficient_balance(prestador_id, garantia_necessaria):
+            # CORREÇÃO: Verificar se prestador já tem tokens suficientes EM GARANTIA para esta ordem
+            # O prestador deve ter BLOQUEADO a garantia quando criou a ordem
+            saldo_garantia_prestador = TokenService.get_guaranteed_balance(prestador_id)
+            
+            if saldo_garantia_prestador < garantia_necessaria:
                 # Reverter bloqueio do cliente
                 TokenService.release_tokens_guarantee(
                     cliente_id, valor_servico, 
@@ -101,25 +105,12 @@ class TransactionProcessor:
                 )
                 return TransactionResult(
                     False, 
-                    f"Prestador não possui garantia suficiente ({garantia_necessaria:.2f} tokens)"
+                    f"Prestador não possui garantia suficiente em depósito ({garantia_necessaria:.2f} tokens necessários, {saldo_garantia_prestador:.2f} em garantia)"
                 )
             
-            # Bloquear garantia do prestador
-            sucesso_garantia, _ = TokenService.block_tokens_guarantee(
-                prestador_id,
-                garantia_necessaria,
-                f'Garantia de serviço - OS #{ordem.id}',
-                ordem.id
-            )
-            
-            if not sucesso_garantia:
-                # Reverter bloqueio do cliente
-                TokenService.release_tokens_guarantee(
-                    cliente_id, valor_servico,
-                    f'Reversão - erro garantia prestador - OS #{ordem.id}',
-                    ordem.id
-                )
-                return TransactionResult(False, "Erro ao bloquear garantia do prestador")
+            # CORREÇÃO: O prestador JÁ DEVE ter bloqueado a garantia quando criou a ordem
+            # Apenas confirmar que a garantia está disponível (já verificamos acima)
+            logging.info(f"TransactionProcessor.process_order_acceptance: Prestador {prestador_id} tem {saldo_garantia_prestador:.2f} tokens em garantia para ordem {ordem_id}")
             
             db.session.commit()
             
