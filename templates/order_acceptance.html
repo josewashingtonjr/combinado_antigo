@@ -83,13 +83,12 @@
                             <div class="step-number">1</div>
                             <div class="step-content">
                                 <strong>Pagamento Seguro:</strong>
-                                {% set taxa_contestacao = 0.15 %}
-                                {% set valor_contestacao = ordem.valor * taxa_contestacao %}
+                                {% set valor_contestacao = ordem.valor * taxa_contestacao_rate %}
                                 {% set total_necessario = ordem.valor + valor_contestacao %}
                                 <p class="mb-0">Ao aceitar, <strong>{{ "%.2f"|format(total_necessario) }} Tokens Combinado</strong> serão bloqueados:</p>
                                 <small class="text-muted">
                                     • Serviço: R$ {{ "%.2f"|format(ordem.valor) }}<br>
-                                    • Taxa contestação (15%): R$ {{ "%.2f"|format(valor_contestacao) }}
+                                    • Taxa contestação ({{ "%.1f"|format(taxa_contestacao_rate * 100) }}%): R$ {{ "%.2f"|format(valor_contestacao) }}
                                 </small>
                             </div>
                         </div>
@@ -132,13 +131,12 @@
             <!-- Action Buttons -->
             <div class="row g-3">
                 <div class="col-md-6">
-                    {% set taxa_contestacao = 0.15 %}
-                    {% set valor_contestacao = ordem.valor * taxa_contestacao %}
+                    {% set valor_contestacao = ordem.valor * taxa_contestacao_rate %}
                     {% set total_necessario = ordem.valor + valor_contestacao %}
                     {% set saldo_suficiente = cliente.get_saldo_tokens() >= total_necessario %}
                     <form method="post" action="{{ url_for('process_order_acceptance') }}">
                         {% if saldo_suficiente %}
-                            <button type="submit" class="btn btn-success btn-lg w-100" onclick="return confirm('Confirma que deseja aceitar esta ordem? Serão bloqueados {{ "%.2f"|format(total_necessario) }} tokens do seu saldo (R$ {{ "%.2f"|format(ordem.valor) }} do serviço + R$ {{ "%.2f"|format(valor_contestacao) }} taxa contestação).')">
+                            <button type="submit" class="btn btn-success btn-lg w-100" onclick="return confirm('Confirma que deseja aceitar esta ordem? Serão bloqueados {{ "%.2f"|format(total_necessario) }} tokens do seu saldo (R$ {{ "%.2f"|format(ordem.valor) }} do serviço + R$ {{ "%.2f"|format(valor_contestacao) }} taxa contestação {{ "%.1f"|format(taxa_contestacao_rate * 100) }}%).')">
                                 <i class="fas fa-check-circle me-2"></i>Aceitar Ordem
                             </button>
                         {% else %}

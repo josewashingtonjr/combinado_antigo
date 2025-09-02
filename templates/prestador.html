@@ -468,7 +468,10 @@
                                                     <span class="badge bg-warning text-dark mb-1">{{ "%.2f"|format(blocking_details.total) }} Tokens</span>
                                                     {% if blocking_details.type == 'provider_guarantee' %}
                                                         <small class="text-muted" style="font-size: 0.7em;">
-                                                            Garantia: R$ {{ "%.2f"|format(blocking_details.guarantee) }}
+                                                            Garantia: R$ {{ "%.2f"|format(blocking_details.guarantee) }}<br>
+                                                            {% if blocking_details.contestation_fee > 0 %}
+                                                                Taxa contesta\u00e7\u00e3o: R$ {{ "%.2f"|format(blocking_details.contestation_fee) }}
+                                                            {% endif %}
                                                         </small>
                                                     {% endif %}
                                                 </div>

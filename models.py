@@ -175,10 +175,11 @@ class User(db.Model):
             elif self.id == ordem.prestador_id:
                 # Prestador: bloqueio = garantia (maior entre taxa transação e penalidade)
                 tax_calculation = TaxCalculator.calculate_service_taxes(valor_servico)
+                # CORREÇÃO: Prestador também deve ver a taxa de contestação que cliente paga
                 return {
                     'total': tax_calculation.guarantee_amount,
                     'service_value': 0,
-                    'contestation_fee': 0,
+                    'contestation_fee': contestation_fee,  # Mostrar mesma taxa que cliente
                     'guarantee': tax_calculation.guarantee_amount,
                     'type': 'provider_guarantee'
                 }

@@ -1172,10 +1172,15 @@ def order_acceptance_page():
     prestador = User.query.get(ordem.prestador_id)
     cliente = User.query.get(session['user_id'])
     
+    # Obter taxa de contestação atual da configuração
+    from services.tax_calculator import TaxCalculator
+    rates = TaxCalculator.get_current_rates()
+    
     return render_template('order_acceptance.html', 
                          ordem=ordem, 
                          prestador=prestador,
-                         cliente=cliente)
+                         cliente=cliente,
+                         taxa_contestacao_rate=rates.contestation_rate)
 
 @app.route('/process_order_acceptance', methods=['POST'])
 @require_login
