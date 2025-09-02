@@ -676,8 +676,8 @@ document.getElementById('confirmDelete').addEventListener('input', function() {
                     
                     <div class="mb-3">
                         <label for="token_amount" class="form-label">Quantidade de Tokens</label>
-                        <input type="number" class="form-control" id="token_amount" name="token_amount" 
-                               min="1" max="10000" step="0.01" required placeholder="Ex: 100.00">
+                        <input type="text" class="form-control" id="token_amount" name="token_amount" 
+                               data-currency="true" required placeholder="0,00">
                         <div class="form-text">Quantidade mínima: 1 Token | Máxima: 10.000 Tokens</div>
                     </div>
                     
@@ -721,8 +721,8 @@ document.getElementById('confirmDelete').addEventListener('input', function() {
                     
                     <div class="mb-3">
                         <label for="token_amount" class="form-label">Quantidade a Sacar</label>
-                        <input type="number" class="form-control" id="token_amount" name="token_amount" 
-                               min="1" max="{{ saldo_tokens }}" step="0.01" required placeholder="Ex: 50.00">
+                        <input type="text" class="form-control" id="token_amount" name="token_amount" 
+                               data-currency="true" required placeholder="0,00">
                         <div class="form-text">Quantidade disponível: {{ "%.2f"|format(saldo_tokens) }} Tokens</div>
                     </div>
                     
