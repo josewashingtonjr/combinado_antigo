@@ -220,10 +220,13 @@ class User(db.Model):
         """Block tokens as guarantee (migrated to WalletService)"""
         try:
             from services.wallet_service import WalletService
-            wallet = WalletService.get_wallet_by_owner(self.id)
-            if wallet:
-                success, msg = WalletService.block_tokens(wallet, quantidade, descricao)
-                return success
+            success, msg = WalletService.block_tokens_guarantee(
+                user_id=self.id,
+                amount=quantidade,
+                description=descricao,
+                order_id=ordem_id
+            )
+            return success
         except Exception as e:
             logging.error(f"Error blocking tokens: {e}")
         return False
@@ -232,9 +235,9 @@ class User(db.Model):
         """Release tokens from guarantee back to available balance (migrated to WalletService)"""
         try:
             from services.wallet_service import WalletService
-            wallet = WalletService.get_wallet_by_owner(self.id)
+            wallet = WalletService.get_user_wallet(self.id)
             if wallet:
-                success, msg = WalletService.unblock_tokens(wallet, quantidade, descricao)
+                success, msg = WalletService.unlock_tokens(wallet, quantidade, descricao)
                 return success
         except Exception as e:
             logging.error(f"Error releasing tokens: {e}")
@@ -244,10 +247,10 @@ class User(db.Model):
         """Debit tokens from guarantee (remove permanently) (migrated to WalletService)"""
         try:
             from services.wallet_service import WalletService
-            wallet = WalletService.get_wallet_by_owner(self.id)
+            wallet = WalletService.get_user_wallet(self.id)
             if wallet:
                 # Primeiro desbloquear, depois debitar
-                WalletService.unblock_tokens(wallet, quantidade, f"Debito: {descricao}")
+                WalletService.unlock_tokens(wallet, quantidade, f"Debito: {descricao}")
                 success, msg = WalletService.debit_tokens(wallet, quantidade, descricao)
                 return success
         except Exception as e:
