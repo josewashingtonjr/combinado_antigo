@@ -2559,11 +2559,10 @@ def admin_auditoria_sistema():
             return render_template('admin_auditoria.html', relatorio=relatorio)
         
         elif acao == 'rebalancear_sistema':
-            sucesso, mensagem = TokenService.fix_balance_inconsistencies()
-            if sucesso:
-                flash(f'✅ {mensagem}', 'success')
-            else:
-                flash(f'❌ Erro no rebalanceamento: {mensagem}', 'error')
+            # SEGURANÇA: NUNCA executar rebalanceamento sem aprovação explícita!
+            # Essa ação foi REMOVIDA por segurança
+            flash('❌ OPERAÇÃO BLOQUEADA: Rebalanceamento só pode ser feito via página específica com aprovação explícita!', 'error')
+            logging.critical(f"TENTATIVA BLOQUEADA: Admin {session.get('admin_id')} tentou rebalanceamento via rota insegura")
             
             # Re-executar auditoria após correção
             relatorio = TokenService.audit_system_balances()
