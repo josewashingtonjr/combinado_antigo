@@ -62,9 +62,9 @@
             </div>
             <div class="card-body">
                 <div class="d-flex flex-wrap gap-2">
-                    <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#mintTokensModal">
-                        <i class="fas fa-hammer me-2"></i>Emitir Tokens
-                    </button>
+                    <a href="{{ url_for('admin_tokens') }}" class="btn btn-warning">
+                        <i class="fas fa-hammer me-2"></i>Gerenciar Tokens
+                    </a>
                     <a href="{{ url_for('admin_dashboard') }}" class="btn btn-info">
                         <i class="fas fa-lock me-2"></i>Dashboard Admin
                     </a>
@@ -141,10 +141,10 @@
                                         {{ wallet.created_at.strftime('%d/%m/%Y %H:%M') }}
                                     </td>
                                     <td>
-                                        <a href="{{ url_for('admin_wallet_detail', wallet_address=wallet.wallet_address) }}" 
-                                           class="btn btn-sm btn-outline-primary">
+                                        <button class="btn btn-sm btn-outline-primary" 
+                                                onclick="viewWalletDetails('{{ wallet.wallet_address }}', '{{ wallet.balance_available }}', '{{ wallet.balance_locked }}')">
                                             <i class="fas fa-eye"></i>
-                                        </a>
+                                        </button>
                                     </td>
                                 </tr>
                                 {% endfor %}
@@ -167,7 +167,7 @@
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form action="{{ url_for('admin_mint_tokens') }}" method="POST">
+            <form action="{{ url_for('admin_criar_tokens') }}" method="POST">
                 <div class="modal-body">
                     <div class="alert alert-danger">
                         <i class="fas fa-exclamation-triangle me-2"></i>
