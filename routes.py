@@ -1402,7 +1402,26 @@ def confirmar_servico():
                     admin.id  # admin_id
                 )
         
-        # 5. Liberar apenas os tokens de garantia específicos desta ordem
+        # 5. Liberar garantias restantes de ambas as partes
+        
+        # 5.1 Liberar taxa de contestação do CLIENTE (não foi usada pois serviço foi confirmado)
+        taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
+        taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
+        valor_taxa_contestacao = valor_servico * taxa_contestacao
+        
+        # Cliente tinha bloqueado: valor_servico + taxa_contestacao
+        # Já foi debitado: valor_servico (pagamento ao prestador + taxa admin)
+        # Resta liberar: taxa_contestacao (não usada)
+        if valor_taxa_contestacao > 0:
+            saldo_garantia_cliente = cliente.get_saldo_garantia()
+            if saldo_garantia_cliente >= valor_taxa_contestacao:
+                cliente.release_tokens_guarantee(
+                    valor_taxa_contestacao,
+                    f'Liberação de taxa de contestação não utilizada - OS #{ordem.id}',
+                    ordem.id
+                )
+        
+        # 5.2 Liberar garantia do PRESTADOR
         # Calcular garantia que foi bloqueada para esta ordem específica
         taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
         
@@ -1422,7 +1441,7 @@ def confirmar_servico():
             valor_taxa_servico_calc = valor_servico * taxa_servico
             tokens_garantia_ordem = max(valor_taxa_desistencia, valor_taxa_servico_calc)
         
-        # Liberar apenas os tokens bloqueados para esta ordem específica
+        # Liberar apenas os tokens bloqueados para esta ordem específica do prestador
         saldo_garantia_prestador = prestador.get_saldo_garantia()
         if saldo_garantia_prestador >= tokens_garantia_ordem:
             prestador.release_tokens_guarantee(
