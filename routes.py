@@ -258,6 +258,7 @@ def register():
         password = request.form.get('password')
         phone = request.form.get('phone')
         nome = request.form.get('nome')
+        cpf = request.form.get('cpf', '').strip()
         user_type = request.form.get('user_type', 'cliente')
         chave_pix = request.form.get('chave_pix') or None
         codigo_convite = request.form.get('codigo_convite')  # Campo hidden
@@ -269,6 +270,22 @@ def register():
             
         if not phone:
             flash('Telefone é obrigatório', 'error')
+            return render_template('register.html')
+        
+        # Validate CPF
+        if not cpf:
+            flash('CPF é obrigatório para criar sua carteira digital', 'error')
+            return render_template('register.html')
+        
+        # Clean CPF and validate format
+        cpf_clean = ''.join(filter(str.isdigit, cpf))
+        if len(cpf_clean) != 11:
+            flash('CPF deve ter 11 dígitos', 'error')
+            return render_template('register.html')
+        
+        # Basic CPF validation (check if all digits are the same)
+        if len(set(cpf_clean)) == 1:
+            flash('CPF inválido', 'error')
             return render_template('register.html')
         
         # Todos os usuários são dual independente de convite
@@ -294,6 +311,12 @@ def register():
             flash('Email já cadastrado', 'error')
             return render_template('register.html')
         
+        # Check if CPF already exists
+        existing_cpf = User.query.filter_by(cpf=cpf_clean).first()
+        if existing_cpf:
+            flash('CPF já cadastrado no sistema', 'error')
+            return render_template('register.html')
+        
         # Determinar papel preferido baseado no contexto do cadastro
         preferred_role = None
         
@@ -311,6 +334,7 @@ def register():
         user = User(
             email=email,
             phone=phone,
+            cpf=cpf_clean,  # CPF limpo (apenas números)
             user_type='dual',  # Sempre dual - todos podem ser cliente E prestador
             nome=nome,
             chave_pix=chave_pix,
@@ -322,9 +346,16 @@ def register():
             db.session.add(user)
             db.session.flush()  # Para obter o ID do usuário
             
-            # Criar carteira de tokens
+            # Criar carteira de tokens (sistema antigo - manter compatibilidade)
             carteira = CarteiraToken(user_id=user.id, saldo=0.0, saldo_garantia=0.0)
             db.session.add(carteira)
+            
+            # Criar carteira digital com CPF
+            wallet, wallet_msg = user.create_wallet()
+            if not wallet:
+                db.session.rollback()
+                flash(f'Erro ao criar carteira digital: {wallet_msg}', 'error')
+                return render_template('register.html')
             
             # Se cadastrou via convite, processar convite
             if codigo_convite:
