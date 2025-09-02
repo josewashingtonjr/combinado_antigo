@@ -83,8 +83,8 @@
                             <div class="step-number">1</div>
                             <div class="step-content">
                                 <strong>Pagamento Seguro:</strong>
-                                {% set valor_contestacao = ordem.valor * taxa_contestacao_rate %}
-                                {% set total_necessario = ordem.valor + valor_contestacao %}
+                                {% set valor_contestacao = ordem.valor|float * taxa_contestacao_rate %}
+                                {% set total_necessario = ordem.valor|float + valor_contestacao %}
                                 <p class="mb-0">Ao aceitar, <strong>{{ "%.2f"|format(total_necessario) }} Tokens Combinado</strong> serão bloqueados:</p>
                                 <small class="text-muted">
                                     • Serviço: R$ {{ "%.2f"|format(ordem.valor) }}<br>
@@ -131,8 +131,8 @@
             <!-- Action Buttons -->
             <div class="row g-3">
                 <div class="col-md-6">
-                    {% set valor_contestacao = ordem.valor * taxa_contestacao_rate %}
-                    {% set total_necessario = ordem.valor + valor_contestacao %}
+                    {% set valor_contestacao = ordem.valor|float * taxa_contestacao_rate %}
+                    {% set total_necessario = ordem.valor|float + valor_contestacao %}
                     {% set saldo_suficiente = cliente.get_saldo_tokens() >= total_necessario %}
                     <form method="post" action="{{ url_for('process_order_acceptance') }}">
                         {% if saldo_suficiente %}
