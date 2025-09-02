@@ -85,27 +85,60 @@ def require_cliente(f):
     """
     Decorador de conveniência para exigir papel de cliente.
     
-    Equivale a @require_role('cliente')
+    Equivale a @require_role('cliente') + proteção anti-admin
     """
-    return require_role('cliente')(f)
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        from flask import session
+        
+        # PROTEÇÃO: Impedir que administradores acessem dashboards de usuário
+        if 'admin_id' in session:
+            flash('Administradores não podem acessar dashboards de usuários. Use o painel administrativo.', 'warning')
+            return redirect(url_for('admin_dashboard'))
+        
+        # Aplicar validação normal de cliente
+        return require_role('cliente')(f)(*args, **kwargs)
+    return decorated_function
 
 
 def require_prestador(f):
     """
     Decorador de conveniência para exigir papel de prestador.
     
-    Equivale a @require_role('prestador')
+    Equivale a @require_role('prestador') + proteção anti-admin
     """
-    return require_role('prestador')(f)
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        from flask import session
+        
+        # PROTEÇÃO: Impedir que administradores acessem dashboards de usuário
+        if 'admin_id' in session:
+            flash('Administradores não podem acessar dashboards de usuários. Use o painel administrativo.', 'warning')
+            return redirect(url_for('admin_dashboard'))
+        
+        # Aplicar validação normal de prestador
+        return require_role('prestador')(f)(*args, **kwargs)
+    return decorated_function
 
 
 def require_dual_user(f):
     """
     Decorador de conveniência para exigir qualquer papel (cliente ou prestador).
     
-    Equivale a @require_role(['cliente', 'prestador'])
+    Equivale a @require_role(['cliente', 'prestador']) + proteção anti-admin
     """
-    return require_role(['cliente', 'prestador'])(f)
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        from flask import session
+        
+        # PROTEÇÃO: Impedir que administradores acessem dashboards de usuário
+        if 'admin_id' in session:
+            flash('Administradores não podem acessar dashboards de usuários. Use o painel administrativo.', 'warning')
+            return redirect(url_for('admin_dashboard'))
+        
+        # Aplicar validação normal de usuário dual
+        return require_role(['cliente', 'prestador'])(f)(*args, **kwargs)
+    return decorated_function
 
 
 def admin_required(f):

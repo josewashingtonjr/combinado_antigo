@@ -136,6 +136,10 @@ def check_session_timeout():
 
 @app.route('/')
 def index():
+    # PROTEÇÃO: Se admin tentar acessar, redirecionar para painel administrativo
+    if 'admin_id' in session:
+        return redirect(url_for('admin_dashboard'))
+        
     return render_template('index.html')
 
 @app.route('/login', methods=['GET', 'POST'])
@@ -439,6 +443,10 @@ def switch_role():
 @app.route('/dashboard')
 @require_login
 def dashboard():
+    # PROTEÇÃO: Se admin tentar acessar, redirecionar para painel administrativo
+    if 'admin_id' in session:
+        return redirect(url_for('admin_dashboard'))
+        
     user = SessionManager.get_current_user()
     current_role = SessionManager.get_current_role()
     
