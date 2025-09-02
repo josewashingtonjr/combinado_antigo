@@ -1614,6 +1614,25 @@ def admin_dashboard():
         if escrow_wallet:
             total_in_escrow += escrow_wallet.balance_available + escrow_wallet.balance_locked
     
+    # ADICIONADO: Listas detalhadas para dashboard
+    # Ordens ativas recentes (top 5)
+    ordens_ativas_lista = OrdemServico.query.filter(
+        OrdemServico.status.in_(['aceito', 'garantido', 'contestado', 'em_mediacao'])
+    ).order_by(OrdemServico.created_at.desc()).limit(5).all()
+    
+    # Escrows ativos detalhados (top 5) com valores
+    escrows_detalhados = []
+    for escrow in active_escrows[:5]:
+        escrow_wallet = Wallet.query.filter_by(wallet_address=escrow.wallet_address).first()
+        valor_escrow = 0
+        if escrow_wallet:
+            valor_escrow = escrow_wallet.balance_available + escrow_wallet.balance_locked
+        
+        escrows_detalhados.append({
+            'escrow': escrow,
+            'valor': valor_escrow
+        })
+    
     # Get admin's token balance
     admin_id = session['admin_id']
     admin = AdminUser.query.get(admin_id)
@@ -1654,7 +1673,9 @@ def admin_dashboard():
     return render_template('admin_dashboard.html', 
                          stats=stats, 
                          contestacoes_recentes=contestacoes_recentes,
-                         usuarios=usuarios)
+                         usuarios=usuarios,
+                         ordens_ativas_lista=ordens_ativas_lista,
+                         escrows_detalhados=escrows_detalhados)
 
 @app.route('/admin/users')
 @admin_required

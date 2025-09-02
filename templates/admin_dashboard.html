@@ -146,6 +146,115 @@
         </div>
     </div>
     
+    <!-- Escrow e Garantias Section -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="admin-card">
+                <div class="admin-card-header">
+                    <h5 class="admin-card-title">
+                        <i class="fas fa-shield-alt"></i>Escrows e Garantias Ativas
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if escrows_detalhados %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Tipo</th>
+                                        <th>Ordem</th>
+                                        <th>Valor</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in escrows_detalhados %}
+                                    <tr>
+                                        <td>
+                                            <span class="badge bg-primary">
+                                                {{ item.escrow.escrow_type.value.title() }}
+                                            </span>
+                                        </td>
+                                        <td>#{{ item.escrow.ordem_id }}</td>
+                                        <td>{{ "{:,.2f}".format(item.valor) }} TC</td>
+                                        <td><span class="badge bg-success">{{ item.escrow.status.value.title() }}</span></td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="text-center mt-3">
+                            <a href="{{ url_for('admin_wallets') }}" class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-eye"></i> Ver Todos os Escrows
+                            </a>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-3">
+                            <i class="fas fa-shield-alt text-muted mb-2" style="font-size: 2rem;"></i>
+                            <p class="text-muted mb-0">Nenhum escrow ativo</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-6">
+            <div class="admin-card">
+                <div class="admin-card-header">
+                    <h5 class="admin-card-title">
+                        <i class="fas fa-clock"></i>Ordens Ativas Recentes
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if ordens_ativas_lista %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Cliente</th>
+                                        <th>Valor</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for ordem in ordens_ativas_lista %}
+                                    <tr>
+                                        <td>#{{ ordem.id }}</td>
+                                        <td>{{ ordem.cliente.nome[:15] if ordem.cliente else 'N/A' }}...</td>
+                                        <td>{{ "{:,.2f}".format(ordem.valor) }} TC</td>
+                                        <td>
+                                            {% if ordem.status == 'garantido' %}
+                                                <span class="badge bg-success">{{ ordem.status.title() }}</span>
+                                            {% elif ordem.status == 'contestado' %}
+                                                <span class="badge bg-danger">{{ ordem.status.title() }}</span>
+                                            {% elif ordem.status == 'em_mediacao' %}
+                                                <span class="badge bg-warning">{{ ordem.status.replace('_', ' ').title() }}</span>
+                                            {% else %}
+                                                <span class="badge bg-info">{{ ordem.status.title() }}</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="text-center mt-3">
+                            <a href="{{ url_for('admin_disputas') }}" class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-eye"></i> Ver Todas as Ordens
+                            </a>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-3">
+                            <i class="fas fa-clock text-muted mb-2" style="font-size: 2rem;"></i>
+                            <p class="text-muted mb-0">Nenhuma ordem ativa</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Revenue Section -->
     <div class="row g-4 mb-5">
         <div class="col-xl-3 col-md-6">
