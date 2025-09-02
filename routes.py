@@ -1609,10 +1609,10 @@ def admin_dashboard():
         OrdemServico.status.in_(['contestado', 'em_mediacao'])
     ).count()
     
-    # Estatísticas de tokens
-    total_transacoes = Transacao.query.count()
-    tokens_circulacao = db.session.query(db.func.sum(Transacao.valor)).filter(
-        Transacao.tipo.in_(['pagamento', 'escrow'])
+    # Estatísticas de tokens (CORRIGIDO: usar tabela correta)
+    total_transacoes = TransacaoToken.query.count()
+    tokens_circulacao = db.session.query(
+        db.func.sum(CarteiraToken.saldo + CarteiraToken.saldo_garantia)
     ).scalar() or 0
     tokens_bloqueados = db.session.query(db.func.sum(OrdemServico.valor)).filter(
         OrdemServico.status.in_(['garantido', 'contestado', 'em_mediacao'])
@@ -1633,9 +1633,8 @@ def admin_dashboard():
     ).scalar() or 0
     
     # Calcular penalidades de contestações (ordens canceladas com penalidade)
-    receitas_penalidades = db.session.query(db.func.sum(Transacao.valor)).filter(
-        Transacao.tipo == 'penalidade'
-    ).scalar() or 0
+    # NOTA: Penalidades agora são tokens, não valores em real
+    receitas_penalidades = 0  # Temporariamente zerado até implementar penalidades em tokens
     
     # Total de receitas da plataforma
     receitas_totais = float(receitas_taxas) + float(receitas_penalidades)
@@ -2488,18 +2487,16 @@ def admin_tokens():
     transacoes_gerais = Transacao.query.order_by(Transacao.created_at.desc()).limit(25).all()
     transacoes_tokens = TransacaoToken.query.order_by(TransacaoToken.created_at.desc()).limit(25).all()
     
-    # Estatísticas detalhadas
+    # Estatísticas detalhadas (CORRIGIDO: usar dados reais de tokens)
     stats = {
-        'total_criado': db.session.query(db.func.sum(Transacao.valor)).filter(
-            Transacao.tipo == 'escrow'
+        'total_criado': db.session.query(db.func.sum(TransacaoToken.quantidade)).filter(
+            TransacaoToken.tipo == 'criacao_admin'
         ).scalar() or 0,
-        'total_circulacao': db.session.query(db.func.sum(Transacao.valor)).filter(
-            Transacao.tipo.in_(['pagamento', 'escrow'])
+        'total_circulacao': db.session.query(
+            db.func.sum(CarteiraToken.saldo + CarteiraToken.saldo_garantia)
         ).scalar() or 0,
-        'total_bloqueado': db.session.query(db.func.sum(OrdemServico.valor)).filter(
-            OrdemServico.status.in_(['garantido', 'contestado', 'em_mediacao'])
-        ).scalar() or 0,
-        'total_transacoes': Transacao.query.count(),
+        'total_bloqueado': db.session.query(db.func.sum(CarteiraToken.saldo_garantia)).scalar() or 0,
+        'total_transacoes': 0,  # Transações antigas removidas
         'total_transacoes_tokens': TransacaoToken.query.count(),
         'admin_token_balance': admin_token_balance
     }
