@@ -2742,8 +2742,8 @@ def sell_tokens():
         from wallet_models import Wallet
         
         # Get wallets
-        user_wallet = Wallet.query.filter_by(user_id=user_id).first()
-        admin_wallet = Wallet.query.filter_by(user_id=admin_user.id).first()
+        user_wallet = Wallet.query.filter_by(owner_id=user_id).first()
+        admin_wallet = Wallet.query.filter_by(owner_id=admin_user.id).first()
         
         if not user_wallet or not admin_wallet:
             flash('Erro: carteiras não encontradas', 'error')
