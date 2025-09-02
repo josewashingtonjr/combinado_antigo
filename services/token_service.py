@@ -934,7 +934,7 @@ class TokenService:
             
             # 1. Verificar saldos calculados vs armazenados
             from wallet_models import Wallet
-            usuarios_com_tokens = db.session.query(User.id).join(Wallet, User.wallet_address == Wallet.address).distinct().all()
+            usuarios_com_tokens = db.session.query(User.id).join(Wallet, User.wallet_address == Wallet.wallet_address).distinct().all()
             
             for (user_id,) in usuarios_com_tokens:
                 # Calcular saldo baseado em transações

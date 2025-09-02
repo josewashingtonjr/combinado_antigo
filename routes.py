@@ -1660,7 +1660,7 @@ def admin_auditoria():
         usuarios_analise = []
         # Usuários com tokens usando Wallet Digital  
         from wallet_models import Wallet
-        usuarios_com_tokens = db.session.query(User).join(Wallet, User.wallet_address == Wallet.address).filter(
+        usuarios_com_tokens = db.session.query(User).join(Wallet, User.wallet_address == Wallet.wallet_address).filter(
             (Wallet.balance_available > 0) | (Wallet.balance_locked > 0)
         ).all()
         
