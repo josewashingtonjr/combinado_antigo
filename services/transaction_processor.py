@@ -14,7 +14,7 @@ from typing import Tuple, Optional, Dict, Any
 import logging
 from datetime import datetime
 from app import db
-from models import User, OrdemServico, AdminUser
+from models import User, OrdemServico, AdminUser, Configuracao
 from services.token_service import TokenService
 from services.tax_calculator import TaxCalculator
 

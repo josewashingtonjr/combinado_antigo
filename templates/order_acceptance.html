@@ -96,16 +96,24 @@
                         <div class="step-item mb-3">
                             <div class="step-number">2</div>
                             <div class="step-content">
+                                <strong>Por que Taxa de Contestação?</strong>
+                                <p class="mb-0">Além do valor do serviço, bloqueamos uma taxa adicional como <strong>seguro contra problemas</strong>. Se você precisar contestar o serviço, essa taxa garante que você terá seus tokens devolvidos rapidamente.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="step-item mb-3">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
                                 <strong>Proteção Total:</strong>
                                 <p class="mb-0">Seus tokens só serão liberados para o prestador após você confirmar que o serviço foi realizado satisfatoriamente.</p>
                             </div>
                         </div>
                         
                         <div class="step-item">
-                            <div class="step-number">3</div>
+                            <div class="step-number">4</div>
                             <div class="step-content">
                                 <strong>Garantia de Qualidade:</strong>
-                                <p class="mb-0">Se houver problemas, você pode contestar o serviço e terá seus tokens devolvidos após mediação.</p>
+                                <p class="mb-0">Se houver problemas, você pode contestar o serviço e terá <strong>TODOS os seus tokens devolvidos</strong> (serviço + taxa) após mediação.</p>
                             </div>
                         </div>
                     </div>
@@ -117,12 +125,24 @@
                 <div class="card-body">
                     <div class="d-flex align-items-center justify-content-between">
                         <div>
-                            <h6 class="mb-1">Seu Saldo Atual de Tokens</h6>
-                            <h4 class="mb-0 text-primary">{{ "%.2f"|format(cliente.get_saldo_tokens()) }} Tokens</h4>
-                            <small class="text-muted">Tokens disponíveis</small>
+                            <h6 class="mb-1">Resumo Financeiro</h6>
+                            <div class="mb-2">
+                                <strong class="text-primary">{{ "%.2f"|format(cliente.get_saldo_tokens()) }} Tokens</strong> 
+                                <small class="text-muted">(disponíveis)</small>
+                            </div>
+                            <div class="small">
+                                <div class="text-success">✓ Serviço: R$ {{ "%.2f"|format(ordem.valor) }}</div>
+                                <div class="text-warning">⚠ Seguro contestação: R$ {{ "%.2f"|format(valor_contestacao) }}</div>
+                                <div class="fw-bold text-dark border-top pt-1">Total necessário: R$ {{ "%.2f"|format(total_necessario) }}</div>
+                                {% if cliente.get_saldo_tokens() >= total_necessario %}
+                                    <div class="text-success small">✓ Saldo suficiente para aceitar</div>
+                                {% else %}
+                                    <div class="text-danger small">✗ Faltam R$ {{ "%.2f"|format(total_necessario - cliente.get_saldo_tokens()) }}</div>
+                                {% endif %}
+                            </div>
                         </div>
                         <div>
-                            <i class="fas fa-wallet text-primary" style="font-size: 3rem;"></i>
+                            <i class="fas fa-calculator text-primary" style="font-size: 3rem;"></i>
                         </div>
                     </div>
                 </div>
@@ -167,7 +187,10 @@
                                 <i class="fas fa-exclamation-triangle me-2"></i>Saldo Insuficiente de Tokens
                             </h6>
                             <p class="card-text">
-                                Você precisa de <strong>{{ "%.2f"|format((ordem.valor|float - cliente.get_saldo_tokens()) if (ordem.valor|float - cliente.get_saldo_tokens()) > 0 else 0) }} tokens</strong> adicionais para aceitar esta ordem.
+                                Para aceitar esta ordem, você precisa de <strong>{{ "%.2f"|format((total_necessario - cliente.get_saldo_tokens()) if (total_necessario - cliente.get_saldo_tokens()) > 0 else 0) }} tokens</strong> adicionais.<br>
+                                <small class="text-muted">
+                                    Total necessário: {{ "%.2f"|format(total_necessario) }} tokens ({{ "%.2f"|format(ordem.valor|float) }} serviço + {{ "%.2f"|format(valor_contestacao) }} seguro contestação)
+                                </small>
                             </p>
                             <a href="{{ url_for('comprar_tokens', return_to='order_acceptance', link_id=ordem.link_id) }}" class="btn btn-warning btn-lg">
                                 <i class="fas fa-plus-circle me-2"></i>Adquirir Tokens
