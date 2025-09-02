@@ -529,6 +529,68 @@ class TokenService:
             return False, f"Erro ao validar saldo: {str(e)}", 0.0
 
     @staticmethod
+    def emit_tokens_admin(admin_id: int, quantidade: float, descricao: str = "") -> Tuple[bool, str]:
+        """
+        PDR v3 - RF043: Emite novos tokens no sistema e credita na carteira do Admin
+        Esta é uma transação que aumenta o Total_Tokens_In_Circulation
+        
+        REGRA CRÍTICA: Admin só pode emitir tokens, não criar do nada
+        Emissão = Aumento do supply total de tokens no sistema
+        
+        Args:
+            admin_id: ID do admin que está emitindo
+            quantidade: Quantidade de tokens a emitir
+            descricao: Descrição da emissão
+            
+        Returns:
+            Tuple[bool, str]: (sucesso, mensagem)
+        """
+        try:
+            # Validações básicas
+            if quantidade <= 0 or quantidade > 1000000:
+                return False, "Quantidade deve ser entre 1 e 1,000,000 tokens"
+            
+            # Verificar se admin existe
+            admin = AdminUser.query.get(admin_id)
+            if not admin or admin.papel != 'admin':
+                return False, "Admin não encontrado ou inválido"
+            
+            # Obter conta de usuário do admin
+            admin_user = User.query.filter_by(email=admin.email).first()
+            if not admin_user:
+                return False, "Conta de usuário do admin não encontrada"
+            
+            # Obter ou criar carteira do admin
+            carteira = CarteiraToken.query.filter_by(user_id=admin_user.id).first()
+            if not carteira:
+                carteira = CarteiraToken()
+                carteira.user_id = admin_user.id
+                carteira.saldo = Decimal('0.0')
+                carteira.saldo_garantia = Decimal('0.0')
+                db.session.add(carteira)
+            
+            # EMISSÃO: Adicionar tokens na carteira do admin
+            carteira.saldo += Decimal(str(quantidade))
+            
+            # Registrar transação de emissão (RF043)
+            transacao = TransacaoToken()
+            transacao.user_id = admin_user.id
+            transacao.tipo = 'EMISSION'  # Tipo específico para emissão
+            transacao.quantidade = quantidade
+            transacao.descricao = f'EMISSÃO DE TOKENS: {descricao}' if descricao else f'Emissão de {quantidade} tokens pelo Admin'
+            transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
+            transacao.admin_id = admin_id
+            db.session.add(transacao)
+            
+            logging.info(f"TokenService.emit_tokens_admin: {quantidade} tokens emitidos pelo admin {admin_id}")
+            
+            return True, f"✅ {quantidade:,.0f} tokens emitidos com sucesso!"
+            
+        except Exception as e:
+            logging.error(f"TokenService.emit_tokens_admin error: {e}")
+            return False, f"Erro interno: {str(e)}"
+    
+    @staticmethod
     def debit_tokens_guarantee(user_id: int, quantidade: float, descricao: str = "",
                                ordem_id: Optional[int] = None) -> Tuple[bool, float]:
         """
@@ -718,3 +780,183 @@ class TokenService:
         except Exception as e:
             logging.error(f"TokenService.sell_tokens_to_user error: {e}")
             return False, f"Erro interno: {str(e)}"
+    
+    @staticmethod
+    def audit_system_balances() -> dict:
+        """
+        PDR v3 - RF048: Auditoria automática contínua do sistema
+        Recalcula saldos baseado em transações e identifica inconsistências
+        
+        Returns:
+            dict: Relatório de auditoria com inconsistências detectadas
+        """
+        try:
+            from sqlalchemy import func
+            relatorio = {
+                'status': 'OK',
+                'inconsistencias': [],
+                'resumo': {},
+                'usuarios_com_problemas': [],
+                'acoes_recomendadas': []
+            }
+            
+            # 1. Verificar saldos calculados vs armazenados
+            usuarios_com_tokens = db.session.query(CarteiraToken.user_id).distinct().all()
+            
+            for (user_id,) in usuarios_com_tokens:
+                # Calcular saldo baseado em transações
+                creditos = db.session.query(func.sum(TransacaoToken.quantidade)).filter(
+                    TransacaoToken.user_id == user_id,
+                    TransacaoToken.tipo == 'credito'
+                ).scalar() or 0
+                
+                debitos = db.session.query(func.sum(TransacaoToken.quantidade)).filter(
+                    TransacaoToken.user_id == user_id,
+                    TransacaoToken.tipo == 'debito'
+                ).scalar() or 0
+                
+                saldo_calculado = float(creditos - debitos)
+                
+                # Obter saldo armazenado
+                carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
+                if carteira:
+                    saldo_armazenado = float(carteira.saldo + carteira.saldo_garantia)
+                    
+                    if abs(saldo_calculado - saldo_armazenado) > 0.01:  # Tolerância de R$ 0,01
+                        user = User.query.get(user_id)
+                        nome_usuario = user.nome if user else f'ID {user_id}'
+                        
+                        inconsistencia = {
+                            'tipo': 'SALDO_INCORRETO',
+                            'user_id': user_id,
+                            'nome': nome_usuario,
+                            'saldo_calculado': saldo_calculado,
+                            'saldo_armazenado': saldo_armazenado,
+                            'diferenca': saldo_armazenado - saldo_calculado
+                        }
+                        relatorio['inconsistencias'].append(inconsistencia)
+                        relatorio['usuarios_com_problemas'].append(user_id)
+            
+            # 2. Verificar Total de Tokens em Circulação
+            total_carteiras = db.session.query(
+                func.sum(CarteiraToken.saldo + CarteiraToken.saldo_garantia)
+            ).scalar() or 0
+            
+            total_creditos = db.session.query(
+                func.sum(TransacaoToken.quantidade)
+            ).filter(TransacaoToken.tipo == 'credito').scalar() or 0
+            
+            total_debitos = db.session.query(
+                func.sum(TransacaoToken.quantidade)
+            ).filter(TransacaoToken.tipo == 'debito').scalar() or 0
+            
+            total_calculado = float(total_creditos - total_debitos)
+            total_real = float(total_carteiras)
+            
+            relatorio['resumo'] = {
+                'total_tokens_calculado': total_calculado,
+                'total_tokens_armazenado': total_real,
+                'diferenca_total': total_real - total_calculado,
+                'usuarios_verificados': len(usuarios_com_tokens),
+                'inconsistencias_encontradas': len(relatorio['inconsistencias'])
+            }
+            
+            # 3. Verificar transações sem código único
+            transacoes_sem_codigo = db.session.query(func.count(TransacaoToken.id)).filter(
+                db.or_(
+                    TransacaoToken.codigo_unico.is_(None),
+                    TransacaoToken.codigo_unico == ''
+                )
+            ).scalar() or 0
+            
+            if transacoes_sem_codigo > 0:
+                relatorio['inconsistencias'].append({
+                    'tipo': 'TRANSACOES_SEM_RASTREAMENTO',
+                    'quantidade': transacoes_sem_codigo,
+                    'descricao': 'Transações sem código único para rastreabilidade'
+                })
+            
+            # 4. Definir status geral
+            if relatorio['inconsistencias']:
+                relatorio['status'] = 'PROBLEMA_DETECTADO'
+                relatorio['acoes_recomendadas'] = [
+                    'Revisar transações dos usuários com problemas',
+                    'Executar rebalanceamento de contas',
+                    'Verificar logs de sistema para identificar causa raiz'
+                ]
+            
+            return relatorio
+            
+        except Exception as e:
+            logging.error(f"TokenService.audit_system_balances error: {e}")
+            return {
+                'status': 'ERRO_AUDITORIA',
+                'erro': str(e),
+                'inconsistencias': [],
+                'resumo': {}
+            }
+    
+    @staticmethod
+    def fix_balance_inconsistencies() -> Tuple[bool, str]:
+        """
+        PDR v3 - RF049: Ferramenta de ajuste de saldo para corrigir inconsistências
+        
+        Returns:
+            Tuple[bool, str]: (sucesso, relatório)
+        """
+        try:
+            relatorio_auditoria = TokenService.audit_system_balances()
+            
+            if not relatorio_auditoria['inconsistencias']:
+                return True, "✅ Sistema já está consistente. Nenhum ajuste necessário."
+            
+            correcoes_aplicadas = []
+            
+            for inconsistencia in relatorio_auditoria['inconsistencias']:
+                if inconsistencia['tipo'] == 'SALDO_INCORRETO':
+                    user_id = inconsistencia['user_id']
+                    saldo_correto = inconsistencia['saldo_calculado']
+                    diferenca = inconsistencia['diferenca']
+                    
+                    # Ajustar saldo na carteira
+                    carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
+                    if carteira:
+                        # Manter proporção entre saldo livre e garantia
+                        saldo_total_atual = float(carteira.saldo + carteira.saldo_garantia)
+                        if saldo_total_atual > 0:
+                            proporcao_livre = float(carteira.saldo) / saldo_total_atual
+                        else:
+                            proporcao_livre = 1.0
+                        
+                        # Recalcular saldos mantendo proporção
+                        novo_saldo_livre = Decimal(str(saldo_correto * proporcao_livre))
+                        novo_saldo_garantia = Decimal(str(saldo_correto * (1 - proporcao_livre)))
+                        
+                        carteira.saldo = novo_saldo_livre
+                        carteira.saldo_garantia = novo_saldo_garantia
+                        
+                        # Registrar ajuste na auditoria
+                        transacao_ajuste = TransacaoToken()
+                        transacao_ajuste.user_id = user_id
+                        transacao_ajuste.tipo = 'credito' if diferenca > 0 else 'debito'
+                        transacao_ajuste.quantidade = abs(diferenca)
+                        transacao_ajuste.descricao = f'CORREÇÃO AUTOMÁTICA: Ajuste de saldo por inconsistência detectada. Diferença: {diferenca:.2f}'
+                        transacao_ajuste.codigo_unico = str(uuid.uuid4()).replace('-', '')
+                        transacao_ajuste.admin_id = None  # Sistema automático
+                        db.session.add(transacao_ajuste)
+                        
+                        correcoes_aplicadas.append(f'Usuário {user_id}: Saldo corrigido de {saldo_total_atual:.2f} para {saldo_correto:.2f} TC')
+            
+            db.session.commit()
+            
+            relatorio_final = f"✅ Rebalanceamento concluído!\n\n"
+            relatorio_final += f"Correções aplicadas: {len(correcoes_aplicadas)}\n"
+            for correcao in correcoes_aplicadas:
+                relatorio_final += f"\u2022 {correcao}\n"
+            
+            return True, relatorio_final
+            
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"TokenService.fix_balance_inconsistencies error: {e}")
+            return False, f"Erro ao rebalancear: {str(e)}"

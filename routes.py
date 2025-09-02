@@ -2438,78 +2438,65 @@ def admin_tokens():
 @app.route('/admin/criar_tokens', methods=['POST'])
 @admin_required
 def admin_criar_tokens():
-    """Criar novos tokens na carteira do administrador"""
+    """PDR v3 - RF043: Emite novos tokens seguindo sistema contábil correto"""
     
     quantidade = request.form.get('quantidade')
-    descricao = request.form.get('descricao', 'Criação de novos tokens')
+    descricao = request.form.get('descricao', 'Emissão de novos tokens no sistema')
     
     try:
         quantidade = float(quantidade)
-        if quantidade <= 0 or quantidade > 1000000:
-            flash('Quantidade deve ser entre 1 e 1,000,000 tokens', 'error')
-            return redirect(url_for('admin_dashboard'))
-        
-        # Get current admin and their user account
         admin_id = session['admin_id']
-        admin = AdminUser.query.get(admin_id)
-        if not admin:
-            flash('Erro: administrador não encontrado', 'error')
-            return redirect(url_for('admin_dashboard'))
         
-        # Get or create admin's user account (where tokens will be stored)
-        admin_user = User.query.filter_by(email=admin.email).first()
-        if not admin_user:
-            # Create user account for admin automatically
-            admin_user = User(
-                email=admin.email,
-                phone='(00) 00000-0000',  # Admin phone placeholder
-                user_type='dual',  # Admin can act as both client and prestador
-                nome='Administrador do Sistema',
-                chave_pix='admin@sistema.com'  # Admin PIX key placeholder
-            )
-            admin_user.set_password('admin123')  # Default admin password
-            db.session.add(admin_user)
-            db.session.commit()
-            logging.info(f"Created user account for admin: {admin.email}")
-        
-        # Add tokens directly to admin's wallet
-        admin_user.add_tokens(
-            quantidade,
-            f'Criação de tokens pelo admin: {descricao}',
-            None
-        )
-        
-        # Create transaction record for tracking
-        transacao = Transacao(
-            tipo='escrow',
-            valor=quantidade,
-            descricao=f'Criação de {quantidade} tokens pelo admin - {descricao}'
-        )
-        db.session.add(transacao)
-        
-        # Create specific token transaction record for audit trail
-        transacao_token = TransacaoToken(
-            user_id=admin_user.id,
-            tipo='criacao_admin',
+        # Usar o novo serviço de emissão do PDR v3
+        sucesso, mensagem = TokenService.emit_tokens_admin(
+            admin_id=admin_id,
             quantidade=quantidade,
-            descricao=f'Criação de tokens pelo administrador: {descricao}',
-            admin_id=admin_id
+            descricao=descricao
         )
-        db.session.add(transacao_token)
         
-        db.session.commit()
-        
-        flash(f'✓ {quantidade:,.0f} tokens criados e adicionados à carteira administrativa!', 'success')
-        logging.info(f"Admin created {quantidade} tokens. Description: {descricao}")
+        if sucesso:
+            db.session.commit()
+            flash(mensagem, 'success')
+            logging.info(f"Admin {admin_id} emitiu {quantidade} tokens: {descricao}")
+        else:
+            flash(f'❌ Erro na emissão: {mensagem}', 'error')
+            logging.error(f"Falha na emissão de tokens: {mensagem}")
         
     except ValueError:
-        flash('Quantidade inválida', 'error')
+        flash('❌ Quantidade inválida', 'error')
     except Exception as e:
         db.session.rollback()
-        flash('Erro ao criar tokens', 'error')
-        logging.error(f"Error creating tokens: {e}")
+        flash('❌ Erro interno na emissão de tokens', 'error')
+        logging.error(f"Erro na emissão de tokens: {e}")
     
     return redirect(url_for('admin_dashboard'))
+
+@app.route('/admin/auditoria_sistema', methods=['GET', 'POST'])
+@admin_required
+def admin_auditoria_sistema():
+    """PDR v3 - RF048: Auditoria automática do sistema de tokens"""
+    
+    if request.method == 'POST':
+        acao = request.form.get('acao')
+        
+        if acao == 'executar_auditoria':
+            relatorio = TokenService.audit_system_balances()
+            flash('🔍 Auditoria executada com sucesso!', 'success')
+            return render_template('admin_auditoria.html', relatorio=relatorio)
+        
+        elif acao == 'rebalancear_sistema':
+            sucesso, mensagem = TokenService.fix_balance_inconsistencies()
+            if sucesso:
+                flash(f'✅ {mensagem}', 'success')
+            else:
+                flash(f'❌ Erro no rebalanceamento: {mensagem}', 'error')
+            
+            # Re-executar auditoria após correção
+            relatorio = TokenService.audit_system_balances()
+            return render_template('admin_auditoria.html', relatorio=relatorio)
+    
+    # GET: Mostrar página inicial de auditoria
+    return render_template('admin_auditoria.html', relatorio=None)
 
 @app.route('/admin/disputas')
 @admin_required
@@ -2788,32 +2775,24 @@ def buy_tokens():
             flash('Erro: conta de administrador não encontrada', 'error')
             return handle_redirect_after_purchase(return_to, link_id, current_role)
         
-        # Check if admin has sufficient tokens to sell
-        admin_balance = admin_user.get_saldo_tokens()
-        if admin_balance < amount:
-            flash(f'Saldo insuficiente de tokens no sistema. Disponível: {admin_balance:.2f} tokens', 'error')
+        # PDR v3 - RF044: Usar sistema oficial de venda de tokens
+        sucesso, mensagem = TokenService.sell_tokens_to_user(
+            user_id=user_id,
+            quantidade=amount,
+            descricao=f'Compra oficial de tokens por {user.nome}'
+        )
+        
+        if not sucesso:
+            flash(f'❌ Erro na compra: {mensagem}', 'error')
             return handle_redirect_after_purchase(return_to, link_id, current_role)
         
-        # Process token sale from admin to user
-        # 1. Remove tokens from admin wallet
-        admin_user.remove_tokens(
-            amount, 
-            f'Venda de tokens para {user.nome} (ID: {user.id})',
-            None
-        )
-        
-        # 2. Add tokens to user wallet
-        new_balance = user.add_tokens(
-            amount, 
-            f'Compra de {amount} tokens do administrador',
-            None
-        )
-        
-        # 3. Commit the transaction to save changes
+        # Commit the transaction to save changes
         db.session.commit()
         
-        flash(f'✓ {amount:.2f} tokens adquiridos com sucesso! Novo saldo: {new_balance:.2f} Tokens', 'success')
-        logging.info(f"Token purchase: User {user.nome} bought {amount} tokens from admin. New balance: {new_balance}")
+        # Get updated balance for display
+        novo_saldo = user.get_saldo_tokens()
+        flash(f'✅ {amount:.2f} tokens adquiridos com sucesso! Novo saldo: {novo_saldo:.2f} TC', 'success')
+        logging.info(f"Token purchase: User {user.nome} bought {amount} tokens from admin. New balance: {novo_saldo}")
         
     except ValueError:
         flash('Quantidade inválida', 'error')
