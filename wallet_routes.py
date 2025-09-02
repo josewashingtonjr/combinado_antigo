@@ -41,8 +41,8 @@ def wallet_view():
     transactions = []
     if wallet:
         transactions = WalletTransaction.query.filter(
-            (WalletTransaction.from_wallet == wallet.wallet_address) |
-            (WalletTransaction.to_wallet == wallet.wallet_address)
+            (WalletTransaction.from_wallet_id == wallet.id) |
+            (WalletTransaction.to_wallet_id == wallet.id)
         ).order_by(WalletTransaction.created_at.desc()).limit(10).all()
     
     return render_template('wallet_view.html',
@@ -67,8 +67,8 @@ def wallet_history():
     
     # Buscar todas as transações
     transactions = WalletTransaction.query.filter(
-        (WalletTransaction.from_wallet == wallet.wallet_address) |
-        (WalletTransaction.to_wallet == wallet.wallet_address)
+        (WalletTransaction.from_wallet_id == wallet.id) |
+        (WalletTransaction.to_wallet_id == wallet.id)
     ).order_by(WalletTransaction.created_at.desc()).all()
     
     return render_template('wallet_history.html',
