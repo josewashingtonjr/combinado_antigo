@@ -37,6 +37,8 @@ db = SQLAlchemy(app, model_class=Base)
 
 with app.app_context():
     import models  # noqa: F401
+    import wallet_models  # noqa: F401
+    import escrow_models  # noqa: F401
     # Only create tables if they don't exist - preserves data
     db.create_all()
     logging.info("Database tables created")
