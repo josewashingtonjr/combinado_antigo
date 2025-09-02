@@ -31,7 +31,15 @@ def test_wallet_only_system():
             # 1. Criar usuários de teste  
             print("\n👥 CRIANDO USUÁRIOS DE TESTE...")
             
-            # Limpar usuários de teste existentes
+            # Limpar carteiras de usuários de teste existentes
+            from wallet_models import Wallet
+            test_users = User.query.filter(User.email.like('%wallettest%')).all()
+            for test_user in test_users:
+                test_wallets = Wallet.query.filter_by(owner_id=test_user.id).all()
+                for wallet in test_wallets:
+                    db.session.delete(wallet)
+            
+            # Agora limpar usuários de teste
             User.query.filter(User.email.like('%wallettest%')).delete()
             db.session.commit()
             

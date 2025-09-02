@@ -17,6 +17,8 @@ from app import db
 from models import User, OrdemServico, AdminUser, Configuracao
 from services.wallet_service import WalletService
 from services.tax_calculator import TaxCalculator
+from escrow_models import EscrowWallet, EscrowTransaction
+from services.escrow_service import EscrowService
 
 
 class TransactionResult:

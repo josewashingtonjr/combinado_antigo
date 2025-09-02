@@ -507,6 +507,100 @@ class WalletService:
             logging.error(f"Erro na venda de tokens: {e}")
             return False, f"Erro interno: {str(e)}"
     
+    @staticmethod
+    def lock_tokens(wallet: Wallet, amount: float, description: str = "") -> Tuple[bool, str]:
+        """
+        Bloqueia tokens em uma carteira (move de disponível para bloqueado)
+        
+        Args:
+            wallet: Carteira do usuário
+            amount: Quantidade a bloquear
+            description: Descrição da operação
+            
+        Returns:
+            Tupla (sucesso, mensagem)
+        """
+        try:
+            amount = Decimal(str(amount))
+            
+            # Verificar saldo disponível
+            if wallet.balance_available < amount:
+                return False, f"Saldo insuficiente. Disponível: {wallet.balance_available:.2f}"
+            
+            # Criar transação de bloqueio
+            transaction = WalletTransaction(
+                from_wallet_id=wallet.id,
+                to_wallet_id=wallet.id,  # Mesma carteira
+                amount=amount,
+                description=description,
+                transaction_type='lock'
+            )
+            
+            # Atualizar saldos
+            wallet.balance_available -= amount
+            wallet.balance_locked += amount
+            
+            # Confirmar transação
+            transaction.confirm()
+            
+            db.session.add(transaction)
+            db.session.commit()
+            
+            logging.info(f"Tokens bloqueados: {amount} TC na carteira {wallet.wallet_address}")
+            return True, f"{amount} TC bloqueados com sucesso"
+            
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"Erro ao bloquear tokens: {e}")
+            return False, str(e)
+    
+    @staticmethod
+    def unlock_tokens(wallet: Wallet, amount: float, description: str = "") -> Tuple[bool, str]:
+        """
+        Desbloqueia tokens em uma carteira (move de bloqueado para disponível)
+        
+        Args:
+            wallet: Carteira do usuário
+            amount: Quantidade a desbloquear
+            description: Descrição da operação
+            
+        Returns:
+            Tupla (sucesso, mensagem)
+        """
+        try:
+            amount = Decimal(str(amount))
+            
+            # Verificar saldo bloqueado
+            if wallet.balance_locked < amount:
+                return False, f"Saldo bloqueado insuficiente. Disponível: {wallet.balance_locked:.2f}"
+            
+            # Criar transação de desbloqueio
+            transaction = WalletTransaction(
+                from_wallet_id=wallet.id,
+                to_wallet_id=wallet.id,  # Mesma carteira
+                amount=amount,
+                description=description,
+                transaction_type='unlock'
+            )
+            
+            # Atualizar saldos
+            wallet.balance_locked -= amount
+            wallet.balance_available += amount
+            
+            # Confirmar transação
+            transaction.confirm()
+            
+            db.session.add(transaction)
+            db.session.commit()
+            
+            logging.info(f"Tokens desbloqueados: {amount} TC na carteira {wallet.wallet_address}")
+            return True, f"{amount} TC desbloqueados com sucesso"
+            
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"Erro ao desbloquear tokens: {e}")
+            return False, str(e)
+    
     @staticmethod  
     def block_tokens_guarantee(user_id: int, amount: float, description: str = "", order_id: int = None) -> Tuple[bool, str]:
         """
@@ -588,3 +682,90 @@ class WalletService:
                 'usuarios_com_problemas': [],
                 'acoes_recomendadas': []
             }
+    
+    @staticmethod
+    def has_sufficient_balance(user_id: int, amount: float) -> bool:
+        """
+        Verifica se usuário tem saldo suficiente disponível
+        
+        Args:
+            user_id: ID do usuário
+            amount: Quantidade necessária
+            
+        Returns:
+            bool: True se tem saldo suficiente
+        """
+        wallet = WalletService.get_user_wallet(user_id)
+        if not wallet:
+            return False
+        return float(wallet.balance_available) >= amount
+    
+    @staticmethod
+    def transfer_tokens_from_guarantee(from_user_id: int, to_user_id: int, amount: float, description: str = "") -> Tuple[bool, str]:
+        """
+        Transfere tokens da garantia (saldo bloqueado) de um usuário para outro
+        
+        Args:
+            from_user_id: ID do usuário remetente
+            to_user_id: ID do usuário destinatário
+            amount: Quantidade a transferir
+            description: Descrição da transferência
+            
+        Returns:
+            Tupla (sucesso, mensagem)
+        """
+        try:
+            from_wallet = WalletService.get_user_wallet(from_user_id)
+            to_wallet = WalletService.get_user_wallet(to_user_id)
+            
+            if not from_wallet:
+                return False, "Carteira do remetente não encontrada"
+            if not to_wallet:
+                return False, "Carteira do destinatário não encontrada"
+            
+            amount = Decimal(str(amount))
+            
+            # Verificar se tem saldo bloqueado suficiente
+            if from_wallet.balance_locked < amount:
+                return False, f"Saldo bloqueado insuficiente. Disponível: {from_wallet.balance_locked}"
+            
+            # Criar transação de desbloqueio + transferência
+            transaction = WalletTransaction(
+                from_wallet_id=from_wallet.id,
+                to_wallet_id=to_wallet.id,
+                amount=amount,
+                description=description,
+                transaction_type='transfer_from_guarantee'
+            )
+            
+            # Atualizar saldos
+            from_wallet.balance_locked -= amount
+            to_wallet.balance_available += amount
+            
+            # Confirmar transação
+            transaction.confirm()
+            
+            db.session.add(transaction)
+            db.session.commit()
+            
+            logging.info(f"Transferência da garantia: {amount} TC de {from_wallet.wallet_address} para {to_wallet.wallet_address}")
+            return True, f"Transferência de {amount} TC realizada com sucesso"
+            
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"Erro na transferência da garantia: {e}")
+            return False, str(e)
+    
+    @staticmethod
+    def get_guaranteed_balance(user_id: int) -> float:
+        """
+        Retorna o saldo bloqueado (garantia) de um usuário
+        
+        Args:
+            user_id: ID do usuário
+            
+        Returns:
+            float: Saldo bloqueado como garantia
+        """
+        wallet = WalletService.get_user_wallet(user_id)
+        return float(wallet.balance_locked) if wallet else 0.0
