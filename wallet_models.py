@@ -181,6 +181,7 @@ class WalletTransaction(db.Model):
     # Hash chain para imutabilidade
     transaction_hash = db.Column(db.String(64), unique=True, nullable=False)
     previous_hash = db.Column(db.String(64), nullable=False, default='GENESIS')
+    hash_timestamp = db.Column(db.Float, nullable=False)  # Timestamp fixo para cálculo de hash
     
     # Status e timestamps
     status = db.Column(db.Enum('pending', 'confirmed', 'failed', name='transaction_status'), 
@@ -200,16 +201,38 @@ class WalletTransaction(db.Model):
     
     def calculate_hash(self):
         """Calcula hash da transação para garantir imutabilidade"""
-        # Incluir timestamp para garantir unicidade absoluta
-        timestamp = self.created_at.timestamp() if self.created_at else time.time()
-        data = f"{self.transaction_id}{self.from_wallet_id}{self.to_wallet_id}{self.amount}{self.previous_hash}{timestamp}"
+        # Usar timestamp fixo armazenado para garantir consistência
+        timestamp = self.hash_timestamp if hasattr(self, 'hash_timestamp') and self.hash_timestamp else time.time()
+        
+        # Normalizar valores para garantir consistência
+        from_wallet = self.from_wallet_id if self.from_wallet_id is not None else "NULL"
+        to_wallet = self.to_wallet_id if self.to_wallet_id is not None else "NULL"
+        amount = f"{float(self.amount):.2f}"  # Sempre 2 casas decimais
+        
+        data = f"{self.transaction_id}{from_wallet}{to_wallet}{amount}{self.previous_hash}{timestamp}"
         return hashlib.sha256(data.encode()).hexdigest()
     
+    def __init__(self, **kwargs):
+        """Inicializa transação e calcula hash imediatamente para garantir imutabilidade"""
+        super().__init__(**kwargs)
+        # Garantir que transaction_id existe antes de calcular hash
+        if not self.transaction_id:
+            self.transaction_id = str(uuid.uuid4()).replace('-', '')
+        # Garantir que created_at existe antes de calcular hash
+        if not self.created_at:
+            self.created_at = datetime.now()
+        # Definir timestamp fixo para hash (imutável)
+        if not hasattr(self, 'hash_timestamp') or not self.hash_timestamp:
+            self.hash_timestamp = time.time()
+        # Calcular hash apenas uma vez na criação
+        if not self.transaction_hash:
+            self.transaction_hash = self.calculate_hash()
+    
     def confirm(self):
-        """Confirma a transação"""
+        """Confirma a transação sem recalcular hash (garante imutabilidade)"""
         self.status = 'confirmed'
         self.confirmed_at = datetime.now()
-        self.transaction_hash = self.calculate_hash()
+        # Hash já foi calculado na criação - não recalcular para manter imutabilidade
     
     def fail(self):
         """Marca transação como falha"""
