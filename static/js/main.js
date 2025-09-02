@@ -75,6 +75,11 @@
                     formatPhone(input);
                 }
                 
+                // Format CPF on input
+                if (input.name === 'cpf') {
+                    formatCPF(input);
+                }
+                
                 // Format currency values
                 if (input.name === 'valor' && input.type === 'number') {
                     formatCurrency(input);
@@ -123,6 +128,16 @@
             if (value && !phoneRegex.test(value)) {
                 isValid = false;
                 errorMessage = 'Digite um telefone válido: (11) 99999-9999';
+            }
+        }
+        
+        // CPF validation
+        else if (field.name === 'cpf') {
+            // Remove non-digit characters for validation
+            const cpfClean = value.replace(/\D/g, '');
+            if (value && cpfClean.length !== 11) {
+                isValid = false;
+                errorMessage = 'CPF deve ter exatamente 11 dígitos';
             }
         }
         
@@ -707,6 +722,23 @@
             value = value.replace(/(\d{2})(\d{4})(\d+)/, '($1) $2-$3');
         } else if (value.length >= 3) {
             value = value.replace(/(\d{2})(\d+)/, '($1) $2');
+        }
+        
+        input.value = value;
+    }
+    
+    function formatCPF(input) {
+        let value = input.value.replace(/\D/g, '');
+        
+        // Limita a 11 dígitos
+        value = value.slice(0, 11);
+        
+        if (value.length >= 9) {
+            value = value.replace(/(\d{3})(\d{3})(\d{3})(\d+)/, '$1.$2.$3-$4');
+        } else if (value.length >= 6) {
+            value = value.replace(/(\d{3})(\d{3})(\d+)/, '$1.$2.$3');
+        } else if (value.length >= 3) {
+            value = value.replace(/(\d{3})(\d+)/, '$1.$2');
         }
         
         input.value = value;
