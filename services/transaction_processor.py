@@ -437,6 +437,159 @@ class TransactionProcessor:
             return TransactionResult(False, f"Erro interno: {str(e)}")
     
     @staticmethod
+    def process_contestation_resolution(ordem_id: int, decisao: str, admin_id: int, motivo: str = "") -> TransactionResult:
+        """
+        Resolve uma contestação a favor do cliente ou prestador
+        
+        Args:
+            ordem_id: ID da ordem contestada
+            decisao: 'cliente' ou 'prestador' - quem ganha a disputaço
+            admin_id: ID do administrador que resolve
+            motivo: Motivo da decisão
+            
+        Returns:
+            TransactionResult: Resultado da operação
+        """
+        try:
+            # Validações
+            ordem = OrdemServico.query.get(ordem_id)
+            if not ordem:
+                return TransactionResult(False, "Ordem não encontrada")
+            
+            if ordem.status != 'contestado':
+                return TransactionResult(False, "Ordem não está contestada")
+            
+            if decisao not in ['cliente', 'prestador']:
+                return TransactionResult(False, "Decisão deve ser 'cliente' ou 'prestador'")
+            
+            valor_servico = float(ordem.valor)
+            cliente_id = ordem.cliente_id
+            prestador_id = ordem.prestador_id
+            
+            # Calcular taxas
+            from services.tax_calculator import TaxCalculator
+            tax_calculation = TaxCalculator.calculate_service_taxes(valor_servico)
+            
+            # Buscar escrows da ordem
+            from services.escrow_service import EscrowService
+            escrows = EscrowWallet.query.filter_by(ordem_id=ordem_id).all()
+            
+            if not escrows:
+                logging.warning(f"Nenhuma carteira de escrow encontrada para ordem {ordem_id}")
+                return TransactionResult(False, "Escrows não encontrados para resolução")
+            
+            # Mapear escrows por tipo
+            escrow_map = {escrow.escrow_type: escrow for escrow in escrows}
+            cliente_wallet = WalletService.get_or_create_user_wallet(cliente_id)
+            prestador_wallet = WalletService.get_or_create_user_wallet(prestador_id)
+            admin_wallet = WalletService.get_or_create_user_wallet(admin_id)
+            
+            if decisao == 'cliente':
+                # Cliente ganha - devolver tudo para o cliente
+                # 1. Devolver valor principal
+                escrow_principal = escrow_map.get(EscrowType.PRINCIPAL)
+                if escrow_principal:
+                    sucesso, msg = EscrowService.release_escrow(
+                        escrow_principal,
+                        cliente_wallet.wallet_address,
+                        admin_id,
+                        f'Contestação resolvida a favor do cliente - OS #{ordem_id}: {motivo}'
+                    )
+                    if not sucesso:
+                        logging.error(f"Erro ao devolver valor principal: {msg}")
+                
+                # 2. Taxa vai para admin (já era da plataforma)
+                escrow_taxa = escrow_map.get(EscrowType.PLATFORM_FEE)
+                if escrow_taxa:
+                    sucesso, msg = EscrowService.release_escrow(
+                        escrow_taxa,
+                        admin_wallet.wallet_address,
+                        admin_id,
+                        f'Taxa mantida pela plataforma - contestação cliente - OS #{ordem_id}'
+                    )
+                
+                # 3. Garantia do prestador vai para admin como penalidade
+                escrow_garantia = escrow_map.get(EscrowType.GUARANTEE)
+                if escrow_garantia:
+                    sucesso, msg = EscrowService.release_escrow(
+                        escrow_garantia,
+                        admin_wallet.wallet_address,
+                        admin_id,
+                        f'Penalidade por contestação perdida - prestador - OS #{ordem_id}'
+                    )
+                
+                resultado_msg = f"Contestação resolvida a favor do CLIENTE. Valores devolvidos e prestador penalizado."
+            
+            else:  # prestador ganha
+                # Prestador ganha - pagar prestador normalmente
+                # 1. Valor principal para prestador
+                escrow_principal = escrow_map.get(EscrowType.PRINCIPAL)
+                if escrow_principal:
+                    sucesso, msg = EscrowService.release_escrow(
+                        escrow_principal,
+                        prestador_wallet.wallet_address,
+                        admin_id,
+                        f'Pagamento principal - contestação resolvida a favor do prestador - OS #{ordem_id}: {motivo}'
+                    )
+                
+                # 2. Taxa para admin
+                escrow_taxa = escrow_map.get(EscrowType.PLATFORM_FEE)
+                if escrow_taxa:
+                    sucesso, msg = EscrowService.release_escrow(
+                        escrow_taxa,
+                        admin_wallet.wallet_address,
+                        admin_id,
+                        f'Taxa da plataforma - contestação prestador - OS #{ordem_id}'
+                    )
+                
+                # 3. Garantia de volta para prestador
+                escrow_garantia = escrow_map.get(EscrowType.GUARANTEE)
+                if escrow_garantia:
+                    sucesso, msg = EscrowService.release_escrow(
+                        escrow_garantia,
+                        prestador_wallet.wallet_address,
+                        admin_id,
+                        f'Liberação da garantia - contestação ganha - OS #{ordem_id}'
+                    )
+                
+                # Penalidade para cliente (taxa de contestação adicional)
+                penalidade_cliente = valor_servico * 0.10  # 10% de penalidade
+                sucesso_penalidade, _ = TokenService.transfer_tokens(
+                    cliente_id,
+                    admin_id,
+                    penalidade_cliente,
+                    f'Penalidade por contestação perdida - cliente - OS #{ordem_id}'
+                )
+                
+                resultado_msg = f"Contestação resolvida a favor do PRESTADOR. Cliente penalizado em {penalidade_cliente:.2f} TC."
+            
+            # Atualizar ordem
+            ordem.status = 'finalizado'
+            ordem.resolucao_admin = f"Decisão: {decisao.upper()} - {motivo}"
+            ordem.resolvido_por_admin = admin_id
+            ordem.data_resolucao_admin = datetime.now()
+            
+            db.session.commit()
+            
+            logging.info(f"TransactionProcessor.process_contestation_resolution: Ordem {ordem_id} resolvida a favor de {decisao}")
+            
+            return TransactionResult(
+                True,
+                resultado_msg,
+                {
+                    'ordem_id': ordem_id,
+                    'decisao': decisao,
+                    'resolvido_por': admin_id,
+                    'motivo': motivo
+                }
+            )
+            
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"TransactionProcessor.process_contestation_resolution error: {e}")
+            return TransactionResult(False, f"Erro interno: {str(e)}")
+    
+    @staticmethod
     def process_token_purchase(user_id: int, amount: float) -> TransactionResult:
         """
         Processa compra de tokens de um usuário
