@@ -87,16 +87,18 @@ class User(db.Model):
     
     def get_saldo_tokens(self):
         """Get user's token balance from new wallet system"""
-        wallet = self.get_wallet()
-        if wallet:
-            return float(wallet.balance_available)
+        from services.wallet_service import WalletService
         
         # Se for admin, buscar carteira admin
-        if self.is_admin():
-            from services.wallet_service import WalletService
+        if self.is_admin() or self.user_type == 'admin':
             admin_wallet = WalletService.get_admin_wallet()
             if admin_wallet:
                 return float(admin_wallet.balance_available)
+        
+        # Para usuários normais, buscar carteira por user_id (mais confiável)
+        wallet = WalletService.get_user_wallet(self.id)
+        if wallet:
+            return float(wallet.balance_available)
         
         return 0.0
     
@@ -116,16 +118,18 @@ class User(db.Model):
     
     def get_saldo_garantia(self):
         """Get user's tokens in guarantee"""
-        wallet = self.get_wallet()
-        if wallet:
-            return float(wallet.balance_locked)
+        from services.wallet_service import WalletService
         
         # Se for admin, buscar carteira admin
-        if self.is_admin():
-            from services.wallet_service import WalletService
+        if self.is_admin() or self.user_type == 'admin':
             admin_wallet = WalletService.get_admin_wallet()
             if admin_wallet:
                 return float(admin_wallet.balance_locked)
+        
+        # Para usuários normais, buscar carteira por user_id (mais confiável)
+        wallet = WalletService.get_user_wallet(self.id)
+        if wallet:
+            return float(wallet.balance_locked)
         
         return 0.0
     

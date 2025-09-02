@@ -2710,8 +2710,8 @@ def buy_tokens():
         # PDR v3 - RF044: Usar sistema oficial de venda de tokens
         sucesso, mensagem = WalletService.sell_tokens_to_user(
             user_id=user_id,
-            quantidade=amount,
-            descricao=f'Compra oficial de tokens por {user.nome}'
+            amount=amount,
+            description=f'Compra oficial de tokens por {user.nome}'
         )
         
         if not sucesso:
