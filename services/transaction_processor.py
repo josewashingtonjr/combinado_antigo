@@ -2,7 +2,7 @@
 Transaction Processor - Orquestra operações financeiras complexas
 
 Este serviço coordena operações que envolvem múltiplos componentes:
-- Combina TokenService e TaxCalculator
+- Combina WalletService e TaxCalculator
 - Processa fluxos completos de pagamento
 - Gerencia transações de escrow
 - Controla liberação de garantias
@@ -15,7 +15,7 @@ import logging
 from datetime import datetime
 from app import db
 from models import User, OrdemServico, AdminUser, Configuracao
-from services.token_service import TokenService
+from services.wallet_service import WalletService
 from services.tax_calculator import TaxCalculator
 
 
@@ -72,15 +72,15 @@ class TransactionProcessor:
             valor_total_bloqueio_cliente = valor_servico + valor_taxa_contestacao
             
             # Verificar se cliente tem tokens suficientes para valor + taxa de contestação
-            if not TokenService.has_sufficient_balance(cliente_id, valor_total_bloqueio_cliente):
-                saldo_atual = TokenService.get_balance(cliente_id)
+            if not WalletService.has_sufficient_balance(cliente_id, valor_total_bloqueio_cliente):
+                saldo_atual = WalletService.get_balance(cliente_id)
                 return TransactionResult(
                     False, 
                     f"Saldo insuficiente! Necessário: {valor_total_bloqueio_cliente:.2f} tokens (serviço: {valor_servico:.2f} + taxa contestação: {valor_taxa_contestacao:.2f}), disponível: {saldo_atual:.2f} tokens"
                 )
             
             # Bloquear tokens do cliente (valor + taxa de contestação) como garantia total
-            sucesso_bloqueio, novo_saldo = TokenService.block_tokens_guarantee(
+            sucesso_bloqueio, novo_saldo = WalletService.block_tokens_guarantee(
                 cliente_id,
                 valor_total_bloqueio_cliente,
                 f'Pagamento + taxa contestação garantido - OS #{ordem.id}',
@@ -100,11 +100,11 @@ class TransactionProcessor:
             
             # CORREÇÃO: Verificar se prestador já tem tokens suficientes EM GARANTIA para esta ordem
             # O prestador deve ter BLOQUEADO a garantia quando criou a ordem
-            saldo_garantia_prestador = TokenService.get_guaranteed_balance(prestador_id)
+            saldo_garantia_prestador = WalletService.get_guaranteed_balance(prestador_id)
             
             if saldo_garantia_prestador < garantia_necessaria:
                 # Reverter bloqueio do cliente
-                TokenService.release_tokens_guarantee(
+                WalletService.release_tokens_guarantee(
                     cliente_id, valor_servico, 
                     f'Reversão - prestador sem garantia - OS #{ordem.id}', 
                     ordem.id
@@ -124,7 +124,7 @@ class TransactionProcessor:
             
             if not sucesso_escrow:
                 # Reverter bloqueio do cliente se escrow falhou
-                TokenService.release_tokens_guarantee(
+                WalletService.release_tokens_guarantee(
                     cliente_id, valor_total_bloqueio_cliente, 
                     f'Reversão - erro escrow - OS #{ordem.id}', 
                     ordem.id
@@ -144,7 +144,7 @@ class TransactionProcessor:
             if not sucesso_principal:
                 logging.error(f"Erro ao depositar valor principal no escrow: {msg}")
                 # Reverter tudo se depósito falhou
-                TokenService.release_tokens_guarantee(
+                WalletService.release_tokens_guarantee(
                     cliente_id, valor_total_bloqueio_cliente, 
                     f'Reversão - erro depósito escrow principal - OS #{ordem.id}', 
                     ordem.id
@@ -356,7 +356,7 @@ class TransactionProcessor:
                 prestador_id = ordem.prestador_id
                 
                 # Cobrar penalidade da garantia do prestador
-                sucesso_penalidade, _ = TokenService.debit_tokens_guarantee(
+                sucesso_penalidade, _ = WalletService.debit_tokens_guarantee(
                     prestador_id,
                     tax_calculation.penalty_fee,
                     f'Penalidade por cancelamento - OS #{ordem.id}',
@@ -365,7 +365,7 @@ class TransactionProcessor:
                 
                 if sucesso_penalidade and admin_user:
                     # Transferir penalidade para admin
-                    TokenService.add_tokens(
+                    WalletService.add_tokens(
                         admin_user.id,
                         tax_calculation.penalty_fee,
                         f'Penalidade recebida - OS #{ordem.id}',
@@ -375,7 +375,7 @@ class TransactionProcessor:
                 # Liberar restante da garantia do prestador
                 garantia_restante = tax_calculation.guarantee_amount - tax_calculation.penalty_fee
                 if garantia_restante > 0:
-                    TokenService.release_tokens_guarantee(
+                    WalletService.release_tokens_guarantee(
                         prestador_id,
                         garantia_restante,
                         f'Liberação parcial de garantia - OS #{ordem.id}',
@@ -384,7 +384,7 @@ class TransactionProcessor:
                 
                 # Liberar tokens do cliente
                 if ordem.cliente_id:
-                    TokenService.release_tokens_guarantee(
+                    WalletService.release_tokens_guarantee(
                         ordem.cliente_id,
                         valor_servico,
                         f'Liberação - cancelamento por prestador - OS #{ordem.id}',
@@ -396,7 +396,7 @@ class TransactionProcessor:
             elif cancelled_by == 'cliente':
                 # Cliente cancela: sem penalidade, apenas liberações
                 if ordem.cliente_id:
-                    TokenService.release_tokens_guarantee(
+                    WalletService.release_tokens_guarantee(
                         ordem.cliente_id,
                         valor_servico,
                         f'Liberação - cancelamento por cliente - OS #{ordem.id}',
@@ -404,7 +404,7 @@ class TransactionProcessor:
                     )
                 
                 # Liberar garantia completa do prestador
-                TokenService.release_tokens_guarantee(
+                WalletService.release_tokens_guarantee(
                     ordem.prestador_id,
                     tax_calculation.guarantee_amount,
                     f'Liberação - cancelamento por cliente - OS #{ordem.id}',
@@ -554,7 +554,7 @@ class TransactionProcessor:
                 
                 # Penalidade para cliente (taxa de contestação adicional)
                 penalidade_cliente = valor_servico * 0.10  # 10% de penalidade
-                sucesso_penalidade, _ = TokenService.transfer_tokens(
+                sucesso_penalidade, _ = WalletService.transfer_tokens(
                     cliente_id,
                     admin_id,
                     penalidade_cliente,
@@ -606,14 +606,14 @@ class TransactionProcessor:
                 return TransactionResult(False, "Quantidade deve ser entre 1 e 10.000 tokens")
             
             # Vender tokens do admin para o usuário
-            sucesso, mensagem = TokenService.sell_tokens_to_user(
+            sucesso, mensagem = WalletService.sell_tokens_to_user(
                 user_id,
                 amount,
                 f"Compra de {amount} tokens"
             )
             
             if sucesso:
-                novo_saldo = TokenService.get_balance(user_id)
+                novo_saldo = WalletService.get_balance(user_id)
                 logging.info(f"TransactionProcessor.process_token_purchase: Usuário {user_id} comprou {amount} tokens")
                 
                 return TransactionResult(
@@ -622,7 +622,7 @@ class TransactionProcessor:
                     {
                         'amount_purchased': amount,
                         'new_balance': novo_saldo,
-                        'admin_balance': TokenService.get_admin_balance()
+                        'admin_balance': WalletService.get_admin_balance()
                     }
                 )
             else:
@@ -652,8 +652,8 @@ class TransactionProcessor:
             breakdown = TaxCalculator.get_fee_breakdown(valor_servico)
             
             # Saldos atuais
-            cliente_balance = TokenService.get_balance(ordem.cliente_id) if ordem.cliente_id else 0
-            prestador_balance = TokenService.get_balance(ordem.prestador_id)
+            cliente_balance = WalletService.get_balance(ordem.cliente_id) if ordem.cliente_id else 0
+            prestador_balance = WalletService.get_balance(ordem.prestador_id)
             
             return {
                 'ordem_id': ordem.id,
@@ -663,7 +663,7 @@ class TransactionProcessor:
                 'saldos': {
                     'cliente': cliente_balance,
                     'prestador': prestador_balance,
-                    'admin': TokenService.get_admin_balance()
+                    'admin': WalletService.get_admin_balance()
                 },
                 'blocked_amounts': {
                     'cliente_payment': valor_servico if ordem.status in ['aceito', 'em_andamento', 'aguardando_confirmacao_cliente'] else 0,

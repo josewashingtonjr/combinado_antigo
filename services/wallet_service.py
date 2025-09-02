@@ -14,7 +14,7 @@ from wallet_models import Wallet, WalletTransaction, WalletType, EscrowType
 
 
 class WalletService:
-    """Serviço para operações com carteiras digitais"""
+    """Serviço unificado para operações com carteiras digitais e tokens"""
     
     @staticmethod
     def create_wallet(wallet_type: WalletType, owner_id: int = None, 
@@ -397,3 +397,194 @@ class WalletService:
             db.session.rollback()
             logging.error(f"Erro ao queimar tokens: {e}")
             return False, str(e)
+    
+    # =====================================================================
+    # MÉTODOS MIGRADOS DO TOKENSERVICE PARA COMPATIBILIDADE
+    # =====================================================================
+    
+    @staticmethod
+    def get_balance(user_id: int) -> float:
+        """
+        Obtém saldo total do usuário (disponível + bloqueado)
+        
+        Args:
+            user_id: ID do usuário
+            
+        Returns:
+            float: Saldo total em tokens
+        """
+        wallet = WalletService.get_user_wallet(user_id)
+        if not wallet:
+            return 0.0
+        return float(wallet.balance_available + wallet.balance_locked)
+    
+    @staticmethod
+    def transfer_tokens(from_user_id: int, to_user_id: int, amount: float, description: str = "") -> Tuple[bool, str]:
+        """
+        Transfere tokens entre usuários
+        
+        Args:
+            from_user_id: ID do usuário remetente
+            to_user_id: ID do usuário destinatário  
+            amount: Quantidade a transferir
+            description: Descrição da transferência
+            
+        Returns:
+            Tupla (sucesso, mensagem)
+        """
+        try:
+            # Obter carteiras
+            from_wallet = WalletService.get_user_wallet(from_user_id)
+            to_wallet = WalletService.get_user_wallet(to_user_id)
+            
+            if not from_wallet:
+                return False, "Carteira do remetente não encontrada"
+            if not to_wallet:
+                return False, "Carteira do destinatário não encontrada"
+            
+            # Realizar transferência
+            success, msg = WalletService.transfer(from_wallet, to_wallet, amount, description)
+            
+            if success:
+                logging.info(f"TokenService.transfer_tokens: {amount} tokens transferidos de {from_user_id} para {to_user_id}")
+            
+            return success, msg
+            
+        except Exception as e:
+            logging.error(f"Erro na transferência: {e}")
+            return False, str(e)
+    
+    @staticmethod
+    def sell_tokens_to_user(user_id: int, amount: float, description: str = "") -> Tuple[bool, str]:
+        """
+        Admin vende tokens para usuário
+        
+        Args:
+            user_id: ID do usuário comprador
+            amount: Quantidade de tokens
+            description: Descrição da venda
+            
+        Returns:
+            Tupla (sucesso, mensagem)
+        """
+        try:
+            # Obter carteira admin
+            admin_wallet = WalletService.get_admin_wallet()
+            if not admin_wallet:
+                return False, "Carteira administrativa não encontrada"
+            
+            # Verificar se admin tem saldo
+            if not admin_wallet.can_spend(Decimal(str(amount))):
+                return False, f"Admin não possui saldo suficiente. Disponível: {admin_wallet.balance_available}"
+            
+            # Obter/criar carteira do usuário
+            user_wallet = WalletService.get_user_wallet(user_id)
+            if not user_wallet:
+                # Obter CPF do usuário para criar carteira
+                from models import User
+                user = User.query.get(user_id)
+                if not user or not user.cpf:
+                    return False, "Usuário não encontrado ou CPF ausente"
+                
+                user_wallet = WalletService.create_wallet(WalletType.USER, user_id, user.cpf)
+                if not user_wallet:
+                    return False, "Falha ao criar carteira para destinatário"
+            
+            # Realizar transferência
+            success, msg = WalletService.transfer(
+                admin_wallet, 
+                user_wallet, 
+                amount, 
+                description or f"Compra oficial de tokens por {user.nome if 'user' in locals() else f'usuário {user_id}'}"
+            )
+            
+            if success:
+                logging.info(f"TokenService.sell_tokens_to_user: Admin vendeu {amount} tokens para usuário {user_id}")
+            
+            return success, msg if success else f"Falha ao criar carteira para destinatário: {msg}"
+            
+        except Exception as e:
+            logging.error(f"Erro na venda de tokens: {e}")
+            return False, f"Erro interno: {str(e)}"
+    
+    @staticmethod  
+    def block_tokens_guarantee(user_id: int, amount: float, description: str = "", order_id: int = None) -> Tuple[bool, str]:
+        """
+        Bloqueia tokens como garantia
+        
+        Args:
+            user_id: ID do usuário
+            amount: Quantidade a bloquear
+            description: Descrição do bloqueio
+            order_id: ID da ordem (opcional)
+            
+        Returns:
+            Tupla (sucesso, saldo_disponível_após_bloqueio)
+        """
+        try:
+            wallet = WalletService.get_user_wallet(user_id)
+            if not wallet:
+                return False, "Carteira não encontrada"
+            
+            success, msg = WalletService.lock_tokens(wallet, amount, description or f"Garantia - OS #{order_id}")
+            
+            if success:
+                logging.info(f"TokenService.block_tokens_guarantee: {amount} tokens bloqueados para usuário {user_id}. Saldo disponível: {wallet.balance_available}")
+                return True, str(float(wallet.balance_available))
+            else:
+                return False, msg
+                
+        except Exception as e:
+            logging.error(f"Erro ao bloquear garantia: {e}")
+            return False, str(e)
+    
+    @staticmethod
+    def audit_system_balances() -> dict:
+        """
+        Auditoria simplificada do sistema usando apenas WalletService
+        
+        Returns:
+            dict: Relatório de auditoria
+        """
+        try:
+            relatorio = {
+                'status': 'OK',
+                'inconsistencias': [],
+                'resumo': {},
+                'usuarios_com_problemas': [],
+                'acoes_recomendadas': []
+            }
+            
+            # Verificar carteiras ativas
+            from models import User
+            wallets = Wallet.query.filter_by(is_active=True).all()
+            total_sistema = 0
+            
+            for wallet in wallets:
+                total_wallet = float(wallet.balance_available + wallet.balance_locked)
+                total_sistema += total_wallet
+                
+                if wallet.wallet_type == WalletType.USER and total_wallet > 0:
+                    user = User.query.get(wallet.owner_id)
+                    if user:
+                        relatorio['resumo'][f'user_{user.id}'] = {
+                            'nome': user.nome,
+                            'saldo': total_wallet,
+                            'disponivel': float(wallet.balance_available),
+                            'bloqueado': float(wallet.balance_locked)
+                        }
+            
+            relatorio['resumo']['total_sistema'] = total_sistema
+            relatorio['resumo']['total_carteiras'] = len(wallets)
+            
+            return relatorio
+            
+        except Exception as e:
+            logging.error(f"Erro na auditoria: {e}")
+            return {
+                'status': 'ERRO',
+                'inconsistencias': [f'Erro na auditoria: {str(e)}'],
+                'resumo': {},
+                'usuarios_com_problemas': [],
+                'acoes_recomendadas': []
+            }

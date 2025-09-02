@@ -8,7 +8,7 @@ from app import app, db
 from models import User, AdminUser, OrdemServico, Configuracao, TransacaoToken, ConvitePrestador
 from messaging_service import messaging_service
 from smart_contract_service import smart_contract_service
-from services.token_service import TokenService
+from services.wallet_service import WalletService
 from services.transaction_processor import TransactionProcessor
 
 # Novos imports para sistema unificado de autenticação
@@ -1377,8 +1377,8 @@ def confirmar_servico():
         )
         
         # 3. Transferir valor líquido DA GARANTIA para prestador
-        from services.token_service import TokenService
-        sucesso_pagamento, msg_pagamento = TokenService.transfer_tokens_from_guarantee(
+        from services.wallet_service import WalletService
+        sucesso_pagamento, msg_pagamento = WalletService.transfer_tokens_from_guarantee(
             cliente.id,
             prestador.id,
             valor_liquido_prestador,
@@ -1397,9 +1397,9 @@ def confirmar_servico():
         if admin:
             admin_user = User.query.filter_by(email=admin.email).first()
             if admin_user:
-                # Use TokenService diretamente para admin, passando admin_id
-                from services.token_service import TokenService
-                TokenService.add_tokens(
+                # Use WalletService diretamente para admin, passando admin_id
+                from services.wallet_service import WalletService
+                WalletService.add_tokens(
                     admin_user.id,
                     valor_taxa_servico,
                     f'Taxa de serviço recebida (circulação) - OS #{ordem.id}',
@@ -1636,7 +1636,7 @@ def admin_auditoria():
     
     try:
         # Usar sistema PDR v3 de auditoria
-        relatorio_pdr = TokenService.audit_system_balances()
+        relatorio_pdr = WalletService.audit_system_balances()
         
         # Manter código legado para compatibilidade
         # 1. Análise geral do sistema
@@ -1770,7 +1770,7 @@ def admin_rebalanceamento():
             return redirect(url_for('admin_auditoria'))
         
         # Executar rebalanceamento com aprovação
-        sucesso, mensagem = TokenService.fix_balance_inconsistencies(admin_approved=True)
+        sucesso, mensagem = WalletService.fix_balance_inconsistencies(admin_approved=True)
         
         if sucesso:
             flash(f'✅ {mensagem}', 'success')
@@ -2369,7 +2369,7 @@ def admin_criar_tokens():
             return redirect(url_for('admin_login'))
         
         # Usar o novo serviço de emissão do PDR v3
-        sucesso, mensagem = TokenService.emit_tokens_admin(
+        sucesso, mensagem = WalletService.emit_tokens_admin(
             admin_id=admin_id,
             quantidade=quantidade,
             descricao=descricao
@@ -2401,7 +2401,7 @@ def admin_auditoria_sistema():
         acao = request.form.get('acao')
         
         if acao == 'executar_auditoria':
-            relatorio = TokenService.audit_system_balances()
+            relatorio = WalletService.audit_system_balances()
             flash('🔍 Auditoria executada com sucesso!', 'success')
             return render_template('admin_auditoria.html', relatorio=relatorio)
         
@@ -2412,7 +2412,7 @@ def admin_auditoria_sistema():
             logging.critical(f"TENTATIVA BLOQUEADA: Admin {session.get('admin_id')} tentou rebalanceamento via rota insegura")
             
             # Re-executar auditoria após correção
-            relatorio = TokenService.audit_system_balances()
+            relatorio = WalletService.audit_system_balances()
             return render_template('admin_auditoria.html', relatorio=relatorio)
     
     # GET: Mostrar página inicial de auditoria
@@ -2482,7 +2482,7 @@ def admin_resolver_disputa():
                 if cliente:
                     # 1. Transferir pagamento DA GARANTIA do cliente para prestador (valor líquido)
                     valor_liquido_prestador = float(ordem.valor) - valor_taxa_servico
-                    sucesso_pagamento, _ = TokenService.transfer_tokens_from_guarantee(
+                    sucesso_pagamento, _ = WalletService.transfer_tokens_from_guarantee(
                         ordem.cliente_id,
                         ordem.prestador_id,
                         valor_liquido_prestador,
@@ -2495,7 +2495,7 @@ def admin_resolver_disputa():
                     admin_user = User.query.filter_by(email=admin.email).first() if admin else None
                     
                     if admin_user:
-                        sucesso_taxa, _ = TokenService.transfer_tokens_from_guarantee(
+                        sucesso_taxa, _ = WalletService.transfer_tokens_from_guarantee(
                             ordem.cliente_id,
                             admin_user.id,
                             valor_taxa_servico,
@@ -2508,7 +2508,7 @@ def admin_resolver_disputa():
                     taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
                     valor_taxa_contestacao = float(ordem.valor) * taxa_contestacao
                     
-                    TokenService.release_tokens_guarantee(
+                    WalletService.release_tokens_guarantee(
                         ordem.cliente_id,
                         valor_taxa_contestacao,
                         f'Devolução taxa de contestação não usada - decisão a favor do prestador - OS #{ordem.id}',
@@ -2581,7 +2581,7 @@ def admin_resolver_disputa():
                         valor_total_devolucao = float(ordem.valor) + valor_taxa_contestacao
                         
                         # Liberar todos os tokens do cliente que estavam em garantia
-                        sucesso_liberacao, _ = TokenService.release_tokens_guarantee(
+                        sucesso_liberacao, _ = WalletService.release_tokens_guarantee(
                             ordem.cliente_id,
                             valor_total_devolucao,
                             f'Devolução total por decisão administrativa a favor do cliente - OS #{ordem.id}',
@@ -2680,7 +2680,7 @@ def buy_tokens():
             return handle_redirect_after_purchase(return_to, link_id, current_role)
         
         # PDR v3 - RF044: Usar sistema oficial de venda de tokens
-        sucesso, mensagem = TokenService.sell_tokens_to_user(
+        sucesso, mensagem = WalletService.sell_tokens_to_user(
             user_id=user_id,
             quantidade=amount,
             descricao=f'Compra oficial de tokens por {user.nome}'

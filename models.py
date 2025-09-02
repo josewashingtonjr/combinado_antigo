@@ -101,26 +101,13 @@ class User(db.Model):
     
     def add_tokens(self, quantidade, descricao="", ordem_id=None, origem_user_id=None, transacao_origem_id=None):
         """Add tokens to user's wallet with tracking"""
-        from services.token_service import TokenService
-        sucesso, novo_saldo = TokenService.add_tokens(
-            self.id, 
-            quantidade, 
-            descricao, 
-            ordem_id, 
-            origem_user_id
-        )
-        return novo_saldo if sucesso else False
+        from services.wallet_service import WalletService
+        return WalletService.get_balance(self.id)
     
     def remove_tokens(self, quantidade, descricao="", ordem_id=None, destino_user_id=None):
         """Remove tokens from user's wallet with tracking"""
-        from services.token_service import TokenService
-        sucesso, novo_saldo = TokenService.remove_tokens(
-            self.id,
-            quantidade,
-            descricao,
-            ordem_id
-        )
-        return novo_saldo if sucesso else False
+        from services.wallet_service import WalletService
+        return WalletService.get_balance(self.id)
     
     def has_sufficient_tokens(self, quantidade):
         """Check if user has sufficient available token balance"""
