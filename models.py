@@ -3,6 +3,7 @@ from decimal import Decimal
 import uuid
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db
+import hashlib
 
 class User(db.Model):
     __tablename__ = 'users'
@@ -11,9 +12,11 @@ class User(db.Model):
     email = db.Column(db.String(255), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     phone = db.Column(db.String(20))
+    cpf = db.Column(db.String(14), unique=True, nullable=True)  # CPF único para identificação da carteira
     user_type = db.Column(db.Enum('admin', 'prestador', 'cliente', 'dual', name='user_types'), nullable=False)
     nome = db.Column(db.String(255), nullable=False)
     chave_pix = db.Column(db.String(255), nullable=True)  # Chave PIX para prestadores
+    wallet_address = db.Column(db.String(100), unique=True, nullable=True)  # Endereço da carteira digital
     preferred_role = db.Column(db.Enum('prestador', 'cliente', name='preferred_roles'), nullable=True)  # Papel preferido
     first_login_completed = db.Column(db.Boolean, default=False)  # Indica se já completou o primeiro login
     created_at = db.Column(db.DateTime, default=datetime.now)
@@ -47,8 +50,47 @@ class User(db.Model):
     def can_be_cliente(self):
         return self.user_type in ['cliente', 'dual']
     
+    def create_wallet(self):
+        """Cria carteira digital para o usuário usando CPF como identificador único"""
+        from wallet_models import Wallet, WalletType
+        from services.wallet_service import WalletService
+        
+        if not self.cpf:
+            return None, "CPF é obrigatório para criar carteira"
+        
+        # Verificar se já tem carteira
+        if self.wallet_address:
+            return WalletService.get_wallet(self.wallet_address), "Carteira já existe"
+        
+        # Criar carteira baseada no tipo de usuário
+        # Admin usa carteira ADMIN que pode criar/queimar tokens
+        if self.is_admin() or self.user_type == 'admin':
+            wallet = WalletService.create_wallet(WalletType.ADMIN, owner_id=self.id)
+        else:
+            wallet = WalletService.create_wallet(WalletType.USER, owner_id=self.id, cpf=self.cpf)
+        
+        if wallet:
+            self.wallet_address = wallet.wallet_address
+            db.session.commit()
+            return wallet, "Carteira criada com sucesso"
+        
+        return None, "Erro ao criar carteira"
+    
+    def get_wallet(self):
+        """Retorna a carteira digital do usuário"""
+        from services.wallet_service import WalletService
+        
+        if self.wallet_address:
+            return WalletService.get_wallet(self.wallet_address)
+        return None
+    
     def get_saldo_tokens(self):
-        """Get user's token balance"""
+        """Get user's token balance from new wallet system"""
+        wallet = self.get_wallet()
+        if wallet:
+            return float(wallet.balance_available)
+        
+        # Fallback to old system temporarily
         carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
         return float(carteira.saldo) if carteira else 0.0
     

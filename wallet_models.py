@@ -1,0 +1,215 @@
+"""
+Sistema de Carteiras Digitais para Token Combinado
+Implementa carteiras segregadas com rastreabilidade completa
+"""
+
+from app import db
+from datetime import datetime
+import hashlib
+import uuid
+from decimal import Decimal
+from enum import Enum
+from sqlalchemy import UniqueConstraint, Index
+
+
+class WalletType(Enum):
+    """Tipos de carteira no sistema"""
+    USER = "user"           # Carteira de usuário
+    ADMIN = "admin"         # Carteira administrativa (emissão/queima)
+    ESCROW = "escrow"       # Carteira de escrow para ordens
+    SYSTEM = "system"       # Carteira do sistema para taxas
+
+
+class EscrowType(Enum):
+    """Tipos de escrow para ordens de serviço"""
+    PRINCIPAL = "principal"           # Valor principal do serviço
+    PLATFORM_FEE = "platform_fee"     # Taxa da plataforma
+    GUARANTEE = "guarantee"           # Garantia do prestador
+    CONTESTATION = "contestation"    # Taxa de contestação
+
+
+class Wallet(db.Model):
+    """
+    Carteira digital para armazenar tokens
+    Cada entidade tem sua própria carteira identificada univocamente
+    """
+    __tablename__ = 'wallets'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    wallet_address = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    wallet_type = db.Column(db.Enum(WalletType), nullable=False)
+    owner_id = db.Column(db.Integer, nullable=True)  # ID do usuário ou admin
+    owner_cpf_hash = db.Column(db.String(64), nullable=True)  # Hash do CPF para usuários
+    
+    # Saldos segregados
+    balance_available = db.Column(db.Numeric(15, 2), default=0, nullable=False)
+    balance_locked = db.Column(db.Numeric(15, 2), default=0, nullable=False)
+    
+    # Metadados
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+    is_active = db.Column(db.Boolean, default=True)
+    
+    # Para carteiras de escrow
+    order_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=True)
+    escrow_type = db.Column(db.Enum(EscrowType), nullable=True)
+    
+    # Relationships
+    transactions_sent = db.relationship('WalletTransaction', 
+                                       foreign_keys='WalletTransaction.from_wallet_id',
+                                       backref='sender_wallet')
+    transactions_received = db.relationship('WalletTransaction', 
+                                           foreign_keys='WalletTransaction.to_wallet_id',
+                                           backref='receiver_wallet')
+    
+    __table_args__ = (
+        UniqueConstraint('order_id', 'escrow_type', name='uq_order_escrow_type'),
+        Index('idx_wallet_type_owner', 'wallet_type', 'owner_id'),
+    )
+    
+    @classmethod
+    def generate_wallet_address(cls, wallet_type, identifier):
+        """
+        Gera endereço único para carteira
+        USER: USER-{CPF_HASH}
+        ADMIN: ADMIN-{UUID}
+        ESCROW: ESCROW-{TYPE}-{ORDER_ID}
+        """
+        if wallet_type == WalletType.USER:
+            # Para usuários, usar hash do CPF
+            cpf_hash = hashlib.sha256(identifier.encode()).hexdigest()[:16].upper()
+            return f"USER-{cpf_hash}"
+        elif wallet_type == WalletType.ADMIN:
+            # Para admin, usar UUID
+            return f"ADMIN-{uuid.uuid4().hex[:16].upper()}"
+        elif wallet_type == WalletType.ESCROW:
+            # Para escrow, incluir tipo e ordem
+            escrow_type, order_id = identifier
+            return f"ESCROW-{escrow_type.value.upper()}-{order_id}"
+        elif wallet_type == WalletType.SYSTEM:
+            # Para sistema, identificador único
+            return f"SYSTEM-{identifier.upper()}"
+        else:
+            raise ValueError(f"Invalid wallet type: {wallet_type}")
+    
+    @classmethod
+    def create_user_wallet(cls, user_id, cpf):
+        """Cria carteira para usuário com CPF como identificador"""
+        cpf_clean = ''.join(filter(str.isdigit, cpf))
+        cpf_hash = hashlib.sha256(cpf_clean.encode()).hexdigest()
+        
+        wallet = cls(
+            wallet_address=cls.generate_wallet_address(WalletType.USER, cpf_clean),
+            wallet_type=WalletType.USER,
+            owner_id=user_id,
+            owner_cpf_hash=cpf_hash
+        )
+        return wallet
+    
+    @classmethod
+    def create_admin_wallet(cls, admin_id):
+        """Cria carteira para administrador"""
+        wallet = cls(
+            wallet_address=cls.generate_wallet_address(WalletType.ADMIN, str(admin_id)),
+            wallet_type=WalletType.ADMIN,
+            owner_id=admin_id
+        )
+        return wallet
+    
+    @classmethod
+    def create_escrow_wallet(cls, order_id, escrow_type):
+        """Cria carteira de escrow para uma ordem"""
+        wallet = cls(
+            wallet_address=cls.generate_wallet_address(WalletType.ESCROW, (escrow_type, order_id)),
+            wallet_type=WalletType.ESCROW,
+            order_id=order_id,
+            escrow_type=escrow_type
+        )
+        return wallet
+    
+    def get_total_balance(self):
+        """Retorna saldo total (disponível + bloqueado)"""
+        return float(self.balance_available + self.balance_locked)
+    
+    def can_spend(self, amount):
+        """Verifica se pode gastar o valor solicitado"""
+        return float(self.balance_available) >= float(amount)
+    
+    def lock_balance(self, amount):
+        """Bloqueia parte do saldo disponível"""
+        amount = Decimal(str(amount))
+        if self.balance_available >= amount:
+            self.balance_available -= amount
+            self.balance_locked += amount
+            return True
+        return False
+    
+    def unlock_balance(self, amount):
+        """Desbloqueia parte do saldo bloqueado"""
+        amount = Decimal(str(amount))
+        if self.balance_locked >= amount:
+            self.balance_locked -= amount
+            self.balance_available += amount
+            return True
+        return False
+    
+    def __repr__(self):
+        return f'<Wallet {self.wallet_address}: Available={self.balance_available}, Locked={self.balance_locked}>'
+
+
+class WalletTransaction(db.Model):
+    """
+    Transação atômica entre carteiras
+    Cada transação é imutável e rastreável
+    """
+    __tablename__ = 'wallet_transactions'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    transaction_id = db.Column(db.String(64), unique=True, nullable=False, default=lambda: uuid.uuid4().hex)
+    
+    # Carteiras envolvidas
+    from_wallet_id = db.Column(db.Integer, db.ForeignKey('wallets.id'), nullable=True)
+    to_wallet_id = db.Column(db.Integer, db.ForeignKey('wallets.id'), nullable=False)
+    
+    # Valor e descrição
+    amount = db.Column(db.Numeric(15, 2), nullable=False)
+    description = db.Column(db.Text)
+    transaction_type = db.Column(db.String(50))  # mint, transfer, burn, lock, unlock
+    
+    # Hash chain para imutabilidade
+    transaction_hash = db.Column(db.String(64), unique=True, nullable=False)
+    previous_hash = db.Column(db.String(64), nullable=False, default='GENESIS')
+    
+    # Status e timestamps
+    status = db.Column(db.Enum('pending', 'confirmed', 'failed', name='transaction_status'), 
+                      default='pending', nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.now)
+    confirmed_at = db.Column(db.DateTime)
+    
+    # Referência opcional a ordem de serviço
+    order_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=True)
+    
+    # Índices para performance
+    __table_args__ = (
+        Index('idx_transaction_wallets', 'from_wallet_id', 'to_wallet_id'),
+        Index('idx_transaction_hash', 'transaction_hash'),
+        Index('idx_transaction_status', 'status'),
+    )
+    
+    def calculate_hash(self):
+        """Calcula hash da transação para garantir imutabilidade"""
+        data = f"{self.transaction_id}{self.from_wallet_id}{self.to_wallet_id}{self.amount}{self.previous_hash}"
+        return hashlib.sha256(data.encode()).hexdigest()
+    
+    def confirm(self):
+        """Confirma a transação"""
+        self.status = 'confirmed'
+        self.confirmed_at = datetime.now()
+        self.transaction_hash = self.calculate_hash()
+    
+    def fail(self):
+        """Marca transação como falha"""
+        self.status = 'failed'
+    
+    def __repr__(self):
+        return f'<WalletTransaction {self.transaction_id}: {self.amount} from {self.from_wallet_id} to {self.to_wallet_id}>'
