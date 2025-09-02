@@ -575,7 +575,7 @@ class TokenService:
             # Registrar transação de emissão (RF043)
             transacao = TransacaoToken()
             transacao.user_id = admin_user.id
-            transacao.tipo = 'EMISSION'  # Tipo específico para emissão
+            transacao.tipo = 'criacao_admin'  # Tipo correto para emissão administrativa
             transacao.quantidade = quantidade
             transacao.descricao = f'EMISSÃO DE TOKENS: {descricao}' if descricao else f'Emissão de {quantidade} tokens pelo Admin'
             transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
