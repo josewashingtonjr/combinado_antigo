@@ -66,6 +66,39 @@ class EscrowService:
             
             db.session.commit()
             
+            # CORREÇÃO: Criar as carteiras Wallet correspondentes aos escrows
+            from wallet_models import WalletType
+            
+            # Criar carteira Wallet para escrow principal
+            wallet_principal = WalletService.create_wallet(
+                WalletType.ESCROW, 
+                order_id=ordem_id, 
+                escrow_type=EscrowType.PRINCIPAL
+            )
+            if wallet_principal:
+                # Atualizar endereço do escrow para coincidir com a carteira criada
+                escrow_principal.wallet_address = wallet_principal.wallet_address
+            
+            # Criar carteira Wallet para escrow taxa
+            wallet_taxa = WalletService.create_wallet(
+                WalletType.ESCROW, 
+                order_id=ordem_id, 
+                escrow_type=EscrowType.PLATFORM_FEE
+            )
+            if wallet_taxa:
+                escrow_taxa.wallet_address = wallet_taxa.wallet_address
+            
+            # Criar carteira Wallet para escrow garantia
+            wallet_garantia = WalletService.create_wallet(
+                WalletType.ESCROW, 
+                order_id=ordem_id, 
+                escrow_type=EscrowType.GUARANTEE
+            )
+            if wallet_garantia:
+                escrow_garantia.wallet_address = wallet_garantia.wallet_address
+            
+            db.session.commit()
+            
             logger.info(f"Escrows criados para ordem {ordem_id}")
             logger.info(f"  Principal: {escrow_principal.wallet_address} = {valor_principal:.2f} TC")
             logger.info(f"  Taxa: {escrow_taxa.wallet_address} = {valor_taxa:.2f} TC")
