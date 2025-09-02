@@ -815,7 +815,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                         <small>{{ transacao.created_at.strftime('%d/%m/%y %H:%M') }}</small>
                                     </td>
                                     <td>
-                                        {% if transacao.tipo == 'credito' %}
+                                        {% if transacao.transaction_type in ['transfer', 'unlock'] and transacao.to_wallet == user.wallet_address %}
                                             <span class="badge bg-success">
                                                 <i class="fas fa-plus me-1"></i>Crédito
                                             </span>
@@ -826,18 +826,18 @@ document.addEventListener('DOMContentLoaded', function() {
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <small>{{ transacao.descricao|truncate(40) }}</small>
+                                        <small>{{ transacao.description|truncate(40) }}</small>
                                     </td>
                                     <td>
-                                        {% if transacao.ordem_id %}
-                                            <small class="text-muted">#{{ transacao.ordem_id }}</small>
+                                        {% if transacao.order_id %}
+                                            <small class="text-muted">#{{ transacao.order_id }}</small>
                                         {% else %}
                                             <small class="text-muted">-</small>
                                         {% endif %}
                                     </td>
                                     <td class="text-end">
-                                        <span class="{{ 'text-success' if transacao.tipo == 'credito' else 'text-danger' }}">
-                                            {{ '+' if transacao.tipo == 'credito' else '-' }}{{ "%.2f"|format(transacao.quantidade) }}
+                                        <span class="{{ 'text-success' if transacao.to_wallet == user.wallet_address else 'text-danger' }}">
+                                            {{ '+' if transacao.to_wallet == user.wallet_address else '-' }}{{ "%.2f"|format(transacao.amount) }}
                                         </span>
                                     </td>
                                 </tr>
