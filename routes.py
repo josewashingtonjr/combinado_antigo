@@ -2326,7 +2326,11 @@ def admin_criar_tokens():
         # CORREÇÃO: Tratar valores formatados em português
         valor_limpo = quantidade.replace('.', '').replace(',', '.')
         quantidade = float(valor_limpo)
-        admin_id = session['admin_id']
+        admin_id = session.get('admin_id')
+        
+        if not admin_id:
+            flash('❌ Sessão administrativa inválida. Faça login novamente.', 'error')
+            return redirect(url_for('admin_login'))
         
         # Usar o novo serviço de emissão do PDR v3
         sucesso, mensagem = TokenService.emit_tokens_admin(

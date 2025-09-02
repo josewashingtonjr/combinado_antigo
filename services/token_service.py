@@ -551,9 +551,16 @@ class TokenService:
                 return False, "Quantidade deve ser entre 1 e 1,000,000 tokens"
             
             # Verificar se admin existe
+            logging.info(f"Tentando emitir tokens - admin_id: {admin_id}")
             admin = AdminUser.query.get(admin_id)
-            if not admin or admin.papel != 'admin':
-                return False, "Admin não encontrado ou inválido"
+            
+            if not admin:
+                logging.error(f"AdminUser com ID {admin_id} não encontrado no banco")
+                return False, f"Admin não encontrado (ID: {admin_id})"
+            
+            if admin.papel != 'admin':
+                logging.error(f"AdminUser ID {admin_id} tem papel {admin.papel}, esperado 'admin'")
+                return False, f"Usuário não tem papel de administrador"
             
             # Obter conta de usuário do admin
             admin_user = User.query.filter_by(email=admin.email).first()
