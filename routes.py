@@ -1045,14 +1045,8 @@ def excluir_os():
                         ordem.id
                     )
                 
-                # Record penalty transaction
-                transacao_penalidade = Transacao(
-                    ordem_id=ordem.id,
-                    tipo='penalidade',
-                    valor=valor_taxa_desistencia,
-                    descricao=f'Taxa de desistência do prestador - OS #{ordem.id}'
-                )
-                db.session.add(transacao_penalidade)
+                # Taxa de desistência já processada via sistema de tokens
+                logging.info(f'Taxa de desistência aplicada: {valor_taxa_desistencia} tokens - OS #{ordem.id}')
                 
                 flash_message = f'Ordem cancelada! Taxa de desistência de R$ {valor_taxa_desistencia:.2f} cobrada da garantia.'
             else:
@@ -1159,14 +1153,8 @@ def complete_order_acceptance():
             ordem.status = 'garantido'  # Payment guaranteed as tokens
         
         # Create escrow transaction (simulated)
-        transacao = Transacao(
-            ordem_id=ordem.id,
-            tipo='escrow',
-            valor=ordem.valor,
-            descricao='Valor convertido em Tokens Combinado para o prestador'
-        )
-        
-        db.session.add(transacao)
+        # Aceite via sistema de tokens já processado
+        logging.info(f'Aceite processado - Ordem {ordem.id}: {ordem.valor} tokens')
         db.session.commit()
         
         # Clear session variables
@@ -1283,13 +1271,8 @@ def process_order_acceptance():
         ordem.status = 'garantido'
         
         # 6. Create transactions for tracking
-        transacao_venda = Transacao(
-            ordem_id=ordem.id,
-            tipo='escrow',
-            valor=valor_servico,
-            descricao=f'Pagamento garantido via tokens - OS #{ordem.id}'
-        )
-        db.session.add(transacao_venda)
+        # Pagamento garantido via sistema de tokens já processado
+        logging.info(f'Pagamento garantido processado - OS #{ordem.id}: {valor_servico} tokens')
         
         # 8. Smart contract acceptance
         contract_id, contract = smart_contract_service.get_contract_by_order_id(ordem.id)
@@ -1330,14 +1313,8 @@ def recusar_os():
         ordem.status = 'rejeitado'
         
         # Create transaction record
-        transacao = Transacao(
-            ordem_id=ordem.id,
-            tipo='rejeicao',
-            valor=0,
-            descricao=f'Ordem rejeitada pelo cliente'
-        )
-        
-        db.session.add(transacao)
+        # Rejeição registrada no histórico da ordem
+        logging.info(f'Ordem {ordem.id} rejeitada pelo cliente')
         db.session.commit()
         
         # Clear session variables if this was a pending acceptance
@@ -1371,13 +1348,8 @@ def finalizar_servico():
             ordem.status = 'aguardando_confirmacao_cliente'
             
             # Registra apenas que o prestador declarou o serviço como concluído
-            transacao_prestador_finalizou = Transacao(
-                ordem_id=ordem.id,
-                tipo='pagamento',
-                valor=0,  # Valor zero porque ainda não liberou tokens
-                descricao='Prestador declarou serviço concluído - aguardando confirmação do cliente'
-            )
-            db.session.add(transacao_prestador_finalizou)
+            # Finalização pelo prestador registrada no histórico
+            logging.info(f'Prestador finalizou ordem {ordem.id} - aguardando confirmação do cliente')
             
             # TODO: Aqui seria enviada notificação para o cliente confirmar/avaliar
             # messaging_service.send_confirmation_request(ordem)
@@ -1516,21 +1488,8 @@ def confirmar_servico():
         ordem.valor_recebido = valor_liquido_prestador
         
         # 7. Registrar transações para histórico
-        transacao_taxa = Transacao(
-            ordem_id=ordem.id,
-            tipo='taxa',
-            valor=valor_taxa_servico,
-            descricao='Taxa da plataforma (após confirmação do cliente)'
-        )
-        db.session.add(transacao_taxa)
-        
-        transacao_finalizacao = Transacao(
-            ordem_id=ordem.id,
-            tipo='pagamento',
-            valor=valor_liquido_prestador,
-            descricao=f'Serviço confirmado pelo cliente (nota: {nota}/5) - tokens transferidos para prestador'
-        )
-        db.session.add(transacao_finalizacao)
+        # Taxa e pagamento final via sistema de tokens já processados
+        logging.info(f'Serviço confirmado (nota {nota}/5) - Taxa: {valor_taxa_servico}, Prestador: {valor_liquido_prestador} tokens')
         
         db.session.commit()
         
@@ -1584,13 +1543,8 @@ def contestar_servico():
         ordem.data_contestacao = datetime.now()
         
         # Registrar contestação como transação
-        transacao_contestacao = Transacao(
-            ordem_id=ordem.id,
-            tipo='penalidade',
-            valor=0,
-            descricao=f'Serviço contestado pelo cliente: {motivo_contestacao[:100]}'
-        )
-        db.session.add(transacao_contestacao)
+        # Contestação registrada no histórico da ordem
+        logging.info(f'Serviço contestado - Ordem {ordem.id}: {motivo_contestacao[:100]}')
         
         db.session.commit()
         
@@ -1697,7 +1651,7 @@ def admin_users():
     return render_template('admin_users.html', users=users, admin_users=admin_users)
 
 # FUNÇÕES OBSOLETAS REMOVIDAS: admin_transacao_detalhes e admin_transacoes 
-# Essas funções foram removidas pois utilizavam a tabela Transacao obsoleta
+# Essas funções foram removidas pois utilizavam a tabela TransacaoToken obsoleta
 # O sistema agora usa apenas TransacaoToken para gerenciamento de tokens
 
 @app.route('/admin/auditoria')
@@ -2199,7 +2153,7 @@ def admin_delete_user():
                 # Delete token transactions for this order
                 TransacaoToken.query.filter_by(ordem_id=order.id).delete()
                 # Delete regular transactions for this order
-                Transacao.query.filter_by(ordem_id=order.id).delete()
+                TransacaoToken.query.filter_by(ordem_id=order.id).delete()
             
             # Delete user's token transactions (not related to orders)
             TransacaoToken.query.filter_by(user_id=user.id).delete()
@@ -2251,7 +2205,7 @@ def delete_prestador_account():
             orders = OrdemServico.query.filter_by(prestador_id=user.id).all()
             for order in orders:
                 # Delete transactions for this order
-                Transacao.query.filter_by(ordem_id=order.id).delete()
+                TransacaoToken.query.filter_by(ordem_id=order.id).delete()
             
             # Delete orders where user is prestador
             OrdemServico.query.filter_by(prestador_id=user.id).delete()
@@ -2590,21 +2544,8 @@ def admin_resolver_disputa():
                         ordem.valor_recebido = valor_liquido_prestador
                         
                         # Record transactions
-                        transacao_pagamento = Transacao(
-                            ordem_id=ordem.id,
-                            tipo='pagamento',
-                            valor=valor_liquido_prestador,
-                            descricao=f'Pagamento por decisão administrativa a favor do prestador'
-                        )
-                        db.session.add(transacao_pagamento)
-                        
-                        transacao_taxa = Transacao(
-                            ordem_id=ordem.id,
-                            tipo='taxa',
-                            valor=valor_taxa_servico,
-                            descricao='Taxa da plataforma (decisão administrativa)'
-                        )
-                        db.session.add(transacao_taxa)
+                        # Pagamento e taxa via sistema de tokens já processados
+                        logging.info(f'Mediação decidida: Prestador recebeu {valor_liquido_prestador}, Taxa: {valor_taxa_servico} tokens')
                         
                         flash(f'Disputa resolvida a favor do prestador. Pagamento de {valor_liquido_prestador:.2f} tokens transferido. Taxa de {valor_taxa_servico:.2f} tokens cobrada.', 'success')
                     else:
@@ -2641,14 +2582,8 @@ def admin_resolver_disputa():
                             ordem.id
                         )
                 
-                # Record penalty transaction
-                transacao_penalidade = Transacao(
-                    ordem_id=ordem.id,
-                    tipo='penalidade',
-                    valor=tokens_garantia_bloqueados,
-                    descricao=f'Penalidade aplicada por decisão administrativa a favor do cliente'
-                )
-                db.session.add(transacao_penalidade)
+                # Penalidade já processada via sistema de tokens
+                logging.info(f'Penalidade administrativa aplicada: {tokens_garantia_bloqueados} tokens')
                 
                 # CORREÇÃO: Devolver TODOS os tokens bloqueados do cliente (valor + taxa de contestação)
                 if ordem.cliente_id:
