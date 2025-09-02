@@ -937,19 +937,8 @@ def criar_os():
             )
             
             db.session.add(ordem)
-            db.session.flush()  # Get the order ID without committing
-            
-            # Block tokens as guarantee
-            saldo_apos_bloqueio = prestador.block_tokens_guarantee(
-                tokens_garantia_necessarios,
-                f'Garantia para taxas - OS #{ordem.id}',
-                ordem.id
-            )
-            
-            if saldo_apos_bloqueio is False:
-                db.session.rollback()
-                flash('Erro ao bloquear tokens de garantia. Tente novamente.', 'error')
-                return render_template('criar_os.html')
+            # NÃO bloquear tokens aqui - só quando o cliente aceitar
+            # Os tokens só devem ser bloqueados após aceitação do cliente
             
             db.session.commit()
             
@@ -962,7 +951,7 @@ def criar_os():
                 logging.info(f"Smart contract created: {contract['contract_id']}")
             
             # For now, messaging is disabled, just show the link
-            flash(f'Ordem de Serviço criada! {tokens_garantia_necessarios:.2f} tokens bloqueados em garantia. Envie este link ao cliente: {client_link}', 'success')
+            flash(f'Ordem de Serviço criada! Envie este link ao cliente: {client_link}', 'success')
             
             return redirect(url_for('prestador'))
             
