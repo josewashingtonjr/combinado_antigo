@@ -121,40 +121,38 @@
                                     <tr>
                                         <td class="fw-bold">#{{ transacao.id }}</td>
                                         <td>
-                                            {% if transacao.tipo == 'criacao_admin' %}
+                                            {% if transacao.transaction_type == 'mint' %}
                                                 <span class="badge bg-warning">
-                                                    <i class="fas fa-plus-circle me-1"></i>Criação Admin
+                                                    <i class="fas fa-plus-circle me-1"></i>Emissão
                                                 </span>
-                                            {% elif transacao.tipo == 'compra' %}
-                                                <span class="badge bg-success">Compra</span>
-                                            {% elif transacao.tipo == 'credito' %}
-                                                <span class="badge bg-primary">Crédito</span>
-                                            {% elif transacao.tipo == 'debito' %}
-                                                <span class="badge bg-danger">Débito</span>
-                                            {% elif transacao.tipo == 'multa' %}
-                                                <span class="badge bg-dark">Multa</span>
+                                            {% elif transacao.transaction_type == 'transfer' %}
+                                                <span class="badge bg-success">Transferência</span>
+                                            {% elif transacao.transaction_type == 'burn' %}
+                                                <span class="badge bg-danger">Queima</span>
+                                            {% elif transacao.transaction_type == 'lock' %}
+                                                <span class="badge bg-info">Bloqueio</span>
+                                            {% elif transacao.transaction_type == 'unlock' %}
+                                                <span class="badge bg-primary">Desbloqueio</span>
                                             {% else %}
-                                                <span class="badge bg-secondary">{{ transacao.tipo.title() }}</span>
+                                                <span class="badge bg-secondary">{{ transacao.transaction_type.title() }}</span>
                                             {% endif %}
                                         </td>
-                                        <td class="fw-bold text-success">{{ "{:,.2f}".format(transacao.quantidade or 0) }} TC</td>
+                                        <td class="fw-bold text-success">{{ "{:,.2f}".format(transacao.amount or 0) }} TC</td>
                                         <td>
-                                            {% if transacao.user %}
-                                                <i class="fas fa-user text-primary me-1"></i>
-                                                {{ transacao.user.nome or transacao.user.email }}
+                                            {% if transacao.from_wallet %}
+                                                <small>{{ transacao.from_wallet[:12] }}...</small>
                                             {% else %}
                                                 <span class="text-muted">Sistema</span>
                                             {% endif %}
                                         </td>
                                         <td>
-                                            {% if transacao.admin_id %}
-                                                <i class="fas fa-user-shield text-warning me-1"></i>
-                                                Admin #{{ transacao.admin_id }}
+                                            {% if transacao.to_wallet %}
+                                                <small>{{ transacao.to_wallet[:12] }}...</small>
                                             {% else %}
                                                 <span class="text-muted">-</span>
                                             {% endif %}
                                         </td>
-                                        <td>{{ transacao.descricao[:50] }}{% if transacao.descricao|length > 50 %}...{% endif %}</td>
+                                        <td>{{ transacao.description[:50] }}{% if transacao.description|length > 50 %}...{% endif %}</td>
                                         <td>{{ transacao.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
                                     </tr>
                                     {% endfor %}
