@@ -2739,10 +2739,19 @@ def sell_tokens():
         # Process token buyback - user to admin (CIRCULAÇÃO)
         # Use WalletService to transfer tokens correctly
         from services.wallet_service import WalletService
+        from wallet_models import Wallet
+        
+        # Get wallets
+        user_wallet = Wallet.query.filter_by(user_id=user_id).first()
+        admin_wallet = Wallet.query.filter_by(user_id=admin_user.id).first()
+        
+        if not user_wallet or not admin_wallet:
+            flash('Erro: carteiras não encontradas', 'error')
+            return redirect(url_for('vender_tokens'))
         
         sucesso, mensagem = WalletService.transfer(
-            from_user_id=user_id,
-            to_user_id=admin_user.id,
+            from_wallet=user_wallet,
+            to_wallet=admin_wallet,
             amount=amount,
             description=f'Venda de tokens para o administrador (saque) - {user.nome}',
             order_id=None
