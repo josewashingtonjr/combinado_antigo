@@ -14,6 +14,8 @@ import logging
 import uuid
 from app import db
 from models import User, CarteiraToken, TransacaoToken, AdminUser
+from services.wallet_service import WalletService
+from wallet_models import WalletType
 
 
 class TokenService:
@@ -136,8 +138,19 @@ class TokenService:
         Returns:
             float: Saldo disponível de tokens
         """
-        carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
-        return float(carteira.saldo) if carteira else 0.0
+        # Usar carteira digital Wallet
+        wallet = WalletService.get_user_wallet(user_id)
+        if wallet:
+            return float(wallet.balance_available)
+        
+        # Se for admin, buscar carteira admin
+        user = User.query.get(user_id)
+        if user and user.is_admin():
+            admin_wallet = WalletService.get_admin_wallet()
+            if admin_wallet:
+                return float(admin_wallet.balance_available)
+        
+        return 0.0
     
     @staticmethod
     def get_guaranteed_balance(user_id: int) -> float:
@@ -150,8 +163,19 @@ class TokenService:
         Returns:
             float: Saldo bloqueado em garantia
         """
-        carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
-        return float(carteira.saldo_garantia) if carteira else 0.0
+        # Usar carteira digital Wallet
+        wallet = WalletService.get_user_wallet(user_id)
+        if wallet:
+            return float(wallet.balance_locked)
+        
+        # Se for admin, buscar carteira admin
+        user = User.query.get(user_id)
+        if user and user.is_admin():
+            admin_wallet = WalletService.get_admin_wallet()
+            if admin_wallet:
+                return float(admin_wallet.balance_locked)
+        
+        return 0.0
     
     @staticmethod
     def get_total_balance(user_id: int) -> float:
@@ -164,10 +188,19 @@ class TokenService:
         Returns:
             float: Saldo total de tokens
         """
-        carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
-        if not carteira:
-            return 0.0
-        return float(carteira.saldo + carteira.saldo_garantia)
+        # Usar carteira digital Wallet
+        wallet = WalletService.get_user_wallet(user_id)
+        if wallet:
+            return float(wallet.balance_available + wallet.balance_locked)
+        
+        # Se for admin, buscar carteira admin
+        user = User.query.get(user_id)
+        if user and user.is_admin():
+            admin_wallet = WalletService.get_admin_wallet()
+            if admin_wallet:
+                return float(admin_wallet.balance_available + admin_wallet.balance_locked)
+        
+        return 0.0
     
     @staticmethod
     def has_sufficient_balance(user_id: int, quantidade: float) -> bool:
