@@ -27,6 +27,7 @@ class EscrowType(Enum):
     PLATFORM_FEE = "platform_fee"     # Taxa da plataforma
     GUARANTEE = "guarantee"           # Garantia do prestador
     CONTESTATION = "contestation"    # Taxa de contestação
+    PENALTY = "penalty"              # Penalidades e multas
 
 
 class Wallet(db.Model):

@@ -120,12 +120,68 @@ class TransactionProcessor:
             
             # Criar carteiras de escrow para segregação de fundos
             from services.escrow_service import EscrowService
-            sucesso_escrow, msg_escrow = EscrowService.create_escrow_for_order(ordem_id)
+            sucesso_escrow, escrows_data = EscrowService.create_escrow_for_order(ordem_id)
             
             if not sucesso_escrow:
-                logging.warning(f"Aviso: Não foi possível criar carteiras de escrow - {msg_escrow}. Continuando com Wallet Digital.")
-            else:
-                logging.info(f"Carteiras de escrow criadas com sucesso para ordem {ordem_id}")
+                # Reverter bloqueio do cliente se escrow falhou
+                TokenService.release_tokens_guarantee(
+                    cliente_id, valor_total_bloqueio_cliente, 
+                    f'Reversão - erro escrow - OS #{ordem.id}', 
+                    ordem.id
+                )
+                return TransactionResult(False, f"Erro ao criar escrows: {escrows_data}")
+            
+            # Transferir tokens para as carteiras de escrow
+            # 1. Cliente deposita valor principal no escrow PRINCIPAL
+            cliente_wallet = WalletService.get_or_create_user_wallet(cliente_id)
+            sucesso_principal, msg = EscrowService.deposit_to_escrow(
+                escrows_data['principal'],
+                cliente_wallet.wallet_address,
+                valor_servico,
+                f"Pagamento principal - OS #{ordem.id}"
+            )
+            
+            if not sucesso_principal:
+                logging.error(f"Erro ao depositar valor principal no escrow: {msg}")
+                # Reverter tudo se depósito falhou
+                TokenService.release_tokens_guarantee(
+                    cliente_id, valor_total_bloqueio_cliente, 
+                    f'Reversão - erro depósito escrow principal - OS #{ordem.id}', 
+                    ordem.id
+                )
+                return TransactionResult(False, f"Erro ao depositar no escrow principal: {msg}")
+            
+            # 2. Cliente deposita taxa de plataforma no escrow PLATFORM_FEE
+            sucesso_taxa, msg = EscrowService.deposit_to_escrow(
+                escrows_data['taxa'],
+                cliente_wallet.wallet_address,
+                tax_calculation.platform_fee,
+                f"Taxa da plataforma - OS #{ordem.id}"
+            )
+            
+            if not sucesso_taxa:
+                logging.error(f"Erro ao depositar taxa da plataforma no escrow: {msg}")
+                # TODO: Implementar reversão completa dos escrows
+                return TransactionResult(False, f"Erro ao depositar taxa no escrow: {msg}")
+            
+            # 3. Prestador deposita garantia no escrow GUARANTEE
+            prestador_wallet = WalletService.get_or_create_user_wallet(prestador_id)
+            sucesso_garantia, msg = EscrowService.deposit_to_escrow(
+                escrows_data['garantia'],
+                prestador_wallet.wallet_address,
+                garantia_necessaria,
+                f"Garantia do prestador - OS #{ordem.id}"
+            )
+            
+            if not sucesso_garantia:
+                logging.error(f"Erro ao depositar garantia do prestador no escrow: {msg}")
+                # TODO: Implementar reversão completa dos escrows
+                return TransactionResult(False, f"Erro ao depositar garantia no escrow: {msg}")
+            
+            logging.info(f"Tokens depositados com sucesso nos escrows da ordem {ordem_id}:")
+            logging.info(f"  Principal: {valor_servico:.2f} TC")
+            logging.info(f"  Taxa: {tax_calculation.platform_fee:.2f} TC")
+            logging.info(f"  Garantia: {garantia_necessaria:.2f} TC")
             
             db.session.commit()
             
@@ -188,43 +244,61 @@ class TransactionProcessor:
             if not admin_user:
                 return TransactionResult(False, "Erro: administrador não encontrado")
             
-            # 1. CORREÇÃO PDR v2: Transferir valor líquido DA GARANTIA para o prestador
-            sucesso_pagamento, msg_pagamento = TokenService.transfer_tokens_from_guarantee(
-                cliente_id,
-                prestador_id,
-                tax_calculation.net_amount,
-                f'Pagamento por serviço concluído - OS #{ordem.id} (nota: {nota_cliente}/5)',
-                ordem.id
-            )
+            # NOVO FLUXO COM ESCROW - LIBERAÇÃO DOS FUNDOS SEGREGADOS
+            from services.escrow_service import EscrowService
             
-            if not sucesso_pagamento:
-                return TransactionResult(False, f"Erro ao transferir pagamento para prestador: {msg_pagamento}")
+            # Buscar as carteiras de escrow da ordem
+            escrows = EscrowWallet.query.filter_by(ordem_id=ordem_id).all()
+            if not escrows:
+                logging.warning(f"Nenhuma carteira de escrow encontrada para ordem {ordem_id}. Usando fluxo antigo.")
+                # Fallback para fluxo antigo se não houver escrows
+                return self._process_completion_legacy(ordem, cliente_id, prestador_id, admin_user.id, nota_cliente, comentario, tax_calculation)
             
-            # 2. CORREÇÃO PDR v2: Transferir taxa DA GARANTIA para admin (CIRCULAÇÃO)
-            # NOVA REGRA: Admin recebe taxas para poder recomprar tokens dos usuários
-            # Funciona como criptomoeda circulando entre carteiras
-            sucesso_taxa, msg_taxa = TokenService.transfer_tokens_from_guarantee(
-                cliente_id,
-                admin_user.id,
-                tax_calculation.platform_fee,
-                f'Taxa da plataforma (circulação) - OS #{ordem.id}',
-                ordem.id
-            )
+            # Mapear escrows por tipo
+            escrow_map = {escrow.escrow_type: escrow for escrow in escrows}
+            prestador_wallet = WalletService.get_or_create_user_wallet(prestador_id)
+            admin_wallet = WalletService.get_or_create_user_wallet(admin_user.id)
             
-            if not sucesso_taxa:
-                logging.error(f"Erro ao transferir taxa da plataforma para admin - OS {ordem.id}: {msg_taxa}")
-                # Não reverter, apenas logar erro
+            # 1. Liberar ESCROW PRINCIPAL para o prestador
+            escrow_principal = escrow_map.get(EscrowType.PRINCIPAL)
+            if escrow_principal:
+                sucesso_principal, msg = EscrowService.release_escrow(
+                    escrow_principal,
+                    prestador_wallet.wallet_address,
+                    admin_user.id,
+                    f'Pagamento principal - serviço concluído - OS #{ordem.id} (nota: {nota_cliente}/5)'
+                )
+                if not sucesso_principal:
+                    return TransactionResult(False, f"Erro ao liberar escrow principal: {msg}")
+                logging.info(f"Escrow principal liberado: {escrow_principal.amount:.2f} TC para prestador")
             
-            # 3. Liberar garantia do prestador
-            sucesso_liberacao, _ = TokenService.release_tokens_guarantee(
-                prestador_id,
-                tax_calculation.guarantee_amount,
-                f'Liberação de garantia - serviço concluído - OS #{ordem.id}',
-                ordem.id
-            )
+            # 2. Liberar ESCROW TAXA DE PLATAFORMA para o admin
+            escrow_taxa = escrow_map.get(EscrowType.PLATFORM_FEE)
+            if escrow_taxa:
+                sucesso_taxa, msg = EscrowService.release_escrow(
+                    escrow_taxa,
+                    admin_wallet.wallet_address,
+                    admin_user.id,
+                    f'Taxa da plataforma - OS #{ordem.id}'
+                )
+                if not sucesso_taxa:
+                    logging.error(f"Erro ao liberar escrow da taxa: {msg}")
+                else:
+                    logging.info(f"Escrow taxa liberado: {escrow_taxa.amount:.2f} TC para admin")
             
-            if not sucesso_liberacao:
-                logging.error(f"Erro ao liberar garantia do prestador - OS {ordem.id}")
+            # 3. Liberar ESCROW GARANTIA de volta para o prestador
+            escrow_garantia = escrow_map.get(EscrowType.GUARANTEE)
+            if escrow_garantia:
+                sucesso_garantia, msg = EscrowService.release_escrow(
+                    escrow_garantia,
+                    prestador_wallet.wallet_address,
+                    admin_user.id,
+                    f'Liberação da garantia - serviço concluído - OS #{ordem.id}'
+                )
+                if not sucesso_garantia:
+                    logging.error(f"Erro ao liberar escrow da garantia: {msg}")
+                else:
+                    logging.info(f"Escrow garantia liberado: {escrow_garantia.amount:.2f} TC de volta para prestador")
             
             # 4. Atualizar ordem
             ordem.status = 'finalizado'

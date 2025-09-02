@@ -65,6 +65,17 @@ class EscrowWallet(db.Model):
         # Gerar endereço único
         unique_id = str(uuid.uuid4()).split('-')[0].upper()
         self.wallet_address = f"ESCROW-{escrow_type.value.upper()}-ORDER{ordem_id}-{unique_id}"
+        
+        # Gerar hash blockchain único
+        self.transaction_hash = self.calculate_hash()
+    
+    def calculate_hash(self):
+        """Calcula hash blockchain único para a carteira escrow"""
+        import hashlib
+        import time
+        timestamp = time.time()
+        data = f"{self.ordem_id}{self.escrow_type.value}{self.amount}{self.source_wallet}{timestamp}"
+        return hashlib.sha256(data.encode()).hexdigest()
     
     def can_release(self):
         """Verifica se os fundos podem ser liberados"""
