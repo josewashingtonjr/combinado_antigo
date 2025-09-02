@@ -96,6 +96,12 @@ def require_cliente(f):
             flash('Administradores não podem acessar dashboards de usuários. Use o painel administrativo.', 'warning')
             return redirect(url_for('admin_dashboard'))
         
+        # PROTEÇÃO ADICIONAL: Verificar se usuário logado é admin
+        user = SessionManager.get_current_user()
+        if user and hasattr(user, 'user_type') and user.user_type == 'admin':
+            flash('Contas administrativas devem usar o painel administrativo. Redirecionando...', 'warning')
+            return redirect(url_for('admin_dashboard'))
+        
         # Aplicar validação normal de cliente
         return require_role('cliente')(f)(*args, **kwargs)
     return decorated_function
@@ -116,6 +122,12 @@ def require_prestador(f):
             flash('Administradores não podem acessar dashboards de usuários. Use o painel administrativo.', 'warning')
             return redirect(url_for('admin_dashboard'))
         
+        # PROTEÇÃO ADICIONAL: Verificar se usuário logado é admin
+        user = SessionManager.get_current_user()
+        if user and hasattr(user, 'user_type') and user.user_type == 'admin':
+            flash('Contas administrativas devem usar o painel administrativo. Redirecionando...', 'warning')
+            return redirect(url_for('admin_dashboard'))
+        
         # Aplicar validação normal de prestador
         return require_role('prestador')(f)(*args, **kwargs)
     return decorated_function
@@ -134,6 +146,12 @@ def require_dual_user(f):
         # PROTEÇÃO: Impedir que administradores acessem dashboards de usuário
         if 'admin_id' in session:
             flash('Administradores não podem acessar dashboards de usuários. Use o painel administrativo.', 'warning')
+            return redirect(url_for('admin_dashboard'))
+        
+        # PROTEÇÃO ADICIONAL: Verificar se usuário logado é admin
+        user = SessionManager.get_current_user()
+        if user and hasattr(user, 'user_type') and user.user_type == 'admin':
+            flash('Contas administrativas devem usar o painel administrativo. Redirecionando...', 'warning')
             return redirect(url_for('admin_dashboard'))
         
         # Aplicar validação normal de usuário dual

@@ -139,6 +139,12 @@ def index():
     # PROTEÇÃO: Se admin tentar acessar, redirecionar para painel administrativo
     if 'admin_id' in session:
         return redirect(url_for('admin_dashboard'))
+    
+    # PROTEÇÃO ADICIONAL: Verificar se usuário logado é admin
+    user = SessionManager.get_current_user()
+    if user and hasattr(user, 'user_type') and user.user_type == 'admin':
+        flash('Contas administrativas devem usar o painel administrativo. Redirecionando...', 'warning')
+        return redirect(url_for('admin_dashboard'))
         
     return render_template('index.html')
 
@@ -445,6 +451,12 @@ def switch_role():
 def dashboard():
     # PROTEÇÃO: Se admin tentar acessar, redirecionar para painel administrativo
     if 'admin_id' in session:
+        return redirect(url_for('admin_dashboard'))
+    
+    # PROTEÇÃO ADICIONAL: Verificar se usuário logado é admin
+    user = SessionManager.get_current_user()
+    if user and hasattr(user, 'user_type') and user.user_type == 'admin':
+        flash('Contas administrativas devem usar o painel administrativo. Redirecionando...', 'warning')
         return redirect(url_for('admin_dashboard'))
         
     user = SessionManager.get_current_user()
