@@ -230,24 +230,152 @@
 </div>
 
 <script>
+// Função para visualizar detalhes da carteira
+function viewWalletDetails(walletAddress, balanceAvailable, balanceLocked) {
+    const total = parseFloat(balanceAvailable) + parseFloat(balanceLocked);
+    
+    const modalContent = `
+        <div class="modal fade" id="walletDetailsModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title">
+                            <i class="fas fa-wallet me-2"></i>Detalhes da Carteira
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-12 mb-3">
+                                <label class="text-muted">Endereço:</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control font-monospace" 
+                                           value="${walletAddress}" readonly id="walletAddressCopy">
+                                    <button class="btn btn-outline-primary" onclick="copyToClipboard('walletAddressCopy')">
+                                        <i class="fas fa-copy"></i> Copiar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="card bg-success text-white">
+                                    <div class="card-body">
+                                        <h6>Saldo Disponível</h6>
+                                        <h4>${parseFloat(balanceAvailable).toFixed(2)} TC</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card bg-warning text-white">
+                                    <div class="card-body">
+                                        <h6>Saldo Bloqueado</h6>
+                                        <h4>${parseFloat(balanceLocked).toFixed(2)} TC</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card bg-primary text-white">
+                                    <div class="card-body">
+                                        <h6>Saldo Total</h6>
+                                        <h4>${total.toFixed(2)} TC</h4>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    // Remover modal anterior se existir
+    const existingModal = document.getElementById('walletDetailsModal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+    
+    // Adicionar novo modal ao body
+    document.body.insertAdjacentHTML('beforeend', modalContent);
+    
+    // Mostrar modal
+    const modal = new bootstrap.Modal(document.getElementById('walletDetailsModal'));
+    modal.show();
+}
+
+// Função para copiar para área de transferência
+function copyToClipboard(elementId) {
+    const element = document.getElementById(elementId);
+    element.select();
+    element.setSelectionRange(0, 99999);
+    document.execCommand('copy');
+    
+    // Feedback visual
+    const button = element.nextElementSibling;
+    const originalHTML = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-check"></i> Copiado!';
+    button.classList.remove('btn-outline-primary');
+    button.classList.add('btn-success');
+    
+    setTimeout(() => {
+        button.innerHTML = originalHTML;
+        button.classList.remove('btn-success');
+        button.classList.add('btn-outline-primary');
+    }, 2000);
+}
+
+// Buscar carteira
 document.getElementById('searchWalletForm').addEventListener('submit', function(e) {
     e.preventDefault();
     const searchTerm = document.getElementById('search_term').value;
     
-    // Implementar busca via AJAX
-    document.getElementById('searchResults').innerHTML = 
-        '<div class="alert alert-info">Buscando...</div>';
-    
-    // Simular busca
-    setTimeout(() => {
+    if (!searchTerm) {
         document.getElementById('searchResults').innerHTML = 
-            '<div class="alert alert-warning">Funcionalidade em desenvolvimento</div>';
-    }, 1000);
+            '<div class="alert alert-warning">Digite algo para buscar</div>';
+        return;
+    }
+    
+    document.getElementById('searchResults').innerHTML = 
+        '<div class="alert alert-info"><i class="fas fa-spinner fa-spin me-2"></i>Buscando...</div>';
+    
+    // Fazer requisição para buscar carteira
+    fetch(`/admin/search_wallet?term=${encodeURIComponent(searchTerm)}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.wallet) {
+                const wallet = data.wallet;
+                document.getElementById('searchResults').innerHTML = `
+                    <div class="card">
+                        <div class="card-body">
+                            <h6>Carteira Encontrada:</h6>
+                            <p><strong>Endereço:</strong> ${wallet.address}</p>
+                            <p><strong>Tipo:</strong> ${wallet.type}</p>
+                            <p><strong>Saldo:</strong> ${wallet.balance} TC</p>
+                            <button class="btn btn-primary btn-sm" 
+                                    onclick="viewWalletDetails('${wallet.address}', '${wallet.available}', '${wallet.locked}')">
+                                <i class="fas fa-eye me-2"></i>Ver Detalhes
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                document.getElementById('searchResults').innerHTML = 
+                    '<div class="alert alert-warning">Nenhuma carteira encontrada</div>';
+            }
+        })
+        .catch(error => {
+            document.getElementById('searchResults').innerHTML = 
+                '<div class="alert alert-danger">Erro ao buscar carteira</div>';
+        });
 });
 
+// Exportar relatório
 function exportWalletsReport() {
-    if (confirm('Exportar relatório completo de carteiras?')) {
-        alert('Funcionalidade de exportação será implementada em breve');
+    if (confirm('Exportar relatório completo de carteiras em CSV?')) {
+        window.location.href = '/admin/export_wallets_csv';
     }
 }
 </script>
