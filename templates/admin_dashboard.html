@@ -77,6 +77,18 @@
                                 <h4 class="text-warning mb-0">{{ "{:,.2f}".format(stats.tokens_bloqueados or 0) }} TC</h4>
                             </div>
                         </div>
+                        <div class="col-md-6">
+                            <div class="bg-info bg-opacity-10 p-3 rounded">
+                                <h6 class="mb-2">Escrows Ativos</h6>
+                                <h4 class="text-info mb-0">{{ stats.total_escrows or 0 }}</h4>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="bg-info bg-opacity-10 p-3 rounded">
+                                <h6 class="mb-2">Total em Escrows</h6>
+                                <h4 class="text-info mb-0">{{ "{:,.2f}".format(stats.total_in_escrow or 0) }} TC</h4>
+                            </div>
+                        </div>
                         <div class="col-12">
                             <div class="d-grid gap-2 d-md-flex mt-3">
                                 <a href="{{ url_for('admin_tokens') }}" class="btn btn-admin btn-admin-primary">

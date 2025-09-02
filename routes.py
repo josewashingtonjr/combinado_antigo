@@ -1602,6 +1602,18 @@ def admin_dashboard():
     # Total de receitas da plataforma
     receitas_totais = float(receitas_taxas) + float(receitas_penalidades)
     
+    # ADICIONADO: Estatísticas de Escrow para dashboard principal
+    from escrow_models import EscrowWallet, EscrowStatus
+    active_escrows = EscrowWallet.query.filter_by(status=EscrowStatus.ATIVA).all()
+    total_escrows = len(active_escrows)
+    
+    # Calcular total em escrows usando saldos reais das carteiras
+    total_in_escrow = 0
+    for escrow in active_escrows:
+        escrow_wallet = Wallet.query.filter_by(wallet_address=escrow.wallet_address).first()
+        if escrow_wallet:
+            total_in_escrow += escrow_wallet.balance_available + escrow_wallet.balance_locked
+    
     # Get admin's token balance
     admin_id = session['admin_id']
     admin = AdminUser.query.get(admin_id)
@@ -1634,7 +1646,9 @@ def admin_dashboard():
         'admin_token_balance': admin_token_balance,
         'receitas_taxas': receitas_taxas,
         'receitas_penalidades': receitas_penalidades,
-        'receitas_totais': receitas_totais
+        'receitas_totais': receitas_totais,
+        'total_escrows': total_escrows,
+        'total_in_escrow': total_in_escrow
     }
     
     return render_template('admin_dashboard.html', 
