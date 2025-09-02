@@ -86,20 +86,13 @@ class User(db.Model):
         return None
     
     def get_saldo_tokens(self):
-        """Get user's token balance from new wallet system"""
+        """Get user's token balance from wallet system only"""
         from services.wallet_service import WalletService
         
-        # Se for admin, buscar carteira admin
-        if self.is_admin() or self.user_type == 'admin':
-            admin_wallet = WalletService.get_admin_wallet()
-            if admin_wallet:
-                return float(admin_wallet.balance_available)
-        
-        # Para usuários normais, buscar carteira por user_id (mais confiável)
+        # Buscar carteira do usuário
         wallet = WalletService.get_user_wallet(self.id)
         if wallet:
             return float(wallet.balance_available)
-        
         return 0.0
     
     def add_tokens(self, quantidade, descricao="", ordem_id=None, origem_user_id=None, transacao_origem_id=None):
@@ -120,17 +113,10 @@ class User(db.Model):
         """Get user's tokens in guarantee"""
         from services.wallet_service import WalletService
         
-        # Se for admin, buscar carteira admin
-        if self.is_admin() or self.user_type == 'admin':
-            admin_wallet = WalletService.get_admin_wallet()
-            if admin_wallet:
-                return float(admin_wallet.balance_locked)
-        
-        # Para usuários normais, buscar carteira por user_id (mais confiável)
+        # Buscar carteira do usuário
         wallet = WalletService.get_user_wallet(self.id)
         if wallet:
             return float(wallet.balance_locked)
-        
         return 0.0
     
     def get_total_tokens(self):
@@ -379,46 +365,4 @@ class ConvitePrestador(db.Model):
         }
         return status_map.get(self.status, 'Desconhecido')
 
-# OBSOLETO: Sistema migrado para Wallet Digital - mantido apenas para compatibilidade de banco
-class CarteiraToken(db.Model):
-    __tablename__ = 'carteira_tokens'
-    
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    saldo = db.Column(db.Numeric(15, 2), nullable=False, default=0.0)  # Saldo disponível em Tokens Combinado
-    saldo_garantia = db.Column(db.Numeric(15, 2), nullable=False, default=0.0)  # Tokens bloqueados em garantia
-    created_at = db.Column(db.DateTime, default=datetime.now)
-    updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
-    
-    # Relationships
-    user = db.relationship('User', backref='carteira_token')
-    
-    def __repr__(self):
-        return f'<CarteiraToken user_id={self.user_id}, saldo={self.saldo}>'
-
-class TransacaoToken(db.Model):
-    __tablename__ = 'transacoes_tokens'
-    
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    tipo = db.Column(db.Enum('credito', 'debito', 'compra', 'saque', 'multa', 'bonus', 'criacao_admin', name='token_transaction_types'), nullable=False)
-    quantidade = db.Column(db.Numeric(15, 2), nullable=False)
-    descricao = db.Column(db.Text)
-    ordem_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=True)  # Link to service order if applicable
-    admin_id = db.Column(db.Integer, db.ForeignKey('admin_users.id'), nullable=True)  # Admin who created the tokens
-    
-    # Campos para rastreamento único de tokens
-    codigo_unico = db.Column(db.String(64), unique=True, nullable=False, default=lambda: str(uuid.uuid4()).replace('-', ''))  # Código único para cada transação
-    origem_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)  # De onde os tokens vieram
-    transacao_origem_id = db.Column(db.Integer, db.ForeignKey('transacoes_tokens.id'), nullable=True)  # Transação que originou estes tokens
-    
-    created_at = db.Column(db.DateTime, default=datetime.now)
-    
-    # Relationships
-    user = db.relationship('User', foreign_keys=[user_id], backref='transacoes_tokens')
-    origem_user = db.relationship('User', foreign_keys=[origem_user_id])
-    transacao_origem = db.relationship('TransacaoToken', foreign_keys=[transacao_origem_id], remote_side=[id])
-    ordem = db.relationship('OrdemServico', backref='transacoes_tokens')
-    
-    def __repr__(self):
-        return f'<TransacaoToken user_id={self.user_id}, tipo={self.tipo}, quantidade={self.quantidade}>'
+# Tabelas antigas removidas - Sistema migrado completamente para Wallet Digital

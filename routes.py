@@ -5,7 +5,7 @@ from flask import render_template, request, redirect, url_for, session, flash, j
 from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash
 from app import app, db
-from models import User, AdminUser, OrdemServico, Configuracao, TransacaoToken, ConvitePrestador
+from models import User, AdminUser, OrdemServico, Configuracao, ConvitePrestador
 from messaging_service import messaging_service
 from smart_contract_service import smart_contract_service
 from services.wallet_service import WalletService
