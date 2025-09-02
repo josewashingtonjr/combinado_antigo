@@ -1939,6 +1939,46 @@ def admin_rebalanceamento():
     
     return redirect(url_for('admin_auditoria'))
 
+@app.route('/admin/logs_rebalanceamento')
+@admin_required  
+def admin_logs_rebalanceamento():
+    """Página para consultar logs de rebalanceamentos executados"""
+    
+    try:
+        # Buscar todas as transações de rebalanceamento
+        logs_rebalanceamento = TransacaoToken.query.filter(
+            TransacaoToken.descricao.like('%REBALANCEAMENTO AUTORIZADO%')
+        ).order_by(TransacaoToken.created_at.desc()).all()
+        
+        # Agrupar por data para melhor visualização
+        logs_agrupados = {}
+        for log in logs_rebalanceamento:
+            data_key = log.created_at.strftime('%Y-%m-%d')
+            if data_key not in logs_agrupados:
+                logs_agrupados[data_key] = []
+            logs_agrupados[data_key].append(log)
+        
+        # Estatísticas gerais
+        total_rebalanceamentos = len(logs_rebalanceamento)
+        valor_total_corrigido = sum(log.quantidade for log in logs_rebalanceamento)
+        usuarios_afetados = len(set(log.user_id for log in logs_rebalanceamento))
+        
+        context = {
+            'logs_rebalanceamento': logs_rebalanceamento[:50],  # Últimos 50
+            'logs_agrupados': dict(sorted(logs_agrupados.items(), reverse=True)),
+            'total_rebalanceamentos': total_rebalanceamentos,
+            'valor_total_corrigido': float(valor_total_corrigido),
+            'usuarios_afetados': usuarios_afetados,
+            'tem_logs': len(logs_rebalanceamento) > 0
+        }
+        
+        return render_template('admin_logs_rebalanceamento.html', **context)
+        
+    except Exception as e:
+        logging.error(f"Erro ao carregar logs de rebalanceamento: {e}")
+        flash('Erro ao carregar logs de rebalanceamento', 'error')
+        return redirect(url_for('admin_dashboard'))
+
 @app.route('/admin/settings', methods=['GET', 'POST'])
 @admin_required
 def admin_settings():
