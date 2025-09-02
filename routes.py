@@ -2737,22 +2737,20 @@ def sell_tokens():
             return redirect(url_for('vender_tokens'))
         
         # Process token buyback - user to admin (CIRCULAÇÃO)
-        # 1. Remove tokens from user wallet
-        user.remove_tokens(
-            amount, 
-            f'Venda de tokens para o administrador (saque)',
-            None
+        # Use WalletService to transfer tokens correctly
+        from services.wallet_service import WalletService
+        
+        sucesso, mensagem = WalletService.transfer(
+            from_user_id=user_id,
+            to_user_id=admin_user.id,
+            amount=amount,
+            description=f'Venda de tokens para o administrador (saque) - {user.nome}',
+            order_id=None
         )
         
-        # 2. Add tokens back to admin wallet (CIRCULAÇÃO)
-        admin_user.add_tokens(
-            amount, 
-            f'Recompra de {amount} tokens de {user.nome} (ID: {user.id}) - CIRCULAÇÃO',
-            None
-        )
-        
-        # 3. Commit the transaction to save changes
-        db.session.commit()
+        if not sucesso:
+            flash(f'Erro ao vender tokens: {mensagem}', 'error')
+            return redirect(url_for('vender_tokens'))
         
         new_user_balance = user.get_saldo_tokens()
         flash(f'✓ {amount:.2f} tokens vendidos com sucesso! Novo saldo: {new_user_balance:.2f} Tokens. Valores serão transferidos via PIX.', 'success')
