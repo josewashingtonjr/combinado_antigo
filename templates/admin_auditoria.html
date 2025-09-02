@@ -1,23 +1,27 @@
-{% extends "base.html" %}
+{% extends "admin_base.html" %}
 
-{% block title %}Auditoria de Tokens - Combinado{% endblock %}
+{% block title %}Auditoria de Tokens - Admin - Combinado{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<!-- Page Title -->
+<div class="page-title">
+    <div class="d-flex justify-content-between align-items-center">
         <div>
-            <h2><i class="fas fa-search-dollar me-2"></i>Auditoria de Tokens <span class="badge bg-success">PDR v3</span></h2>
-            <p class="text-muted">Rastreamento completo e análise de integridade do sistema</p>
+            <h1>
+                <i class="fas fa-search-dollar"></i>Auditoria de Tokens <span class="badge bg-success">PDR v3</span>
+            </h1>
+            <p class="page-subtitle">Rastreamento completo e análise de integridade do sistema</p>
         </div>
         <div>
             <a href="{{ url_for('admin_logs_rebalanceamento') }}" class="btn btn-outline-info me-2">
                 <i class="fas fa-history me-2"></i>Logs de Correções
             </a>
-            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary">
+            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">
                 <i class="fas fa-arrow-left me-2"></i>Dashboard
             </a>
         </div>
     </div>
+</div>
 
     <!-- PDR v3 - Seção de Auditoria Avançada -->
     {% if relatorio_pdr %}
