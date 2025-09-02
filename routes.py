@@ -1252,16 +1252,17 @@ def process_order_acceptance():
         valor_taxa_servico = valor_servico * taxa_servico
         tokens_garantia_prestador = max(valor_taxa_desistencia, valor_taxa_servico)
         
-        # Check if prestador has sufficient tokens for guarantee
-        if not prestador.has_sufficient_tokens(tokens_garantia_prestador):
-            flash(f'Prestador não possui saldo suficiente para garantia! Necessário: {tokens_garantia_prestador:.2f} TC, Disponível: {prestador.get_saldo_tokens():.2f} TC', 'error')
+        # CORREÇÃO: Verificar se prestador JÁ TEM tokens suficientes em garantia (bloqueados quando criou a ordem)
+        saldo_garantia_prestador = prestador.get_saldo_garantia()
+        
+        if saldo_garantia_prestador < tokens_garantia_prestador:
+            # Reverter bloqueio do cliente se prestador não tem garantia suficiente
+            cliente.release_tokens_guarantee(valor_servico, f'Reversão - prestador sem garantia - OS #{ordem.id}', ordem.id)
+            flash(f'Prestador não possui garantia suficiente em depósito! Necessário: {tokens_garantia_prestador:.2f} TC, Em garantia: {saldo_garantia_prestador:.2f} TC', 'error')
             return redirect(url_for('order_acceptance_page', link_id=ordem.link_id))
         
-        # Block tokens from prestador's own balance as guarantee
-        resultado_bloqueio_prestador = prestador.block_tokens_guarantee(tokens_garantia_prestador, f'Garantia para taxas - OS #{ordem.id}', ordem.id)
-        if resultado_bloqueio_prestador is False:
-            flash('Erro ao bloquear tokens de garantia do prestador. Tente novamente.', 'error')
-            return redirect(url_for('order_acceptance_page', link_id=ordem.link_id))
+        # CORREÇÃO: O prestador JÁ BLOQUEOU a garantia quando criou a ordem - não bloquear novamente
+        logging.info(f"Prestador {prestador.id} tem {saldo_garantia_prestador:.2f} tokens em garantia (necessário: {tokens_garantia_prestador:.2f})")
         
         # 5. Update order to guaranteed status
         ordem.status = 'garantido'
