@@ -916,7 +916,15 @@ class TokenService:
             
             # SEGURANÇA: Não corrigir sem aprovação explícita
             if not admin_approved:
+                logging.info(f"REBALANCEAMENTO BLOQUEADO - Tentativa sem aprovação: {len(relatorio_auditoria['inconsistencias'])} inconsistências")
                 return False, f"⚠️ APROVAÇÃO NECESSÁRIA: {len(relatorio_auditoria['inconsistencias'])} inconsistências encontradas. Execute com aprovação do admin para corrigir."
+            
+            # LOG INICIAL: Operação autorizada iniciada
+            logging.critical(f"🔧 REBALANCEAMENTO AUTORIZADO INICIADO - {len(relatorio_auditoria['inconsistencias'])} correções a serem aplicadas")
+            from datetime import datetime
+            timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            logging.critical(f"   └─ Timestamp: {timestamp}")
+            logging.critical(f"   └─ Aprovação: AUTORIZADA pelo administrador")
             
             correcoes_aplicadas = []
             
@@ -943,19 +951,35 @@ class TokenService:
                         carteira.saldo = novo_saldo_livre
                         carteira.saldo_garantia = novo_saldo_garantia
                         
+                        # LOG DETALHADO: Registrar operação de rebalanceamento
+                        logging.warning(f"REBALANCEAMENTO EXECUTADO - Usuário {user_id} ({inconsistencia['nome']})")
+                        logging.warning(f"  └─ Saldo anterior: {carteira.saldo:.2f} + {carteira.saldo_garantia:.2f} = {saldo_total_atual:.2f} TC")
+                        logging.warning(f"  └─ Saldo calculado: {saldo_correto:.2f} TC")
+                        logging.warning(f"  └─ Novo saldo livre: {novo_saldo_livre:.2f} TC")
+                        logging.warning(f"  └─ Novo saldo garantia: {novo_saldo_garantia:.2f} TC")
+                        logging.warning(f"  └─ Diferença corrigida: {diferenca:.2f} TC")
+                        
                         # Registrar ajuste na auditoria
                         transacao_ajuste = TransacaoToken()
                         transacao_ajuste.user_id = user_id
                         transacao_ajuste.tipo = 'credito' if diferenca > 0 else 'debito'
                         transacao_ajuste.quantidade = abs(diferenca)
-                        transacao_ajuste.descricao = f'CORREÇÃO AUTOMÁTICA: Ajuste de saldo por inconsistência detectada. Diferença: {diferenca:.2f}'
+                        transacao_ajuste.descricao = f'REBALANCEAMENTO AUTORIZADO: Ajuste de saldo por inconsistência. Admin aprovou correção de {diferenca:.2f} TC'
                         transacao_ajuste.codigo_unico = str(uuid.uuid4()).replace('-', '')
-                        transacao_ajuste.admin_id = None  # Sistema automático
+                        transacao_ajuste.admin_id = None  # Sistema com aprovação
                         db.session.add(transacao_ajuste)
                         
                         correcoes_aplicadas.append(f'Usuário {user_id}: Saldo corrigido de {saldo_total_atual:.2f} para {saldo_correto:.2f} TC')
+                        
+                        # LOG CRÍTICO: Operação concluída
+                        logging.critical(f"REBALANCEAMENTO CONCLUÍDO - Usuário {user_id} ajustado com sucesso")
             
             db.session.commit()
+            
+            # LOG FINAL: Operação concluída com sucesso
+            logging.critical(f"✅ REBALANCEAMENTO FINALIZADO - {len(correcoes_aplicadas)} correções aplicadas com sucesso")
+            logging.critical(f"   └─ Timestamp final: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+            logging.critical(f"   └─ Todas as transações commitadas no banco de dados")
             
             relatorio_final = f"✅ Rebalanceamento concluído!\n\n"
             relatorio_final += f"Correções aplicadas: {len(correcoes_aplicadas)}\n"
