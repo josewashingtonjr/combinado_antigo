@@ -73,37 +73,87 @@
                     {% if relatorio_pdr.inconsistencias %}
                     <div class="mt-4">
                         <h6 class="text-danger">🚨 Problemas Detectados:</h6>
-                        {% for inconsistencia in relatorio_pdr.inconsistencias %}
-                        <div class="alert alert-warning mb-2">
-                            <strong>{{ inconsistencia.tipo }}:</strong>
-                            {% if inconsistencia.tipo == 'SALDO_INCORRETO' %}
-                                Usuário <strong>{{ inconsistencia.nome }}</strong> (ID: {{ inconsistencia.user_id }})
-                                - Calculado: {{ "%.2f"|format(inconsistencia.saldo_calculado) }} TC
-                                - Armazenado: {{ "%.2f"|format(inconsistencia.saldo_armazenado) }} TC
-                                - Diferença: {{ "%.2f"|format(inconsistencia.diferenca) }} TC
-                            {% else %}
-                                {{ inconsistencia.descricao or inconsistencia }}
-                            {% endif %}
+                        
+                        <!-- Tabela detalhada de inconsistências -->
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-hover">
+                                <thead class="table-warning">
+                                    <tr>
+                                        <th>Usuário</th>
+                                        <th>ID</th>
+                                        <th class="text-end">Saldo Calculado</th>
+                                        <th class="text-end">Saldo Armazenado</th>
+                                        <th class="text-end">Diferença</th>
+                                        <th>Ação Necessária</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for inconsistencia in relatorio_pdr.inconsistencias %}
+                                    <tr class="{% if inconsistencia.diferenca > 0 %}table-success{% else %}table-danger{% endif %}">
+                                        <td><strong>{{ inconsistencia.nome }}</strong></td>
+                                        <td>{{ inconsistencia.user_id }}</td>
+                                        <td class="text-end">{{ "%.2f"|format(inconsistencia.saldo_calculado) }} TC</td>
+                                        <td class="text-end">{{ "%.2f"|format(inconsistencia.saldo_armazenado) }} TC</td>
+                                        <td class="text-end fw-bold">
+                                            {% if inconsistencia.diferenca > 0 %}
+                                                <span class="text-success">+{{ "%.2f"|format(inconsistencia.diferenca) }} TC</span>
+                                            {% else %}
+                                                <span class="text-danger">{{ "%.2f"|format(inconsistencia.diferenca) }} TC</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if inconsistencia.diferenca > 0 %}
+                                                <small class="text-success">Debitar excesso</small>
+                                            {% else %}
+                                                <small class="text-danger">Creditar faltante</small>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
                         </div>
-                        {% endfor %}
 
-                        <!-- Formulário de Rebalanceamento Controlado -->
-                        <div class="mt-3">
-                            <form method="POST" action="{{ url_for('admin_rebalanceamento') }}" onsubmit="return confirm('ATENÇÃO: Esta operação irá corrigir automaticamente os saldos inconsistentes. Tem certeza de que deseja prosseguir? Esta ação será registrada nos logs do sistema.')">
-                                <div class="alert alert-info">
-                                    <h6 class="alert-heading">🔧 Correção Automática Disponível</h6>
-                                    <p class="mb-2">O sistema pode corrigir automaticamente estas inconsistências, mas <strong>requer sua aprovação explícita</strong>.</p>
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" id="aprovar_rebalanceamento" name="aprovar_rebalanceamento" value="true" required>
-                                        <label class="form-check-label fw-bold text-danger" for="aprovar_rebalanceamento">
-                                            Eu autorizo a correção automática dos saldos inconsistentes
-                                        </label>
-                                    </div>
-                                    <button type="submit" class="btn btn-warning mt-2">
-                                        <i class="fas fa-tools me-2"></i>Executar Rebalanceamento
-                                    </button>
+                        <!-- Área de Análise e Decisão -->
+                        <div class="card border-warning mt-3">
+                            <div class="card-header bg-warning text-dark">
+                                <h6 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>ANÁLISE NECESSÁRIA - Não execute correção sem análise prévia!</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="alert alert-info mb-3">
+                                    <h6><i class="fas fa-lightbulb me-2"></i>Passos Recomendados:</h6>
+                                    <ol class="mb-0">
+                                        <li>📋 <strong>Analise cada inconsistência</strong> na tabela acima</li>
+                                        <li>🔍 <strong>Investigue a causa</strong> dos saldos incorretos</li>
+                                        <li>📊 <strong>Verifique transações</strong> dos usuários afetados</li>
+                                        <li>✅ <strong>Só então autorize</strong> a correção se apropriado</li>
+                                    </ol>
                                 </div>
-                            </form>
+                                
+                                <!-- Formulário de Rebalanceamento -->
+                                <form method="POST" action="{{ url_for('admin_rebalanceamento') }}" id="form-rebalanceamento">
+                                    <div class="row align-items-center">
+                                        <div class="col-md-8">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="aprovar_rebalanceamento" name="aprovar_rebalanceamento" value="true" required>
+                                                <label class="form-check-label fw-bold text-danger" for="aprovar_rebalanceamento">
+                                                    ✓ Eu analisei as inconsistências e autorizo a correção automática de {{ relatorio_pdr.inconsistencias|length }} problemas
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4 text-end">
+                                            <button type="submit" class="btn btn-danger btn-lg" onclick="return confirmarRebalanceamentoDetalhado()">
+                                                <i class="fas fa-tools me-2"></i>EXECUTAR CORREÇÃO
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-success">
+                            <i class="fas fa-check-circle me-2"></i>
+                            <strong>Sistema Consistente!</strong> Nenhuma inconsistência detectada.
                         </div>
                     {% endif %}
 
@@ -386,4 +436,24 @@
     background-color: #fff3cd !important;
 }
 </style>
+
+<script>
+function confirmarRebalanceamentoDetalhado() {
+    const checkbox = document.getElementById('aprovar_rebalanceamento');
+    if (!checkbox.checked) {
+        alert('É obrigatório marcar a confirmação antes de executar a correção.');
+        return false;
+    }
+    
+    return confirm(
+        '⚠️ ATENÇÃO: CONFIRMAÇÃO FINAL ⚠️\n\n' +
+        'Esta operação irá:\n' +
+        '• Corrigir automaticamente todos os saldos inconsistentes\n' +
+        '• Registrar transações de ajuste no sistema\n' +
+        '• Gerar logs detalhados da operação\n\n' +
+        'ESTA AÇÃO NÃO PODE SER DESFEITA!\n\n' +
+        'Você confirma que analisou os problemas e deseja prosseguir?'
+    );
+}
+</script>
 {% endblock %}

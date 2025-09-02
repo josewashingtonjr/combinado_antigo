@@ -1953,7 +1953,7 @@ def admin_logs_rebalanceamento():
         # Agrupar por data para melhor visualização
         logs_agrupados = {}
         for log in logs_rebalanceamento:
-            data_key = log.created_at.strftime('%Y-%m-%d')
+            data_key = log.created_at.strftime('%d/%m/%Y')
             if data_key not in logs_agrupados:
                 logs_agrupados[data_key] = []
             logs_agrupados[data_key].append(log)
