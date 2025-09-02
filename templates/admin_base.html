@@ -335,14 +335,14 @@
                             {{ session.admin_nome or 'Admin' }}
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="{{ url_for('admin_settings') }}">
+                            <li><a class="dropdown-item" href="{{ url_for('admin_configuracoes') }}">
                                 <i class="fas fa-cog me-2"></i>Configurações
                             </a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="{{ url_for('index') }}">
                                 <i class="fas fa-home me-2"></i>Ir para Site
                             </a></li>
-                            <li><a class="dropdown-item" href="{{ url_for('admin_logout') }}">
+                            <li><a class="dropdown-item" href="/logout">
                                 <i class="fas fa-sign-out-alt me-2"></i>Sair
                             </a></li>
                         </ul>
@@ -385,7 +385,7 @@
             <h6 class="sidebar-title">Sistema Financeiro</h6>
             <ul class="sidebar-nav">
                 <li class="sidebar-nav-item">
-                    <a href="{{ url_for('admin_wallets') }}" class="sidebar-nav-link {% if request.endpoint == 'admin_wallets' %}active{% endif %}">
+                    <a href="/admin/wallets" class="sidebar-nav-link {% if request.endpoint == 'admin_wallets' %}active{% endif %}">
                         <i class="fas fa-wallet sidebar-nav-icon"></i>
                         Carteiras Digitais
                     </a>
@@ -397,7 +397,7 @@
                     </a>
                 </li>
                 <li class="sidebar-nav-item">
-                    <a href="{{ url_for('admin_escrow_management') }}" class="sidebar-nav-link {% if request.endpoint == 'admin_escrow_management' %}active{% endif %}">
+                    <a href="/admin/escrow" class="sidebar-nav-link {% if request.endpoint == 'admin_escrow_management' %}active{% endif %}">
                         <i class="fas fa-lock sidebar-nav-icon"></i>
                         Escrows & Garantias
                     </a>
