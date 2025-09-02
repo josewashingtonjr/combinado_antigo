@@ -9,6 +9,7 @@ from models import User, AdminUser, OrdemServico, Configuracao, TransacaoToken, 
 from messaging_service import messaging_service
 from smart_contract_service import smart_contract_service
 from services.token_service import TokenService
+from services.transaction_processor import TransactionProcessor
 
 # Novos imports para sistema unificado de autenticação
 from auth.session_manager import SessionManager
@@ -1120,49 +1121,19 @@ def complete_order_acceptance():
         return redirect(url_for('cliente'))
     
     try:
-        ordem = OrdemServico.query.get(order_id)
-        if not ordem:
-            flash('Ordem de Serviço não encontrada', 'error')
+        # Usar TransactionProcessor para aceite completo com validações corretas
+        resultado = TransactionProcessor.process_order_acceptance(session['user_id'], order_id)
+        
+        if not resultado.success:
+            flash(resultado.message, 'error')
             return redirect(url_for('cliente'))
-        
-        # Update order status and link client
-        ordem.status = 'aceito'
-        ordem.cliente_id = session['user_id']
-        
-        # Find and accept smart contract
-        contract_id, contract = smart_contract_service.get_contract_by_order_id(ordem.id)
-        if contract_id:
-            success, message = smart_contract_service.accept_contract(contract_id)
-            if success:
-                logging.info(f"Contract {contract_id} accepted")
-            else:
-                logging.error(f"Failed to accept contract: {message}")
-        
-        # Convert PIX payment to tokens for prestador
-        prestador = User.query.get(ordem.prestador_id)
-        if prestador:
-            # Add tokens to prestador's wallet (1:1 ratio with payment value)
-            valor_tokens = float(ordem.valor)
-            prestador.add_tokens(
-                valor_tokens, 
-                f'Pagamento recebido da OS #{ordem.id} - {ordem.descricao[:50]}',
-                ordem.id
-            )
-            
-            # Update order status to reflect token payment
-            ordem.status = 'garantido'  # Payment guaranteed as tokens
-        
-        # Create escrow transaction (simulated)
-        # Aceite via sistema de tokens já processado
-        logging.info(f'Aceite processado - Ordem {ordem.id}: {ordem.valor} tokens')
-        db.session.commit()
         
         # Clear session variables
         session.pop('accepting_order_id', None)
         session.pop('accepting_order_link', None)
         session.pop('redirect_after_login', None)
         
-        flash(f'Ordem de Serviço aceita! O prestador recebeu {valor_tokens:.2f} Tokens Combinado.', 'success')
+        flash(resultado.message, 'success')
         return redirect(url_for('cliente'))
         
     except Exception as e:

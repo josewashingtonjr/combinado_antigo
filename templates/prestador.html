@@ -462,9 +462,16 @@
                                         </td>
                                         <td class="fw-bold">R$ {{ "%.2f"|format(order.valor) }}</td>
                                         <td>
-                                            {% set tokens_bloqueados = user.get_tokens_blocked_for_order(order.id) %}
-                                            {% if tokens_bloqueados > 0 %}
-                                                <span class="badge bg-warning text-dark">{{ "%.2f"|format(tokens_bloqueados) }} Tokens</span>
+                                            {% set blocking_details = user.get_order_blocking_details(order.id) %}
+                                            {% if blocking_details.total > 0 %}
+                                                <div class="d-flex flex-column">
+                                                    <span class="badge bg-warning text-dark mb-1">{{ "%.2f"|format(blocking_details.total) }} Tokens</span>
+                                                    {% if blocking_details.type == 'provider_guarantee' %}
+                                                        <small class="text-muted" style="font-size: 0.7em;">
+                                                            Garantia: R$ {{ "%.2f"|format(blocking_details.guarantee) }}
+                                                        </small>
+                                                    {% endif %}
+                                                </div>
                                             {% else %}
                                                 <span class="text-muted">-</span>
                                             {% endif %}

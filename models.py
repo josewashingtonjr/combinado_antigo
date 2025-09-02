@@ -148,6 +148,46 @@ class User(db.Model):
                 return max(valor_taxa_desistencia, valor_taxa_servico)
         
         return 0.0
+
+    def get_order_blocking_details(self, ordem_id):
+        """Get detailed breakdown of tokens blocked for an order"""
+        try:
+            from services.tax_calculator import TaxCalculator
+            
+            ordem = OrdemServico.query.get(ordem_id)
+            if not ordem:
+                return {'total': 0, 'service_value': 0, 'contestation_fee': 0, 'guarantee': 0}
+            
+            valor_servico = float(ordem.valor)
+            
+            # Calculate contestation fee
+            contestation_fee = TaxCalculator.calculate_contestation_fee(valor_servico)
+            
+            if self.id == ordem.cliente_id:
+                # Cliente: bloqueio = valor do serviço + taxa de contestação
+                return {
+                    'total': valor_servico + contestation_fee,
+                    'service_value': valor_servico,
+                    'contestation_fee': contestation_fee,
+                    'guarantee': 0,
+                    'type': 'client_payment'
+                }
+            elif self.id == ordem.prestador_id:
+                # Prestador: bloqueio = garantia (maior entre taxa transação e penalidade)
+                tax_calculation = TaxCalculator.calculate_service_taxes(valor_servico)
+                return {
+                    'total': tax_calculation.guarantee_amount,
+                    'service_value': 0,
+                    'contestation_fee': 0,
+                    'guarantee': tax_calculation.guarantee_amount,
+                    'type': 'provider_guarantee'
+                }
+            else:
+                return {'total': 0, 'service_value': 0, 'contestation_fee': 0, 'guarantee': 0}
+                
+        except Exception as e:
+            logging.error(f"Error getting order blocking details for order {ordem_id}: {e}")
+            return {'total': 0, 'service_value': 0, 'contestation_fee': 0, 'guarantee': 0}
     
     def block_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
         """Block tokens as guarantee"""
