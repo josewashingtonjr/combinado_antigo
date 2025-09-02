@@ -227,31 +227,58 @@
         const currencyInputs = document.querySelectorAll('input[name="valor"], input[data-currency="true"]');
         
         currencyInputs.forEach(function(input) {
-            input.addEventListener('blur', function(e) {
-                // Normalizar vírgula para ponto antes de fazer parseFloat
-                let normalizedValue = e.target.value.replace(',', '.');
-                const value = parseFloat(normalizedValue);
-                if (!isNaN(value)) {
-                    e.target.value = value.toFixed(2);
-                }
+            // Formatação em tempo real durante a digitação
+            input.addEventListener('input', function(e) {
+                formatCurrencyRealTime(e.target);
             });
             
-            // Também formatar em tempo real durante a digitação
-            input.addEventListener('input', function(e) {
-                let value = e.target.value.replace(/[^\d.,]/g, '');
-                // Permitir apenas um ponto ou vírgula decimal e converter vírgula para ponto
-                const parts = value.split(/[.,]/);
-                if (parts.length > 2) {
-                    value = parts[0] + '.' + parts[1];
-                }
-                // Limitar a 2 casas decimais
-                if (parts[1] && parts[1].length > 2) {
-                    value = parts[0] + '.' + parts[1].substring(0, 2);
-                }
-                // Normalizar para usar ponto como separador decimal
-                value = value.replace(',', '.');
-                e.target.value = value;
+            // Formatação final quando sai do campo
+            input.addEventListener('blur', function(e) {
+                formatCurrencyFinal(e.target);
             });
+        });
+    }
+
+    function formatCurrencyRealTime(input) {
+        let value = input.value.replace(/[^\d]/g, ''); // Só números
+        
+        if (value.length === 0) {
+            input.value = '';
+            return;
+        }
+        
+        // Converte para centavos e formata
+        const numericValue = parseInt(value);
+        const formatted = formatCurrencyValue(numericValue / 100);
+        input.value = formatted;
+        
+        // Posiciona cursor no final
+        setTimeout(() => {
+            input.setSelectionRange(input.value.length, input.value.length);
+        }, 0);
+    }
+
+    function formatCurrencyFinal(input) {
+        let value = input.value.replace(/[^\d,]/g, '');
+        
+        if (value === '') {
+            return;
+        }
+        
+        // Converter vírgula para ponto para parseFloat
+        let numericValue = parseFloat(value.replace(',', '.'));
+        
+        if (isNaN(numericValue) || numericValue < 0.01) {
+            numericValue = 0.01; // Valor mínimo
+        }
+        
+        input.value = formatCurrencyValue(numericValue);
+    }
+
+    function formatCurrencyValue(value) {
+        return value.toLocaleString('pt-BR', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
         });
     }
 

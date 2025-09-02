@@ -30,9 +30,9 @@
                                 </label>
                                 <div class="input-group">
                                     <span class="input-group-text">R$</span>
-                                    <input type="number" class="form-control form-control-lg" 
-                                           id="valor" name="valor" step="0.01" min="1" required
-                                           value="{{ ordem.valor }}">
+                                    <input type="text" class="form-control form-control-lg" 
+                                           id="valor" name="valor" required
+                                           value="{{ "%.2f"|format(ordem.valor) }}" data-currency="true">
                                 </div>
                             </div>
                         </div>

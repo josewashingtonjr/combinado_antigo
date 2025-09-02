@@ -635,7 +635,9 @@ def definir_valor_convite(convite_id):
         
         # Validar e converter valor
         try:
-            valor = float(valor_str.replace(',', '.'))
+            # CORREÇÃO: Tratar valores formatados em português
+            valor_limpo = valor_str.replace('.', '').replace(',', '.')
+            valor = float(valor_limpo)
             if valor <= 0:
                 flash('Valor deve ser maior que zero', 'error')
                 return redirect(url_for('prestador'))
@@ -694,7 +696,9 @@ def cliente_criar_convite():
             # Processar valor estimado
             valor_estimado_float = None
             if valor_estimado:
-                valor_estimado_float = float(valor_estimado.replace(',', '.'))
+                # CORREÇÃO: Tratar valores formatados em português
+                valor_limpo = valor_estimado.replace('.', '').replace(',', '.')
+                valor_estimado_float = float(valor_limpo)
             
             # Processar data agendada
             data_agendada_dt = None
@@ -823,8 +827,9 @@ def criar_os():
         try:
             # Convert datetime string to datetime object
             data_agendada_obj = datetime.strptime(data_agendada, '%Y-%m-%dT%H:%M')
-            # CORREÇÃO: Tratar valores com vírgula como separador decimal
-            valor_servico = float(valor.replace(',', '.'))
+            # CORREÇÃO: Tratar valores formatados em português (remover pontos de milhares e converter vírgulas)
+            valor_limpo = valor.replace('.', '').replace(',', '.')
+            valor_servico = float(valor_limpo)
             
             # Get prestador info first
             prestador = User.query.get(prestador_id)
@@ -941,8 +946,10 @@ def editar_os(id):
         try:
             ordem.cliente_phone = request.form.get('cliente_phone')
             ordem.descricao = request.form.get('descricao')
-            # CORREÇÃO: Tratar valores com vírgula como separador decimal
-            ordem.valor = float(request.form.get('valor').replace(',', '.'))
+            # CORREÇÃO: Tratar valores formatados em português (remover pontos de milhares e converter vírgulas)
+            valor_form = request.form.get('valor')
+            valor_limpo = valor_form.replace('.', '').replace(',', '.')
+            ordem.valor = float(valor_limpo)
             ordem.data_agendada = datetime.strptime(request.form.get('data_agendada'), '%Y-%m-%dT%H:%M')
             
             db.session.commit()
