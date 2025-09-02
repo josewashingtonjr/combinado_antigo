@@ -1376,11 +1376,12 @@ def confirmar_servico():
             ordem.id
         )
         
-        # 3. Transferir valor líquido para prestador
+        # 3. Transferir valor líquido para prestador (origem: cliente)
         prestador.add_tokens(
             valor_liquido_prestador,
             f'Pagamento recebido - OS #{ordem.id} (líquido: R$ {valor_liquido_prestador:.2f})',
-            ordem.id
+            ordem.id,
+            cliente.id  # origem: cliente está transferindo para prestador
         )
         
         # 4. Creditar taxa de serviço para admin (CIRCULAÇÃO)
@@ -1390,10 +1391,15 @@ def confirmar_servico():
         if admin:
             admin_user = User.query.filter_by(email=admin.email).first()
             if admin_user:
-                admin_user.add_tokens(
+                # Use TokenService diretamente para admin, passando admin_id
+                from services.token_service import TokenService
+                TokenService.add_tokens(
+                    admin_user.id,
                     valor_taxa_servico,
                     f'Taxa de serviço recebida (circulação) - OS #{ordem.id}',
-                    ordem.id
+                    ordem.id,
+                    None,  # origem_user_id
+                    admin.id  # admin_id
                 )
         
         # 5. Liberar apenas os tokens de garantia específicos desta ordem
