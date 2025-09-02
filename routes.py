@@ -1637,6 +1637,9 @@ def admin_auditoria():
     """Página de auditoria completa de tokens com PDR v3"""
     
     try:
+        # Importar WalletService no início
+        from services.wallet_service import WalletService
+        
         # Usar sistema PDR v3 de auditoria
         relatorio_pdr = WalletService.audit_system_balances()
         
@@ -1684,7 +1687,6 @@ def admin_auditoria():
             saldo_calculado = float(creditos - debitos)
             
             # Obter carteira do usuário usando Wallet Digital
-            from services.wallet_service import WalletService
             wallet = WalletService.get_user_wallet(user.id)
             if wallet:
                 saldo_real = float(wallet.balance_available + wallet.balance_locked)
