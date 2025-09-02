@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 import uuid
+import logging
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db
 import hashlib
@@ -212,37 +213,42 @@ class User(db.Model):
             return {'total': 0, 'service_value': 0, 'contestation_fee': 0, 'guarantee': 0}
     
     def block_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
-        """Block tokens as guarantee"""
-        from services.token_service import TokenService
-        sucesso, novo_saldo = TokenService.block_tokens_guarantee(
-            self.id,
-            quantidade,
-            descricao,
-            ordem_id
-        )
-        return novo_saldo if sucesso else False
+        """Block tokens as guarantee (migrated to WalletService)"""
+        try:
+            from services.wallet_service import WalletService
+            wallet = WalletService.get_wallet_by_owner(self.id)
+            if wallet:
+                success, msg = WalletService.block_tokens(wallet, quantidade, descricao)
+                return success
+        except Exception as e:
+            logging.error(f"Error blocking tokens: {e}")
+        return False
     
     def release_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
-        """Release tokens from guarantee back to available balance"""
-        from services.token_service import TokenService
-        sucesso, novo_saldo = TokenService.release_tokens_guarantee(
-            self.id,
-            quantidade,
-            descricao,
-            ordem_id
-        )
-        return novo_saldo if sucesso else False
+        """Release tokens from guarantee back to available balance (migrated to WalletService)"""
+        try:
+            from services.wallet_service import WalletService
+            wallet = WalletService.get_wallet_by_owner(self.id)
+            if wallet:
+                success, msg = WalletService.unblock_tokens(wallet, quantidade, descricao)
+                return success
+        except Exception as e:
+            logging.error(f"Error releasing tokens: {e}")
+        return False
     
     def debit_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
-        """Debit tokens from guarantee (remove permanently)"""
-        from services.token_service import TokenService
-        sucesso, novo_saldo = TokenService.debit_tokens_guarantee(
-            self.id,
-            quantidade,
-            descricao,
-            ordem_id
-        )
-        return novo_saldo if sucesso else False
+        """Debit tokens from guarantee (remove permanently) (migrated to WalletService)"""
+        try:
+            from services.wallet_service import WalletService
+            wallet = WalletService.get_wallet_by_owner(self.id)
+            if wallet:
+                # Primeiro desbloquear, depois debitar
+                WalletService.unblock_tokens(wallet, quantidade, f"Debito: {descricao}")
+                success, msg = WalletService.debit_tokens(wallet, quantidade, descricao)
+                return success
+        except Exception as e:
+            logging.error(f"Error debiting tokens: {e}")
+        return False
 
 class AdminUser(db.Model):
     __tablename__ = 'admin_users'
