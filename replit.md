@@ -127,3 +127,12 @@ The application is structured to support future integrations with blockchain tec
 - **POP-UP INTELIGENTE**: Adicionado checkbox "Não mostrar novamente" no pop-up de boas-vindas
 - **BANCO LIMPO**: Sistema resetado mantendo apenas administrador para novos testes e demonstrações
 - **INTEGRIDADE FINANCEIRA TOTAL**: Sistema de auditoria detecta inconsistências e garante rastreabilidade completa
+
+## Setembro 2025 - Versão 1.1 (Migração Completa para Wallet Digital)
+- **ELIMINAÇÃO DO SISTEMA DUPLO**: Removido conflito entre CarteiraToken e Wallet Digital
+- **MIGRAÇÃO TOTAL PARA WALLET DIGITAL**: Todas as funções de TokenService agora usam WalletService
+- **UNIFICAÇÃO DE CARTEIRAS**: Sistema usa apenas Wallet Digital com arquitetura blockchain
+- **CORREÇÃO DE INCONSISTÊNCIAS**: Eliminados erros de compra de tokens por sistema duplo
+- **ATUALIZAÇÃO DE INTERFACES**: Dashboard administrativo e todas as interfaces usam Wallet Digital
+- **COMPATIBILIDADE MANTIDA**: Tabela CarteiraToken mantida apenas para compatibilidade de banco
+- **FUNCIONALIDADES MIGRADAS**: Transferências, bloqueios, emissões e auditorias usando Wallet Digital

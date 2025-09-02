@@ -13,7 +13,7 @@ from typing import Optional, Tuple
 import logging
 import uuid
 from app import db
-from models import User, CarteiraToken, TransacaoToken, AdminUser
+from models import User, TransacaoToken, AdminUser
 from services.wallet_service import WalletService
 from wallet_models import WalletType
 
@@ -252,31 +252,47 @@ class TokenService:
                 logging.error(f"TokenService.add_tokens: Validação falhou - {erro}")
                 return False, 0.0
             
-            # Obter ou criar carteira
-            carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
-            if not carteira:
-                carteira = CarteiraToken()
-                carteira.user_id = user_id
-                carteira.saldo = Decimal('0.0')
-                carteira.saldo_garantia = Decimal('0.0')
-                db.session.add(carteira)
+            # Usar Wallet Digital em vez de CarteiraToken
+            user = User.query.get(user_id)
+            if not user:
+                logging.error(f"TokenService.add_tokens: Usuário {user_id} não encontrado")
+                return False, 0.0
             
-            # Adicionar tokens
-            carteira.saldo += Decimal(str(quantidade))
+            # Garantir que o usuário tem carteira digital
+            if not user.wallet_address:
+                wallet, msg = user.create_wallet()
+                if not wallet:
+                    logging.error(f"TokenService.add_tokens: Falha ao criar carteira - {msg}")
+                    return False, 0.0
             
-            # Log da transação com código único e rastreamento
-            transacao = TransacaoToken()
-            transacao.user_id = user_id
-            transacao.tipo = 'credito'
-            transacao.quantidade = quantidade
-            transacao.descricao = descricao or f'Crédito de {quantidade} tokens'
-            transacao.ordem_id = ordem_id
-            transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
-            transacao.origem_user_id = origem_user_id
-            transacao.admin_id = admin_id
-            db.session.add(transacao)
+            wallet = WalletService.get_user_wallet(user_id)
+            if not wallet:
+                # Se for admin, buscar carteira admin
+                if user.is_admin():
+                    wallet = WalletService.get_admin_wallet()
+                
+                if not wallet:
+                    logging.error(f"TokenService.add_tokens: Carteira não encontrada para usuário {user_id}")
+                    return False, 0.0
             
-            novo_saldo = float(carteira.saldo)
+            # Adicionar tokens diretamente ao saldo
+            from decimal import Decimal as Dec
+            wallet.balance_available += Dec(str(quantidade))
+            
+            # Log da transação na Wallet
+            from wallet_models import WalletTransaction
+            transaction = WalletTransaction(
+                from_wallet_id=None if admin_id else wallet.id,  # Se for emissão admin, não tem origem
+                to_wallet_id=wallet.id,
+                amount=Dec(str(quantidade)),
+                description=descricao or f'Crédito de {quantidade} tokens',
+                transaction_type='credit',
+                order_id=ordem_id
+            )
+            transaction.confirm()
+            db.session.add(transaction)
+            
+            novo_saldo = float(wallet.balance_available)
             logging.info(f"TokenService.add_tokens: {quantidade} tokens adicionados para usuário {user_id}. Novo saldo: {novo_saldo}")
             
             return True, novo_saldo
@@ -306,25 +322,45 @@ class TokenService:
                 logging.error(f"TokenService.remove_tokens: Quantidade inválida {quantidade}")
                 return False, 0.0
             
-            carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
-            if not carteira or carteira.saldo < Decimal(str(quantidade)):
+            # Usar Wallet Digital em vez de CarteiraToken
+            user = User.query.get(user_id)
+            if not user:
+                logging.error(f"TokenService.remove_tokens: Usuário {user_id} não encontrado")
+                return False, 0.0
+            
+            wallet = WalletService.get_user_wallet(user_id)
+            if not wallet:
+                # Se for admin, buscar carteira admin
+                if user.is_admin():
+                    wallet = WalletService.get_admin_wallet()
+                
+                if not wallet:
+                    logging.warning(f"TokenService.remove_tokens: Carteira não encontrada para usuário {user_id}")
+                    return False, 0.0
+            
+            # Verificar saldo
+            from decimal import Decimal as Dec
+            if wallet.balance_available < Dec(str(quantidade)):
                 logging.warning(f"TokenService.remove_tokens: Saldo insuficiente para usuário {user_id}")
                 return False, 0.0
             
             # Remover tokens
-            carteira.saldo -= Decimal(str(quantidade))
+            wallet.balance_available -= Dec(str(quantidade))
             
-            # Log da transação com código único
-            transacao = TransacaoToken()
-            transacao.user_id = user_id
-            transacao.tipo = 'debito'
-            transacao.quantidade = quantidade
-            transacao.descricao = descricao or f'Débito de {quantidade} tokens'
-            transacao.ordem_id = ordem_id
-            transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
-            db.session.add(transacao)
+            # Log da transação na Wallet
+            from wallet_models import WalletTransaction
+            transaction = WalletTransaction(
+                from_wallet_id=wallet.id,
+                to_wallet_id=None,  # Débito não tem destino
+                amount=Dec(str(quantidade)),
+                description=descricao or f'Débito de {quantidade} tokens',
+                transaction_type='debit',
+                order_id=ordem_id
+            )
+            transaction.confirm()
+            db.session.add(transaction)
             
-            novo_saldo = float(carteira.saldo)
+            novo_saldo = float(wallet.balance_available)
             logging.info(f"TokenService.remove_tokens: {quantidade} tokens removidos de usuário {user_id}. Novo saldo: {novo_saldo}")
             
             return True, novo_saldo
@@ -354,26 +390,31 @@ class TokenService:
                 logging.error(f"TokenService.block_tokens_guarantee: Quantidade inválida {quantidade}")
                 return False, 0.0
             
-            carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
-            if not carteira or carteira.saldo < Decimal(str(quantidade)):
-                logging.warning(f"TokenService.block_tokens_guarantee: Saldo insuficiente para usuário {user_id}")
+            # Usar Wallet Digital
+            user = User.query.get(user_id)
+            if not user:
                 return False, 0.0
             
-            # Mover tokens de disponível para garantia
-            carteira.saldo -= Decimal(str(quantidade))
-            carteira.saldo_garantia += Decimal(str(quantidade))
+            wallet = WalletService.get_user_wallet(user_id)
+            if not wallet:
+                if user.is_admin():
+                    wallet = WalletService.get_admin_wallet()
+                if not wallet:
+                    logging.warning(f"TokenService.block_tokens_guarantee: Carteira não encontrada para usuário {user_id}")
+                    return False, 0.0
             
-            # Log da transação com código único
-            transacao = TransacaoToken()
-            transacao.user_id = user_id
-            transacao.tipo = 'debito'
-            transacao.quantidade = quantidade
-            transacao.descricao = f'Bloqueio em garantia: {descricao}' if descricao else f'Bloqueio de {quantidade} tokens em garantia'
-            transacao.ordem_id = ordem_id
-            transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
-            db.session.add(transacao)
+            # Usar WalletService para bloquear fundos
+            sucesso, mensagem = WalletService.lock_funds(
+                wallet,
+                quantidade,
+                descricao or f'Bloqueio de {quantidade} tokens em garantia'
+            )
             
-            novo_saldo = float(carteira.saldo)
+            if not sucesso:
+                logging.warning(f"TokenService.block_tokens_guarantee: {mensagem}")
+                return False, 0.0
+            
+            novo_saldo = float(wallet.balance_available)
             logging.info(f"TokenService.block_tokens_guarantee: {quantidade} tokens bloqueados para usuário {user_id}. Saldo disponível: {novo_saldo}")
             
             return True, novo_saldo
@@ -403,26 +444,31 @@ class TokenService:
                 logging.error(f"TokenService.release_tokens_guarantee: Quantidade inválida {quantidade}")
                 return False, 0.0
             
-            carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
-            if not carteira or carteira.saldo_garantia < Decimal(str(quantidade)):
-                logging.warning(f"TokenService.release_tokens_guarantee: Garantia insuficiente para usuário {user_id}")
+            # Usar Wallet Digital
+            user = User.query.get(user_id)
+            if not user:
                 return False, 0.0
             
-            # Mover tokens de garantia para disponível
-            carteira.saldo_garantia -= Decimal(str(quantidade))
-            carteira.saldo += Decimal(str(quantidade))
+            wallet = WalletService.get_user_wallet(user_id)
+            if not wallet:
+                if user.is_admin():
+                    wallet = WalletService.get_admin_wallet()
+                if not wallet:
+                    logging.warning(f"TokenService.release_tokens_guarantee: Carteira não encontrada para usuário {user_id}")
+                    return False, 0.0
             
-            # Log da transação com código único
-            transacao = TransacaoToken()
-            transacao.user_id = user_id
-            transacao.tipo = 'credito'
-            transacao.quantidade = quantidade
-            transacao.descricao = f'Liberação de garantia: {descricao}' if descricao else f'Liberação de {quantidade} tokens da garantia'
-            transacao.ordem_id = ordem_id
-            transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
-            db.session.add(transacao)
+            # Usar WalletService para desbloquear fundos
+            sucesso, mensagem = WalletService.unlock_funds(
+                wallet,
+                quantidade,
+                descricao or f'Liberação de {quantidade} tokens da garantia'
+            )
             
-            novo_saldo = float(carteira.saldo)
+            if not sucesso:
+                logging.warning(f"TokenService.release_tokens_guarantee: {mensagem}")
+                return False, 0.0
+            
+            novo_saldo = float(wallet.balance_available)
             logging.info(f"TokenService.release_tokens_guarantee: {quantidade} tokens liberados para usuário {user_id}. Saldo disponível: {novo_saldo}")
             
             return True, novo_saldo
@@ -456,23 +502,39 @@ class TokenService:
             if from_user_id == to_user_id:
                 return False, "Não é possível transferir para o mesmo usuário"
             
-            # Verificar carteiras
-            carteira_origem = CarteiraToken.query.filter_by(user_id=from_user_id).first()
-            carteira_destino = CarteiraToken.query.filter_by(user_id=to_user_id).first()
+            # Verificar carteiras usando Wallet Digital
+            from_user = User.query.get(from_user_id)
+            to_user = User.query.get(to_user_id)
             
-            if not carteira_origem:
-                return False, f"Carteira do usuário {from_user_id} não encontrada"
+            if not from_user or not to_user:
+                return False, "Usuário de origem ou destino não encontrado"
             
-            if not carteira_destino:
-                return False, f"Carteira do usuário {to_user_id} não encontrada"
+            from_wallet = WalletService.get_user_wallet(from_user_id)
+            if not from_wallet and from_user.is_admin():
+                from_wallet = WalletService.get_admin_wallet()
+            
+            to_wallet = WalletService.get_user_wallet(to_user_id)
+            if not to_wallet and to_user.is_admin():
+                to_wallet = WalletService.get_admin_wallet()
+            
+            # Criar carteira para destinatário se não existir
+            if not to_wallet:
+                if not to_user.wallet_address:
+                    wallet, msg = to_user.create_wallet()
+                    if not wallet:
+                        return False, f"Falha ao criar carteira para destinatário: {msg}"
+                to_wallet = WalletService.get_user_wallet(to_user_id)
+            
+            if not from_wallet or not to_wallet:
+                return False, "Carteira de origem ou destino não encontrada"
             
             # VALIDAÇÃO CRÍTICA: Verificar se há saldo suficiente EM GARANTIA
-            if carteira_origem.saldo_garantia < Decimal(str(quantidade)):
-                return False, f"Saldo em garantia insuficiente. Disponível: {carteira_origem.saldo_garantia}, Necessário: {quantidade}"
+            if from_wallet.balance_locked < Decimal(str(quantidade)):
+                return False, f"Saldo em garantia insuficiente. Disponível: {from_wallet.balance_locked}, Necessário: {quantidade}"
             
             # ESCROW TRANSFER: Garantia → Saldo livre
-            carteira_origem.saldo_garantia -= Decimal(str(quantidade))
-            carteira_destino.saldo += Decimal(str(quantidade))
+            from_wallet.balance_locked -= Decimal(str(quantidade))
+            to_wallet.balance_available += Decimal(str(quantidade))
             
             # Logs detalhados para auditoria (conforme PDR Seção 7.3)
             # Log do débito de garantia
@@ -516,12 +578,18 @@ class TokenService:
             Tuple[bool, str, float]: (válido, mensagem, saldo_garantia_atual)
         """
         try:
-            carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
+            user = User.query.get(user_id)
+            if not user:
+                return False, f"Usuário {user_id} não encontrado", 0.0
             
-            if not carteira:
+            wallet = WalletService.get_user_wallet(user_id)
+            if not wallet and user.is_admin():
+                wallet = WalletService.get_admin_wallet()
+            
+            if not wallet:
                 return False, f"Carteira do usuário {user_id} não encontrada", 0.0
             
-            saldo_garantia = float(carteira.saldo_garantia)
+            saldo_garantia = float(wallet.balance_locked)
             
             if saldo_garantia < quantidade_necessaria:
                 return False, f"Saldo em garantia insuficiente. Disponível: {saldo_garantia:.2f} TC, Necessário: {quantidade_necessaria:.2f} TC", saldo_garantia
@@ -545,12 +613,18 @@ class TokenService:
             Tuple[bool, str, float]: (válido, mensagem, saldo_disponivel_atual)
         """
         try:
-            carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
+            user = User.query.get(user_id)
+            if not user:
+                return False, f"Usuário {user_id} não encontrado", 0.0
             
-            if not carteira:
+            wallet = WalletService.get_user_wallet(user_id)
+            if not wallet and user.is_admin():
+                wallet = WalletService.get_admin_wallet()
+            
+            if not wallet:
                 return False, f"Carteira do usuário {user_id} não encontrada", 0.0
             
-            saldo_disponivel = float(carteira.saldo)
+            saldo_disponivel = float(wallet.balance_available)
             
             if saldo_disponivel < quantidade_necessaria:
                 return False, f"Saldo disponível insuficiente. Disponível: {saldo_disponivel:.2f} TC, Necessário: {quantidade_necessaria:.2f} TC", saldo_disponivel
@@ -600,17 +674,18 @@ class TokenService:
             if not admin_user:
                 return False, "Conta de usuário do admin não encontrada"
             
-            # Obter ou criar carteira do admin
-            carteira = CarteiraToken.query.filter_by(user_id=admin_user.id).first()
-            if not carteira:
-                carteira = CarteiraToken()
-                carteira.user_id = admin_user.id
-                carteira.saldo = Decimal('0.0')
-                carteira.saldo_garantia = Decimal('0.0')
-                db.session.add(carteira)
+            # Obter ou criar carteira digital do admin
+            if not admin_user.wallet_address:
+                wallet, msg = admin_user.create_wallet()
+                if not wallet:
+                    return False, f"Falha ao criar carteira para admin: {msg}"
+            
+            admin_wallet = WalletService.get_admin_wallet()
+            if not admin_wallet:
+                return False, "Carteira do admin não encontrada"
             
             # EMISSÃO: Adicionar tokens na carteira do admin
-            carteira.saldo += Decimal(str(quantidade))
+            admin_wallet.balance_available += Decimal(str(quantidade))
             
             # Registrar transação de emissão (RF043)
             transacao = TransacaoToken()
@@ -651,25 +726,41 @@ class TokenService:
                 logging.error(f"TokenService.debit_tokens_guarantee: Quantidade inválida {quantidade}")
                 return False, 0.0
             
-            carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
-            if not carteira or carteira.saldo_garantia < Decimal(str(quantidade)):
+            # Usar Wallet Digital
+            user = User.query.get(user_id)
+            if not user:
+                return False, 0.0
+            
+            wallet = WalletService.get_user_wallet(user_id)
+            if not wallet:
+                if user.is_admin():
+                    wallet = WalletService.get_admin_wallet()
+                if not wallet:
+                    logging.warning(f"TokenService.debit_tokens_guarantee: Carteira não encontrada para usuário {user_id}")
+                    return False, 0.0
+            
+            # Verificar saldo
+            if wallet.balance_locked < Decimal(str(quantidade)):
                 logging.warning(f"TokenService.debit_tokens_guarantee: Garantia insuficiente para usuário {user_id}")
                 return False, 0.0
             
             # Remover tokens da garantia permanentemente
-            carteira.saldo_garantia -= Decimal(str(quantidade))
+            wallet.balance_locked -= Decimal(str(quantidade))
             
-            # Log da transação com código único
-            transacao = TransacaoToken()
-            transacao.user_id = user_id
-            transacao.tipo = 'debito'
-            transacao.quantidade = quantidade
-            transacao.descricao = f'Débito de garantia: {descricao}' if descricao else f'Débito de {quantidade} tokens da garantia'
-            transacao.ordem_id = ordem_id
-            transacao.codigo_unico = str(uuid.uuid4()).replace('-', '')
-            db.session.add(transacao)
+            # Log da transação na Wallet
+            from wallet_models import WalletTransaction
+            transaction = WalletTransaction(
+                from_wallet_id=wallet.id,
+                to_wallet_id=None,  # Débito de garantia não tem destino
+                amount=Decimal(str(quantidade)),
+                description=descricao or f'Débito de {quantidade} tokens da garantia',
+                transaction_type='debit',
+                order_id=ordem_id
+            )
+            transaction.confirm()
+            db.session.add(transaction)
             
-            novo_saldo_garantia = float(carteira.saldo_garantia)
+            novo_saldo_garantia = float(wallet.balance_locked)
             logging.info(f"TokenService.debit_tokens_guarantee: {quantidade} tokens debitados da garantia de usuário {user_id}. Garantia restante: {novo_saldo_garantia}")
             
             return True, novo_saldo_garantia
@@ -705,44 +796,44 @@ class TokenService:
                 logging.error(f"TokenService.transfer_tokens: Transferência rejeitada - {erro}")
                 return False, erro
             
-            # Criar transação de débito no remetente
-            carteira_origem = CarteiraToken.query.filter_by(user_id=from_user_id).first()
-            carteira_origem.saldo -= Decimal(str(quantidade))
+            # Usar Wallet Digital para transferência
+            from_user = User.query.get(from_user_id)
+            to_user = User.query.get(to_user_id)
             
-            transacao_debito = TransacaoToken()
-            transacao_debito.user_id = from_user_id
-            transacao_debito.tipo = 'debito'
-            transacao_debito.quantidade = quantidade
-            transacao_debito.descricao = f'Transferência para usuário {to_user_id}: {descricao}'
-            transacao_debito.ordem_id = ordem_id
-            transacao_debito.codigo_unico = str(uuid.uuid4()).replace('-', '')
-            transacao_debito.origem_user_id = to_user_id  # Para onde os tokens estão indo
-            db.session.add(transacao_debito)
+            if not from_user or not to_user:
+                return False, "Usuário de origem ou destino não encontrado"
             
-            # Forçar flush para obter o ID da transação de débito
-            db.session.flush()
+            # Obter carteiras
+            from_wallet = WalletService.get_user_wallet(from_user_id)
+            if not from_wallet and from_user.is_admin():
+                from_wallet = WalletService.get_admin_wallet()
             
-            # Criar transação de crédito no destinatário
-            carteira_destino = CarteiraToken.query.filter_by(user_id=to_user_id).first()
-            if not carteira_destino:
-                carteira_destino = CarteiraToken()
-                carteira_destino.user_id = to_user_id
-                carteira_destino.saldo = Decimal('0.0')
-                carteira_destino.saldo_garantia = Decimal('0.0')
-                db.session.add(carteira_destino)
+            to_wallet = WalletService.get_user_wallet(to_user_id)
+            if not to_wallet and to_user.is_admin():
+                to_wallet = WalletService.get_admin_wallet()
             
-            carteira_destino.saldo += Decimal(str(quantidade))
+            # Criar carteira para destinatário se não existir
+            if not to_wallet:
+                if not to_user.wallet_address:
+                    wallet, msg = to_user.create_wallet()
+                    if not wallet:
+                        return False, f"Falha ao criar carteira para destinatário: {msg}"
+                to_wallet = WalletService.get_user_wallet(to_user_id)
             
-            transacao_credito = TransacaoToken()
-            transacao_credito.user_id = to_user_id
-            transacao_credito.tipo = 'credito'
-            transacao_credito.quantidade = quantidade
-            transacao_credito.descricao = f'Transferência de usuário {from_user_id}: {descricao}'
-            transacao_credito.ordem_id = ordem_id
-            transacao_credito.codigo_unico = str(uuid.uuid4()).replace('-', '')
-            transacao_credito.origem_user_id = from_user_id  # De onde os tokens vieram
-            transacao_credito.transacao_origem_id = transacao_debito.id  # Conecta com a transação de débito
-            db.session.add(transacao_credito)
+            if not from_wallet or not to_wallet:
+                return False, "Carteira de origem ou destino não encontrada"
+            
+            # Usar WalletService para transferência atômica
+            sucesso, mensagem = WalletService.transfer(
+                from_wallet, 
+                to_wallet, 
+                quantidade,
+                descricao or f'Transferência entre usuários',
+                ordem_id
+            )
+            
+            if not sucesso:
+                return False, mensagem
             
             logging.info(f"TokenService.transfer_tokens: {quantidade} tokens transferidos de {from_user_id} para {to_user_id}")
             return True, "Transferência realizada com sucesso"
@@ -841,7 +932,8 @@ class TokenService:
             }
             
             # 1. Verificar saldos calculados vs armazenados
-            usuarios_com_tokens = db.session.query(CarteiraToken.user_id).distinct().all()
+            from wallet_models import Wallet
+            usuarios_com_tokens = db.session.query(User.id).join(Wallet, User.wallet_address == Wallet.address).distinct().all()
             
             for (user_id,) in usuarios_com_tokens:
                 # Calcular saldo baseado em transações
@@ -857,10 +949,23 @@ class TokenService:
                 
                 saldo_calculado = float(creditos - debitos)
                 
-                # Obter saldo armazenado
-                carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
-                if carteira:
-                    saldo_armazenado = float(carteira.saldo + carteira.saldo_garantia)
+                # Obter saldo armazenado usando Wallet Digital
+                wallet = WalletService.get_user_wallet(user_id)
+                if wallet:
+                    saldo_armazenado = float(wallet.balance_available + wallet.balance_locked)
+                else:
+                    # Checar se é admin
+                    user = User.query.get(user_id)
+                    if user and user.is_admin():
+                        admin_wallet = WalletService.get_admin_wallet()
+                        if admin_wallet:
+                            saldo_armazenado = float(admin_wallet.balance_available + admin_wallet.balance_locked)
+                        else:
+                            saldo_armazenado = 0.0
+                    else:
+                        saldo_armazenado = 0.0
+                
+                if saldo_armazenado > 0:
                     
                     if abs(saldo_calculado - saldo_armazenado) > 0.01:  # Tolerância de R$ 0,01
                         user = User.query.get(user_id)
@@ -879,7 +984,7 @@ class TokenService:
             
             # 2. Verificar Total de Tokens em Circulação
             total_carteiras = db.session.query(
-                func.sum(CarteiraToken.saldo + CarteiraToken.saldo_garantia)
+                func.sum(Wallet.balance_available + Wallet.balance_locked)
             ).scalar() or 0
             
             total_creditos = db.session.query(
@@ -974,13 +1079,18 @@ class TokenService:
                     saldo_correto = inconsistencia['saldo_calculado']
                     diferenca = inconsistencia['diferenca']
                     
-                    # Ajustar saldo na carteira
-                    carteira = CarteiraToken.query.filter_by(user_id=user_id).first()
-                    if carteira:
+                    # Ajustar saldo na carteira digital
+                    wallet = WalletService.get_user_wallet(user_id)
+                    if not wallet:
+                        user = User.query.get(user_id)
+                        if user and user.is_admin():
+                            wallet = WalletService.get_admin_wallet()
+                    
+                    if wallet:
                         # Manter proporção entre saldo livre e garantia
-                        saldo_total_atual = float(carteira.saldo + carteira.saldo_garantia)
+                        saldo_total_atual = float(wallet.balance_available + wallet.balance_locked)
                         if saldo_total_atual > 0:
-                            proporcao_livre = float(carteira.saldo) / saldo_total_atual
+                            proporcao_livre = float(wallet.balance_available) / saldo_total_atual
                         else:
                             proporcao_livre = 1.0
                         
@@ -988,12 +1098,12 @@ class TokenService:
                         novo_saldo_livre = Decimal(str(saldo_correto * proporcao_livre))
                         novo_saldo_garantia = Decimal(str(saldo_correto * (1 - proporcao_livre)))
                         
-                        carteira.saldo = novo_saldo_livre
-                        carteira.saldo_garantia = novo_saldo_garantia
+                        wallet.balance_available = novo_saldo_livre
+                        wallet.balance_locked = novo_saldo_garantia
                         
                         # LOG DETALHADO: Registrar operação de rebalanceamento
                         logging.warning(f"REBALANCEAMENTO EXECUTADO - Usuário {user_id} ({inconsistencia['nome']})")
-                        logging.warning(f"  └─ Saldo anterior: {carteira.saldo:.2f} + {carteira.saldo_garantia:.2f} = {saldo_total_atual:.2f} TC")
+                        logging.warning(f"  └─ Saldo anterior: {wallet.balance_available:.2f} + {wallet.balance_locked:.2f} = {saldo_total_atual:.2f} TC")
                         logging.warning(f"  └─ Saldo calculado: {saldo_correto:.2f} TC")
                         logging.warning(f"  └─ Novo saldo livre: {novo_saldo_livre:.2f} TC")
                         logging.warning(f"  └─ Novo saldo garantia: {novo_saldo_garantia:.2f} TC")

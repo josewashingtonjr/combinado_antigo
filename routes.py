@@ -5,7 +5,7 @@ from flask import render_template, request, redirect, url_for, session, flash, j
 from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash
 from app import app, db
-from models import User, AdminUser, OrdemServico, Configuracao, TransacaoToken, CarteiraToken, ConvitePrestador
+from models import User, AdminUser, OrdemServico, Configuracao, TransacaoToken, ConvitePrestador
 from messaging_service import messaging_service
 from smart_contract_service import smart_contract_service
 from services.token_service import TokenService
@@ -346,9 +346,7 @@ def register():
             db.session.add(user)
             db.session.flush()  # Para obter o ID do usuário
             
-            # Criar carteira de tokens (sistema antigo - manter compatibilidade)
-            carteira = CarteiraToken(user_id=user.id, saldo=0.0, saldo_garantia=0.0)
-            db.session.add(carteira)
+            # Carteira digital será criada automaticamente quando necessário
             
             # Criar carteira digital com CPF
             wallet, wallet_msg = user.create_wallet()
@@ -1518,8 +1516,10 @@ def admin_dashboard():
     
     # Estatísticas de tokens (CORRIGIDO: usar tabela correta)
     total_transacoes = TransacaoToken.query.count()
+    # Calcular tokens em circulação usando Wallet Digital
+    from wallet_models import Wallet
     tokens_circulacao = db.session.query(
-        db.func.sum(CarteiraToken.saldo + CarteiraToken.saldo_garantia)
+        db.func.sum(Wallet.balance_available + Wallet.balance_locked)
     ).scalar() or 0
     tokens_bloqueados = db.session.query(db.func.sum(OrdemServico.valor)).filter(
         OrdemServico.status.in_(['garantido', 'contestado', 'em_mediacao'])
@@ -1617,16 +1617,20 @@ def admin_auditoria():
             TransacaoToken.admin_id.is_not(None)
         ).scalar() or 0
         
+        # Total em carteiras usando Wallet Digital
+        from wallet_models import Wallet
         total_carteiras = db.session.query(
-            db.func.sum(CarteiraToken.saldo + CarteiraToken.saldo_garantia)
+            db.func.sum(Wallet.balance_available + Wallet.balance_locked)
         ).scalar() or 0
         
         diferenca_sistema = float(total_criado - total_carteiras)
         
         # 2. Análise por usuário
         usuarios_analise = []
-        usuarios_com_tokens = db.session.query(User).join(CarteiraToken).filter(
-            (CarteiraToken.saldo > 0) | (CarteiraToken.saldo_garantia > 0)
+        # Usuários com tokens usando Wallet Digital  
+        from wallet_models import Wallet
+        usuarios_com_tokens = db.session.query(User).join(Wallet, User.wallet_address == Wallet.address).filter(
+            (Wallet.balance_available > 0) | (Wallet.balance_locked > 0)
         ).all()
         
         for user in usuarios_com_tokens:
@@ -1646,10 +1650,11 @@ def admin_auditoria():
             
             saldo_calculado = float(creditos - debitos)
             
-            # Obter carteira do usuário corretamente
-            carteira = CarteiraToken.query.filter_by(user_id=user.id).first()
-            if carteira:
-                saldo_real = float(carteira.saldo + carteira.saldo_garantia)
+            # Obter carteira do usuário usando Wallet Digital
+            from services.wallet_service import WalletService
+            wallet = WalletService.get_user_wallet(user.id)
+            if wallet:
+                saldo_real = float(wallet.balance_available + wallet.balance_locked)
             else:
                 saldo_real = 0.0
             
@@ -2102,8 +2107,7 @@ def admin_delete_user():
             # Delete user's token transactions (not related to orders)
             TransacaoToken.query.filter_by(user_id=user.id).delete()
             
-            # Delete user's wallet
-            CarteiraToken.query.filter_by(user_id=user.id).delete()
+            # Wallet digital não precisa ser deletada, será limpa automaticamente
             
             # Delete orders where user is prestador
             OrdemServico.query.filter_by(prestador_id=user.id).delete()
@@ -2302,9 +2306,9 @@ def admin_tokens():
             TransacaoToken.tipo == 'criacao_admin'
         ).scalar() or 0,
         'total_circulacao': db.session.query(
-            db.func.sum(CarteiraToken.saldo + CarteiraToken.saldo_garantia)
+            db.func.sum(Wallet.balance_available + Wallet.balance_locked)
         ).scalar() or 0,
-        'total_bloqueado': db.session.query(db.func.sum(CarteiraToken.saldo_garantia)).scalar() or 0,
+        'total_bloqueado': db.session.query(db.func.sum(Wallet.balance_locked)).scalar() or 0,
         'total_transacoes': 0,  # Transações antigas removidas
         'total_transacoes_tokens': TransacaoToken.query.count(),
         'admin_token_balance': admin_token_balance

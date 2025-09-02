@@ -90,55 +90,37 @@ class User(db.Model):
         if wallet:
             return float(wallet.balance_available)
         
-        # Fallback to old system temporarily
-        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
-        return float(carteira.saldo) if carteira else 0.0
+        # Se for admin, buscar carteira admin
+        if self.is_admin():
+            from services.wallet_service import WalletService
+            admin_wallet = WalletService.get_admin_wallet()
+            if admin_wallet:
+                return float(admin_wallet.balance_available)
+        
+        return 0.0
     
     def add_tokens(self, quantidade, descricao="", ordem_id=None, origem_user_id=None, transacao_origem_id=None):
         """Add tokens to user's wallet with tracking"""
-        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
-        if not carteira:
-            carteira = CarteiraToken(user_id=self.id, saldo=Decimal('0.0'), saldo_garantia=Decimal('0.0'))
-            db.session.add(carteira)
-        
-        carteira.saldo += Decimal(str(quantidade))
-        
-        # Log the transaction with unique tracking code
-        transacao = TransacaoToken(
-            user_id=self.id,
-            tipo='credito',
-            quantidade=quantidade,
-            descricao=descricao or f'Crédito de {quantidade} tokens',
-            ordem_id=ordem_id,
-            codigo_unico=str(uuid.uuid4()).replace('-', ''),
-            origem_user_id=origem_user_id,
-            transacao_origem_id=transacao_origem_id
+        from services.token_service import TokenService
+        sucesso, novo_saldo = TokenService.add_tokens(
+            self.id, 
+            quantidade, 
+            descricao, 
+            ordem_id, 
+            origem_user_id
         )
-        db.session.add(transacao)
-        # Note: commit is handled by caller
-        return float(carteira.saldo)
+        return novo_saldo if sucesso else False
     
     def remove_tokens(self, quantidade, descricao="", ordem_id=None, destino_user_id=None):
         """Remove tokens from user's wallet with tracking"""
-        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
-        if not carteira or carteira.saldo < quantidade:
-            return False
-        
-        carteira.saldo -= Decimal(str(quantidade))
-        
-        # Log the transaction with unique tracking code
-        transacao = TransacaoToken(
-            user_id=self.id,
-            tipo='debito',
-            quantidade=quantidade,
-            descricao=descricao or f'Débito de {quantidade} tokens',
-            ordem_id=ordem_id,
-            codigo_unico=str(uuid.uuid4()).replace('-', ''),
-            origem_user_id=destino_user_id  # where the tokens are going
+        from services.token_service import TokenService
+        sucesso, novo_saldo = TokenService.remove_tokens(
+            self.id,
+            quantidade,
+            descricao,
+            ordem_id
         )
-        db.session.add(transacao)
-        # Note: commit is handled by caller
-        return float(carteira.saldo)
+        return novo_saldo if sucesso else False
     
     def has_sufficient_tokens(self, quantidade):
         """Check if user has sufficient available token balance"""
@@ -146,8 +128,18 @@ class User(db.Model):
     
     def get_saldo_garantia(self):
         """Get user's tokens in guarantee"""
-        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
-        return float(carteira.saldo_garantia) if carteira else 0.0
+        wallet = self.get_wallet()
+        if wallet:
+            return float(wallet.balance_locked)
+        
+        # Se for admin, buscar carteira admin
+        if self.is_admin():
+            from services.wallet_service import WalletService
+            admin_wallet = WalletService.get_admin_wallet()
+            if admin_wallet:
+                return float(admin_wallet.balance_locked)
+        
+        return 0.0
     
     def get_total_tokens(self):
         """Get user's total tokens (available + guarantee)"""
@@ -234,71 +226,36 @@ class User(db.Model):
     
     def block_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
         """Block tokens as guarantee"""
-        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
-        if not carteira or carteira.saldo < quantidade:
-            return False
-        
-        # Move tokens from available to guarantee
-        carteira.saldo -= Decimal(str(quantidade))
-        carteira.saldo_garantia += Decimal(str(quantidade))
-        
-        # Log the transaction with unique tracking code
-        transacao = TransacaoToken(
-            user_id=self.id,
-            tipo='debito',
-            quantidade=quantidade,
-            descricao=f'Bloqueio em garantia: {descricao}' if descricao else f'Bloqueio de {quantidade} tokens em garantia',
-            ordem_id=ordem_id,
-            codigo_unico=str(uuid.uuid4()).replace('-', '')
+        from services.token_service import TokenService
+        sucesso, novo_saldo = TokenService.block_tokens_guarantee(
+            self.id,
+            quantidade,
+            descricao,
+            ordem_id
         )
-        db.session.add(transacao)
-        # Note: commit is handled by caller
-        return float(carteira.saldo)
+        return novo_saldo if sucesso else False
     
     def release_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
         """Release tokens from guarantee back to available balance"""
-        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
-        if not carteira or carteira.saldo_garantia < quantidade:
-            return False
-        
-        # Move tokens from guarantee back to available
-        carteira.saldo_garantia -= Decimal(str(quantidade))
-        carteira.saldo += Decimal(str(quantidade))
-        
-        # Log the transaction with unique tracking code
-        transacao = TransacaoToken(
-            user_id=self.id,
-            tipo='credito',
-            quantidade=quantidade,
-            descricao=f'Liberação de garantia: {descricao}' if descricao else f'Liberação de {quantidade} tokens da garantia',
-            ordem_id=ordem_id,
-            codigo_unico=str(uuid.uuid4()).replace('-', '')
+        from services.token_service import TokenService
+        sucesso, novo_saldo = TokenService.release_tokens_guarantee(
+            self.id,
+            quantidade,
+            descricao,
+            ordem_id
         )
-        db.session.add(transacao)
-        # Note: commit is handled by caller
-        return float(carteira.saldo)
+        return novo_saldo if sucesso else False
     
     def debit_tokens_guarantee(self, quantidade, descricao="", ordem_id=None):
         """Debit tokens from guarantee (remove permanently)"""
-        carteira = CarteiraToken.query.filter_by(user_id=self.id).first()
-        if not carteira or carteira.saldo_garantia < quantidade:
-            return False
-        
-        # Remove tokens from guarantee (they're gone)
-        carteira.saldo_garantia -= Decimal(str(quantidade))
-        
-        # Log the transaction with unique tracking code
-        transacao = TransacaoToken(
-            user_id=self.id,
-            tipo='debito',
-            quantidade=quantidade,
-            descricao=f'Débito de garantia: {descricao}' if descricao else f'Débito de {quantidade} tokens da garantia',
-            ordem_id=ordem_id,
-            codigo_unico=str(uuid.uuid4()).replace('-', '')
+        from services.token_service import TokenService
+        sucesso, novo_saldo = TokenService.debit_tokens_guarantee(
+            self.id,
+            quantidade,
+            descricao,
+            ordem_id
         )
-        db.session.add(transacao)
-        # Note: commit is handled by caller
-        return float(carteira.saldo_garantia)
+        return novo_saldo if sucesso else False
 
 class AdminUser(db.Model):
     __tablename__ = 'admin_users'
@@ -422,6 +379,7 @@ class ConvitePrestador(db.Model):
         }
         return status_map.get(self.status, 'Desconhecido')
 
+# OBSOLETO: Sistema migrado para Wallet Digital - mantido apenas para compatibilidade de banco
 class CarteiraToken(db.Model):
     __tablename__ = 'carteira_tokens'
     
