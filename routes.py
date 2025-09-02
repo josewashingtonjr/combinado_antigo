@@ -5,7 +5,7 @@ from flask import render_template, request, redirect, url_for, session, flash, j
 from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash
 from app import app, db
-from models import User, AdminUser, OrdemServico, Transacao, Configuracao, TransacaoToken, CarteiraToken, ConvitePrestador
+from models import User, AdminUser, OrdemServico, Configuracao, TransacaoToken, CarteiraToken, ConvitePrestador
 from messaging_service import messaging_service
 from smart_contract_service import smart_contract_service
 from services.token_service import TokenService
@@ -1687,106 +1687,9 @@ def admin_users():
     
     return render_template('admin_users.html', users=users, admin_users=admin_users)
 
-@app.route('/admin/transacao/<int:transacao_id>')
-@admin_required
-def admin_transacao_detalhes(transacao_id):
-    """Página de detalhes de uma transação específica com histórico completo"""
-        
-    transacao = Transacao.query.get_or_404(transacao_id)
-    
-    # Buscar dados relacionados
-    ordem = transacao.ordem if transacao.ordem_id else None
-    usuario_origem = transacao.usuario_origem
-    usuario_destino = transacao.usuario_destino
-    admin_responsavel = transacao.admin_responsavel
-    
-    # Buscar histórico relacionado da ordem (se existir)
-    transacoes_relacionadas = []
-    if ordem:
-        transacoes_relacionadas = Transacao.query.filter_by(ordem_id=ordem.id).order_by(Transacao.created_at.desc()).all()
-    
-    # Buscar transações de tokens relacionadas (se aplicável)
-    transacoes_tokens = []
-    if usuario_origem:
-        transacoes_tokens.extend(TransacaoToken.query.filter_by(user_id=usuario_origem.id, ordem_id=transacao.ordem_id).all())
-    if usuario_destino and usuario_destino != usuario_origem:
-        transacoes_tokens.extend(TransacaoToken.query.filter_by(user_id=usuario_destino.id, ordem_id=transacao.ordem_id).all())
-    
-    transacoes_tokens = sorted(transacoes_tokens, key=lambda x: x.created_at, reverse=True)
-    
-    context = {
-        'transacao': transacao,
-        'ordem': ordem,
-        'usuario_origem': usuario_origem,
-        'usuario_destino': usuario_destino,
-        'admin_responsavel': admin_responsavel,
-        'transacoes_relacionadas': transacoes_relacionadas,
-        'transacoes_tokens': transacoes_tokens
-    }
-    
-    return render_template('admin_transacao_detalhes.html', **context)
-
-@app.route('/admin/transacoes')
-@admin_required
-def admin_transacoes():
-    """Lista todas as transações com filtros e busca"""
-    
-    # Parâmetros de filtro
-    tipo_filtro = request.args.get('tipo', 'todos')
-    status_filtro = request.args.get('status', 'todos')
-    busca = request.args.get('busca', '')
-    page = request.args.get('page', 1, type=int)
-    per_page = 25
-    
-    # Query base
-    query = Transacao.query
-    
-    # Aplicar filtros
-    if tipo_filtro != 'todos':
-        query = query.filter(Transacao.tipo == tipo_filtro)
-    
-    if status_filtro != 'todos':
-        query = query.filter(Transacao.status == status_filtro)
-    
-    # Aplicar busca
-    if busca:
-        # Para busca por ID, verificar se é numérico
-        busca_conditions = [
-            Transacao.descricao.ilike(f'%{busca}%'),
-            Transacao.observacoes.ilike(f'%{busca}%')
-        ]
-        
-        # Se a busca for numérica, incluir busca por ID
-        if busca.isdigit():
-            busca_conditions.append(Transacao.id == int(busca))
-        
-        query = query.filter(db.or_(*busca_conditions))
-    
-    # Ordenar por mais recentes
-    query = query.order_by(Transacao.created_at.desc())
-    
-    # Paginar
-    transacoes_paginated = query.paginate(
-        page=page, per_page=per_page, error_out=False
-    )
-    
-    # Estatísticas rápidas
-    total_transacoes = Transacao.query.count()
-    transacoes_canceladas = Transacao.query.filter_by(status='cancelado').count()
-    valor_total = db.session.query(db.func.sum(Transacao.valor)).scalar() or 0
-    
-    stats = {
-        'total_transacoes': total_transacoes,
-        'transacoes_canceladas': transacoes_canceladas,
-        'valor_total': float(valor_total)
-    }
-    
-    return render_template('admin_transacoes.html', 
-                         transacoes=transacoes_paginated,
-                         stats=stats,
-                         tipo_filtro=tipo_filtro,
-                         status_filtro=status_filtro,
-                         busca=busca)
+# FUNÇÕES OBSOLETAS REMOVIDAS: admin_transacao_detalhes e admin_transacoes 
+# Essas funções foram removidas pois utilizavam a tabela Transacao obsoleta
+# O sistema agora usa apenas TransacaoToken para gerenciamento de tokens
 
 @app.route('/admin/auditoria')
 @admin_required
@@ -2483,8 +2386,7 @@ def admin_tokens():
             logging.info(f"Created user account for admin: {admin.email}")
         admin_token_balance = admin_user.get_saldo_tokens()
     
-    # Buscar todas as transações de tokens (incluindo as específicas de tokens)
-    transacoes_gerais = Transacao.query.order_by(Transacao.created_at.desc()).limit(25).all()
+    # Buscar todas as transações de tokens
     transacoes_tokens = TransacaoToken.query.order_by(TransacaoToken.created_at.desc()).limit(25).all()
     
     # Estatísticas detalhadas (CORRIGIDO: usar dados reais de tokens)
@@ -2502,7 +2404,6 @@ def admin_tokens():
     }
     
     return render_template('admin_tokens.html', 
-                         transacoes_gerais=transacoes_gerais, 
                          transacoes_tokens=transacoes_tokens,
                          stats=stats)
 

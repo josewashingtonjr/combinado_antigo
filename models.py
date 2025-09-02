@@ -271,47 +271,7 @@ class OrdemServico(db.Model):
         """Get the service provider for this order"""
         return User.query.get(self.prestador_id)
 
-    # Relationships
-    transacoes = db.relationship('Transacao', backref='ordem', lazy=True)
-
-class Transacao(db.Model):
-    __tablename__ = 'transacoes'
-    
-    id = db.Column(db.Integer, primary_key=True)
-    ordem_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=True)
-    tipo = db.Column(db.Enum('escrow', 'pagamento', 'taxa', 'penalidade', 'rejeicao', name='transaction_types'), nullable=False)
-    valor = db.Column(db.Numeric(10, 2), nullable=False)
-    descricao = db.Column(db.Text)
-    status = db.Column(db.Enum('processando', 'concluido', 'cancelado', 'erro', name='transaction_status'), default='concluido')
-    usuario_origem_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)  # Quem iniciou/causou a transação
-    usuario_destino_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)  # Destinatário dos fundos
-    admin_responsavel_id = db.Column(db.Integer, db.ForeignKey('admin_users.id'), nullable=True)  # Admin responsável
-    observacoes = db.Column(db.Text, nullable=True)  # Observações adicionais
-    created_at = db.Column(db.DateTime, default=datetime.now)
-    
-    # Relationships
-    usuario_origem = db.relationship('User', foreign_keys=[usuario_origem_id], backref='transacoes_enviadas')
-    usuario_destino = db.relationship('User', foreign_keys=[usuario_destino_id], backref='transacoes_recebidas')
-    admin_responsavel = db.relationship('AdminUser', foreign_keys=[admin_responsavel_id], backref='transacoes_administradas')
-    
-    def get_status_display(self):
-        status_map = {
-            'processando': 'Processando',
-            'concluido': 'Concluído',
-            'cancelado': 'Cancelado',
-            'erro': 'Erro'
-        }
-        return status_map.get(self.status, 'Desconhecido')
-    
-    def get_tipo_display(self):
-        tipo_map = {
-            'escrow': 'Bloqueio (Escrow)',
-            'pagamento': 'Pagamento',
-            'taxa': 'Taxa da Plataforma',
-            'penalidade': 'Penalidade',
-            'rejeicao': 'Rejeição'
-        }
-        return tipo_map.get(self.tipo, 'Desconhecido')
+    # Relationships removidas: tabela Transacao obsoleta foi removida
 
 class Configuracao(db.Model):
     __tablename__ = 'configuracoes'
