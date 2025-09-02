@@ -1540,7 +1540,10 @@ def admin_dashboard():
     # Get dashboard statistics
     total_users = User.query.count()
     total_orders = OrdemServico.query.count()
-    active_orders = OrdemServico.query.filter(OrdemServico.status.in_(['aceito', 'garantido'])).count()
+    # Ordens que já têm escrow (cliente aceitou e pagou) 
+    active_orders = OrdemServico.query.filter(OrdemServico.status.in_(['aceito', 'garantido', 'contestado', 'em_mediacao'])).count()
+    # Ordens aguardando cliente aceitar
+    pending_orders = OrdemServico.query.filter(OrdemServico.status.in_(['pendente', 'aguardando_confirmacao_cliente'])).count()
     
     # Estatísticas de contestações
     contestacoes_pendentes = OrdemServico.query.filter(
@@ -1604,6 +1607,7 @@ def admin_dashboard():
         'total_users': total_users,
         'total_orders': total_orders,
         'active_orders': active_orders,
+        'pending_orders': pending_orders,
         'contestacoes_pendentes': contestacoes_pendentes,
         'tokens_circulacao': tokens_circulacao,
         'tokens_bloqueados': tokens_bloqueados,
