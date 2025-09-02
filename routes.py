@@ -2874,9 +2874,22 @@ def sell_tokens():
         from services.wallet_service import WalletService
         from wallet_models import Wallet
         
-        # Get wallets
-        user_wallet = Wallet.query.filter_by(owner_id=user_id).first()
-        admin_wallet = Wallet.query.filter_by(owner_id=admin_user.id).first()
+        # Get wallets using WalletService (mais confiável)
+        user_wallet = WalletService.get_user_wallet(user_id)
+        admin_wallet = WalletService.get_user_wallet(admin_user.id)
+        
+        # Se admin não tem carteira, criar uma
+        if not admin_wallet:
+            from wallet_models import WalletType
+            admin_wallet = WalletService.create_wallet(
+                WalletType.USER,
+                admin_user.id,
+                admin_user.cpf or '00000000000'
+            )
+            if admin_wallet:
+                # Emitir tokens iniciais para admin se necessário
+                from services.transaction_processor import TransactionProcessor
+                TransactionProcessor.mint_tokens_to_admin(5000.0, 'Emissão inicial para administrador')
         
         if not user_wallet or not admin_wallet:
             flash('Erro: carteiras não encontradas', 'error')
