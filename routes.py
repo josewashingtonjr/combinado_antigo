@@ -2396,10 +2396,11 @@ def admin_resolver_disputa():
         taxa_transacao = float(taxa_config.valor) / 100 if taxa_config else 0.035
         valor_taxa_servico = float(ordem.valor) * taxa_transacao
         
-        taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-        taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-        valor_taxa_desistencia = float(ordem.valor) * taxa_desistencia
-        tokens_garantia_bloqueados = max(valor_taxa_desistencia, valor_taxa_servico)
+        # CORREÇÃO: Para contestações, usar taxa de contestação (15%), não taxa de penalidade (10%)
+        taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
+        taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
+        valor_taxa_contestacao = float(ordem.valor) * taxa_contestacao
+        tokens_garantia_bloqueados = valor_taxa_contestacao  # Penalidade = taxa de contestação
         
         if decisao == 'prestador':
             # Decisão a favor do prestador - CORREÇÃO: Transferir pagamento do cliente e cobrar taxa
