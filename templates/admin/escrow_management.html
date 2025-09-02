@@ -1,0 +1,394 @@
+{% extends "base.html" %}
+
+{% block title %}Gestão de Escrow - Admin - Combinado{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>
+                    <i class="fas fa-lock me-2"></i>Gestão de Escrow
+                </h2>
+                <a href="{{ url_for('admin_wallets') }}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left me-2"></i>Voltar ao Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Estatísticas de Escrow -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-success">
+                <div class="card-body text-center">
+                    <h4 class="text-success">{{ active_escrows|length }}</h4>
+                    <p class="text-muted mb-0">Escrows Ativos</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-warning">
+                <div class="card-body text-center">
+                    <h4 class="text-warning">{{ contested_escrows|length }}</h4>
+                    <p class="text-muted mb-0">Contestados</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-info">
+                <div class="card-body text-center">
+                    <h4 class="text-info">{{ released_escrows|length }}</h4>
+                    <p class="text-muted mb-0">Liberados</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-secondary">
+                <div class="card-body text-center">
+                    <h4 class="text-secondary">{{ reverted_escrows|length }}</h4>
+                    <p class="text-muted mb-0">Revertidos</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs para diferentes status -->
+    <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" data-bs-toggle="tab" href="#active">
+                <i class="fas fa-play-circle me-2"></i>Ativos ({{ active_escrows|length }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="tab" href="#contested">
+                <i class="fas fa-exclamation-triangle me-2"></i>Contestados ({{ contested_escrows|length }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="tab" href="#released">
+                <i class="fas fa-check-circle me-2"></i>Liberados ({{ released_escrows|length }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" data-bs-toggle="tab" href="#reverted">
+                <i class="fas fa-undo me-2"></i>Revertidos ({{ reverted_escrows|length }})
+            </a>
+        </li>
+    </ul>
+
+    <!-- Tab Content -->
+    <div class="tab-content">
+        <!-- Escrows Ativos -->
+        <div class="tab-pane fade show active" id="active">
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Escrows Ativos</h5>
+                </div>
+                <div class="card-body">
+                    {% if active_escrows %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Ordem</th>
+                                    <th>Tipo</th>
+                                    <th>Valor</th>
+                                    <th>Carteira</th>
+                                    <th>Criado em</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for escrow in active_escrows %}
+                                <tr>
+                                    <td>#{{ escrow.id }}</td>
+                                    <td>
+                                        Ordem #{{ escrow.order_id }}
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{{ 'primary' if escrow.escrow_type.value == 'PRINCIPAL' else 'warning' if escrow.escrow_type.value == 'GARANTIA' else 'info' }}">
+                                            {{ escrow.escrow_type.value }}
+                                        </span>
+                                    </td>
+                                    <td class="fw-bold">{{ "{:,.2f}".format(escrow.amount) }} TC</td>
+                                    <td>
+                                        <code title="{{ escrow.wallet_address }}">
+                                            {{ escrow.wallet_address[:15] }}...
+                                        </code>
+                                    </td>
+                                    <td>{{ escrow.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary" 
+                                                onclick="viewEscrowDetails({{ escrow.id }})">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-success"
+                                                onclick="showReleaseModal({{ escrow.id }}, '{{ escrow.wallet_address }}')">
+                                            <i class="fas fa-unlock"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-4">
+                        <i class="fas fa-inbox fa-2x mb-3"></i><br>
+                        Nenhum escrow ativo no momento
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Escrows Contestados -->
+        <div class="tab-pane fade" id="contested">
+            <div class="card shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0">Escrows Contestados</h5>
+                </div>
+                <div class="card-body">
+                    {% if contested_escrows %}
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Estes escrows requerem análise e decisão administrativa
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Ordem</th>
+                                    <th>Tipo</th>
+                                    <th>Valor</th>
+                                    <th>Motivo</th>
+                                    <th>Contestado em</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for escrow in contested_escrows %}
+                                <tr>
+                                    <td>#{{ escrow.id }}</td>
+                                    <td>Ordem #{{ escrow.order_id }}</td>
+                                    <td>
+                                        <span class="badge bg-warning">
+                                            {{ escrow.escrow_type.value }}
+                                        </span>
+                                    </td>
+                                    <td class="fw-bold">{{ "{:,.2f}".format(escrow.amount) }} TC</td>
+                                    <td>
+                                        <small>{{ escrow.release_reason[:50] if escrow.release_reason else 'N/A' }}</small>
+                                    </td>
+                                    <td>{{ escrow.updated_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-success"
+                                                onclick="resolveContestation({{ escrow.id }}, 'release')"
+                                                title="Liberar para prestador">
+                                            <i class="fas fa-check"></i> Liberar
+                                        </button>
+                                        <button class="btn btn-sm btn-danger"
+                                                onclick="resolveContestation({{ escrow.id }}, 'revert')"
+                                                title="Reverter para cliente">
+                                            <i class="fas fa-undo"></i> Reverter
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-4">
+                        <i class="fas fa-check-circle fa-2x mb-3 text-success"></i><br>
+                        Nenhum escrow contestado
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Escrows Liberados -->
+        <div class="tab-pane fade" id="released">
+            <div class="card shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Escrows Liberados</h5>
+                </div>
+                <div class="card-body">
+                    {% if released_escrows %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Ordem</th>
+                                    <th>Tipo</th>
+                                    <th>Valor</th>
+                                    <th>Liberado para</th>
+                                    <th>Liberado em</th>
+                                    <th>Por</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for escrow in released_escrows %}
+                                <tr>
+                                    <td>#{{ escrow.id }}</td>
+                                    <td>Ordem #{{ escrow.order_id }}</td>
+                                    <td>
+                                        <span class="badge bg-info">
+                                            {{ escrow.escrow_type.value }}
+                                        </span>
+                                    </td>
+                                    <td>{{ "{:,.2f}".format(escrow.amount) }} TC</td>
+                                    <td>
+                                        <code>{{ escrow.released_to[:15] if escrow.released_to else 'N/A' }}...</code>
+                                    </td>
+                                    <td>{{ escrow.released_at.strftime('%d/%m/%Y %H:%M') if escrow.released_at else 'N/A' }}</td>
+                                    <td>Admin #{{ escrow.released_by if escrow.released_by else 'Sistema' }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-4">
+                        <i class="fas fa-inbox fa-2x mb-3"></i><br>
+                        Nenhum escrow liberado ainda
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Escrows Revertidos -->
+        <div class="tab-pane fade" id="reverted">
+            <div class="card shadow-sm">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0">Escrows Revertidos</h5>
+                </div>
+                <div class="card-body">
+                    {% if reverted_escrows %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Ordem</th>
+                                    <th>Tipo</th>
+                                    <th>Valor</th>
+                                    <th>Motivo</th>
+                                    <th>Revertido em</th>
+                                    <th>Por</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for escrow in reverted_escrows %}
+                                <tr>
+                                    <td>#{{ escrow.id }}</td>
+                                    <td>Ordem #{{ escrow.order_id }}</td>
+                                    <td>
+                                        <span class="badge bg-secondary">
+                                            {{ escrow.escrow_type.value }}
+                                        </span>
+                                    </td>
+                                    <td>{{ "{:,.2f}".format(escrow.amount) }} TC</td>
+                                    <td>
+                                        <small>{{ escrow.release_reason[:50] if escrow.release_reason else 'N/A' }}</small>
+                                    </td>
+                                    <td>{{ escrow.released_at.strftime('%d/%m/%Y %H:%M') if escrow.released_at else 'N/A' }}</td>
+                                    <td>Admin #{{ escrow.released_by if escrow.released_by else 'Sistema' }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-4">
+                        <i class="fas fa-inbox fa-2x mb-3"></i><br>
+                        Nenhum escrow revertido
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Liberar Escrow -->
+<div class="modal fade" id="releaseEscrowModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-unlock me-2"></i>Liberar Escrow
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="releaseEscrowForm" method="POST">
+                <div class="modal-body">
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Esta ação é irreversível. Os fundos serão transferidos para a carteira de destino.
+                    </div>
+                    <div class="mb-3">
+                        <label for="release_to_wallet" class="form-label">Carteira de Destino</label>
+                        <input type="text" class="form-control" id="release_to_wallet" name="to_wallet" required
+                               placeholder="USER-XXXXXXXXXXXX">
+                    </div>
+                    <div class="mb-3">
+                        <label for="release_reason" class="form-label">Motivo da Liberação</label>
+                        <textarea class="form-control" id="release_reason" name="reason" rows="3" required
+                                  placeholder="Descreva o motivo da liberação..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-unlock me-2"></i>Liberar Fundos
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentEscrowId = null;
+
+function showReleaseModal(escrowId, walletAddress) {
+    currentEscrowId = escrowId;
+    document.getElementById('releaseEscrowForm').action = `/admin/escrow/${escrowId}/release`;
+    const modal = new bootstrap.Modal(document.getElementById('releaseEscrowModal'));
+    modal.show();
+}
+
+function viewEscrowDetails(escrowId) {
+    // Implementar visualização detalhada
+    alert(`Visualizando detalhes do escrow #${escrowId}`);
+}
+
+function resolveContestation(escrowId, action) {
+    const actionText = action === 'release' ? 'liberar' : 'reverter';
+    if (confirm(`Tem certeza que deseja ${actionText} este escrow?`)) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/admin/escrow/${escrowId}/${action}`;
+        
+        const reasonInput = document.createElement('input');
+        reasonInput.type = 'hidden';
+        reasonInput.name = 'reason';
+        reasonInput.value = prompt(`Motivo para ${actionText}:`);
+        
+        if (reasonInput.value) {
+            form.appendChild(reasonInput);
+            document.body.appendChild(form);
+            form.submit();
+        }
+    }
+}
+</script>
+
+{% endblock %}

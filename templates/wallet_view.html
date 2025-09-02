@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+
+{% block title %}Minha Carteira Digital - Combinado{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row">
+        <div class="col-12">
+            <h2 class="mb-4">
+                <i class="fas fa-wallet me-2"></i>Minha Carteira Digital
+            </h2>
+        </div>
+    </div>
+
+    <!-- Informações da Carteira -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-id-card me-2"></i>Informações da Carteira
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p class="mb-2">
+                                <strong>Endereço da Carteira:</strong><br>
+                                <code class="text-primary">{{ wallet.wallet_address if wallet else 'Não criada' }}</code>
+                            </p>
+                            <p class="mb-2">
+                                <strong>Tipo:</strong> 
+                                <span class="badge bg-info">{{ wallet.wallet_type.value if wallet else 'N/A' }}</span>
+                            </p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="mb-2">
+                                <strong>CPF (Hash):</strong><br>
+                                <small class="text-muted">{{ wallet.owner_cpf_hash[:16] if wallet and wallet.owner_cpf_hash else 'N/A' }}...</small>
+                            </p>
+                            <p class="mb-2">
+                                <strong>Criada em:</strong> 
+                                {{ wallet.created_at.strftime('%d/%m/%Y %H:%M') if wallet else 'N/A' }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-coins me-2"></i>Saldo
+                    </h5>
+                </div>
+                <div class="card-body text-center">
+                    <h2 class="text-success mb-3">
+                        {{ "{:,.2f}".format(wallet.balance_available) if wallet else '0,00' }} TC
+                    </h2>
+                    <p class="text-muted mb-2">Disponível</p>
+                    
+                    {% if wallet and wallet.balance_locked > 0 %}
+                    <hr>
+                    <h4 class="text-warning">
+                        {{ "{:,.2f}".format(wallet.balance_locked) }} TC
+                    </h4>
+                    <p class="text-muted">Bloqueado</p>
+                    {% endif %}
+                    
+                    <hr>
+                    <h5 class="text-primary">
+                        {{ "{:,.2f}".format(wallet.get_total_balance()) if wallet else '0,00' }} TC
+                    </h5>
+                    <p class="text-muted mb-0">Total</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ações Rápidas -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-bolt me-2"></i>Ações Rápidas
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="btn-group" role="group">
+                        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#buyTokensModal">
+                            <i class="fas fa-shopping-cart me-2"></i>Comprar Tokens
+                        </button>
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#transferModal" 
+                                {% if not wallet or wallet.balance_available <= 0 %}disabled{% endif %}>
+                            <i class="fas fa-exchange-alt me-2"></i>Transferir
+                        </button>
+                        <button class="btn btn-info" onclick="window.location.href='{{ url_for('wallet_history') }}'">
+                            <i class="fas fa-history me-2"></i>Histórico
+                        </button>
+                        {% if wallet and wallet.wallet_type.value == 'ADMIN' %}
+                        <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#mintModal">
+                            <i class="fas fa-hammer me-2"></i>Criar Tokens
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Últimas Transações -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-list me-2"></i>Últimas Transações
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if transactions %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Tipo</th>
+                                    <th>Valor</th>
+                                    <th>Descrição</th>
+                                    <th>Hash</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tx in transactions[:10] %}
+                                <tr>
+                                    <td>{{ tx.created_at.strftime('%d/%m %H:%M') }}</td>
+                                    <td>
+                                        {% if tx.transaction_type == 'credit' %}
+                                            <span class="badge bg-success">Crédito</span>
+                                        {% elif tx.transaction_type == 'debit' %}
+                                            <span class="badge bg-danger">Débito</span>
+                                        {% elif tx.transaction_type == 'transfer_in' %}
+                                            <span class="badge bg-primary">Recebido</span>
+                                        {% elif tx.transaction_type == 'transfer_out' %}
+                                            <span class="badge bg-warning">Enviado</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">{{ tx.transaction_type }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="fw-bold {% if tx.transaction_type in ['credit', 'transfer_in'] %}text-success{% else %}text-danger{% endif %}">
+                                        {% if tx.transaction_type in ['credit', 'transfer_in'] %}+{% else %}-{% endif %}
+                                        {{ "{:,.2f}".format(tx.amount) }} TC
+                                    </td>
+                                    <td>{{ tx.description[:50] }}{% if tx.description|length > 50 %}...{% endif %}</td>
+                                    <td>
+                                        <small class="text-muted" title="{{ tx.transaction_hash }}">
+                                            {{ tx.transaction_hash[:8] if tx.transaction_hash else 'N/A' }}...
+                                        </small>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if transactions|length > 10 %}
+                    <div class="text-center mt-3">
+                        <a href="{{ url_for('wallet_history') }}" class="btn btn-outline-primary">
+                            Ver Todas as Transações
+                        </a>
+                    </div>
+                    {% endif %}
+                    {% else %}
+                    <p class="text-muted text-center py-4">
+                        <i class="fas fa-inbox fa-3x mb-3"></i><br>
+                        Nenhuma transação encontrada
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Comprar Tokens -->
+<div class="modal fade" id="buyTokensModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-shopping-cart me-2"></i>Comprar Tokens
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('wallet_buy_tokens') }}" method="POST">
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        1 Token Combinado (TC) = R$ 1,00
+                    </div>
+                    <div class="mb-3">
+                        <label for="amount" class="form-label">Quantidade de Tokens</label>
+                        <input type="number" class="form-control" id="amount" name="amount" 
+                               min="10" step="10" required placeholder="Mínimo: 10 TC">
+                        <div class="form-text">Digite a quantidade de tokens que deseja comprar</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="payment_method" class="form-label">Método de Pagamento</label>
+                        <select class="form-select" id="payment_method" name="payment_method" required>
+                            <option value="">Selecione...</option>
+                            <option value="pix">PIX</option>
+                            <option value="credit_card">Cartão de Crédito</option>
+                            <option value="bank_transfer">Transferência Bancária</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-check me-2"></i>Comprar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Transferir -->
+<div class="modal fade" id="transferModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-exchange-alt me-2"></i>Transferir Tokens
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('transfer_tokens') }}" method="POST">
+                <div class="modal-body">
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Verifique o endereço da carteira de destino antes de transferir.
+                    </div>
+                    <div class="mb-3">
+                        <label for="to_wallet" class="form-label">Carteira de Destino</label>
+                        <input type="text" class="form-control" id="to_wallet" name="to_wallet" 
+                               required placeholder="USER-XXXXXXXXXXXX ou ADMIN-XXXXXXXXXXXX">
+                        <div class="form-text">Digite o endereço completo da carteira de destino</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="transfer_amount" class="form-label">Quantidade</label>
+                        <input type="number" class="form-control" id="transfer_amount" name="amount" 
+                               min="0.01" step="0.01" max="{{ wallet.balance_available if wallet else 0 }}" 
+                               required placeholder="0,00">
+                        <div class="form-text">
+                            Saldo disponível: {{ "{:,.2f}".format(wallet.balance_available) if wallet else '0,00' }} TC
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Descrição (opcional)</label>
+                        <input type="text" class="form-control" id="description" name="description" 
+                               placeholder="Motivo da transferência">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-paper-plane me-2"></i>Transferir
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if wallet and wallet.wallet_type.value == 'ADMIN' %}
+<!-- Modal Criar Tokens (Admin) -->
+<div class="modal fade" id="mintModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title">
+                    <i class="fas fa-hammer me-2"></i>Criar Novos Tokens (Admin)
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('admin_mint_tokens') }}" method="POST">
+                <div class="modal-body">
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-circle me-2"></i>
+                        <strong>Atenção:</strong> Esta ação cria novos tokens no sistema. Use com responsabilidade.
+                    </div>
+                    <div class="mb-3">
+                        <label for="mint_amount" class="form-label">Quantidade de Tokens</label>
+                        <input type="number" class="form-control" id="mint_amount" name="amount" 
+                               min="1" step="1" required placeholder="0">
+                        <div class="form-text">Digite a quantidade de tokens a criar</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="mint_reason" class="form-label">Motivo</label>
+                        <textarea class="form-control" id="mint_reason" name="reason" 
+                                  rows="3" required placeholder="Descreva o motivo da criação de tokens"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="fas fa-hammer me-2"></i>Criar Tokens
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

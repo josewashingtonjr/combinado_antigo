@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard de Carteiras - Admin - Combinado{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <h2 class="mb-4">
+                <i class="fas fa-wallet me-2"></i>Dashboard de Carteiras
+            </h2>
+        </div>
+    </div>
+
+    <!-- Estatísticas Gerais -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-primary">
+                <div class="card-body">
+                    <h6 class="text-muted">Total de Carteiras</h6>
+                    <h3 class="text-primary">{{ stats.total_wallets }}</h3>
+                    <small class="text-muted">Carteiras criadas</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-success">
+                <div class="card-body">
+                    <h6 class="text-muted">Saldo Total</h6>
+                    <h3 class="text-success">{{ "{:,.2f}".format(stats.total_balance) }} TC</h3>
+                    <small class="text-muted">Em circulação</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-warning">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Bloqueado</h6>
+                    <h3 class="text-warning">{{ "{:,.2f}".format(stats.total_locked) }} TC</h3>
+                    <small class="text-muted">Em garantia</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-info">
+                <div class="card-body">
+                    <h6 class="text-muted">Total em Escrow</h6>
+                    <h3 class="text-info">{{ "{:,.2f}".format(stats.total_in_escrow) }} TC</h3>
+                    <small class="text-muted">{{ stats.active_escrows }} ativos</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ações Administrativas -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-tools me-2"></i>Ações Administrativas
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="btn-group" role="group">
+                        <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#mintTokensModal">
+                            <i class="fas fa-hammer me-2"></i>Emitir Tokens
+                        </button>
+                        <a href="{{ url_for('admin_escrow_management') }}" class="btn btn-info">
+                            <i class="fas fa-lock me-2"></i>Gerenciar Escrow
+                        </a>
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#searchWalletModal">
+                            <i class="fas fa-search me-2"></i>Buscar Carteira
+                        </button>
+                        <button class="btn btn-success" onclick="exportWalletsReport()">
+                            <i class="fas fa-file-excel me-2"></i>Exportar Relatório
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lista de Carteiras -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-list me-2"></i>Todas as Carteiras
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Endereço</th>
+                                    <th>Tipo</th>
+                                    <th>Proprietário</th>
+                                    <th>Saldo Disponível</th>
+                                    <th>Saldo Bloqueado</th>
+                                    <th>Total</th>
+                                    <th>Criada em</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for wallet in wallets %}
+                                <tr>
+                                    <td>
+                                        <code class="text-primary">{{ wallet.wallet_address[:20] }}...</code>
+                                    </td>
+                                    <td>
+                                        {% if wallet.wallet_type.value == 'ADMIN' %}
+                                            <span class="badge bg-danger">ADMIN</span>
+                                        {% elif wallet.wallet_type.value == 'USER' %}
+                                            <span class="badge bg-primary">USER</span>
+                                        {% elif wallet.wallet_type.value == 'ESCROW' %}
+                                            <span class="badge bg-warning">ESCROW</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">{{ wallet.wallet_type.value }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if wallet.owner_id %}
+                                            ID: {{ wallet.owner_id }}
+                                        {% else %}
+                                            <span class="text-muted">Sistema</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-success fw-bold">
+                                        {{ "{:,.2f}".format(wallet.balance_available) }} TC
+                                    </td>
+                                    <td class="text-warning fw-bold">
+                                        {{ "{:,.2f}".format(wallet.balance_locked) }} TC
+                                    </td>
+                                    <td class="text-primary fw-bold">
+                                        {{ "{:,.2f}".format(wallet.get_total_balance()) }} TC
+                                    </td>
+                                    <td>
+                                        {{ wallet.created_at.strftime('%d/%m/%Y %H:%M') }}
+                                    </td>
+                                    <td>
+                                        <a href="{{ url_for('admin_wallet_detail', wallet_address=wallet.wallet_address) }}" 
+                                           class="btn btn-sm btn-outline-primary">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Emitir Tokens -->
+<div class="modal fade" id="mintTokensModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title">
+                    <i class="fas fa-hammer me-2"></i>Emitir Novos Tokens
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('admin_mint_tokens') }}" method="POST">
+                <div class="modal-body">
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Atenção:</strong> Esta ação cria novos tokens no sistema.
+                        Todos os tokens emitidos devem ter respaldo financeiro correspondente.
+                    </div>
+                    <div class="mb-3">
+                        <label for="mint_amount" class="form-label">Quantidade (TC)</label>
+                        <input type="number" class="form-control" id="mint_amount" name="amount"
+                               min="1" step="0.01" required placeholder="0.00">
+                    </div>
+                    <div class="mb-3">
+                        <label for="mint_reason" class="form-label">Justificativa</label>
+                        <textarea class="form-control" id="mint_reason" name="reason"
+                                  rows="3" required placeholder="Descreva o motivo da emissão..."></textarea>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="confirm_mint" required>
+                        <label class="form-check-label" for="confirm_mint">
+                            Confirmo que há respaldo financeiro para esta emissão
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="fas fa-hammer me-2"></i>Emitir Tokens
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Buscar Carteira -->
+<div class="modal fade" id="searchWalletModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-search me-2"></i>Buscar Carteira
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="searchWalletForm">
+                    <div class="mb-3">
+                        <label for="search_term" class="form-label">Buscar por</label>
+                        <input type="text" class="form-control" id="search_term"
+                               placeholder="Endereço da carteira, ID do usuário ou CPF">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-search me-2"></i>Buscar
+                    </button>
+                </form>
+                <div id="searchResults" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('searchWalletForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const searchTerm = document.getElementById('search_term').value;
+    
+    // Implementar busca via AJAX
+    document.getElementById('searchResults').innerHTML = 
+        '<div class="alert alert-info">Buscando...</div>';
+    
+    // Simular busca
+    setTimeout(() => {
+        document.getElementById('searchResults').innerHTML = 
+            '<div class="alert alert-warning">Funcionalidade em desenvolvimento</div>';
+    }, 1000);
+});
+
+function exportWalletsReport() {
+    if (confirm('Exportar relatório completo de carteiras?')) {
+        alert('Funcionalidade de exportação será implementada em breve');
+    }
+}
+</script>
+
+{% endblock %}

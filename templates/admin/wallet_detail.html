@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+
+{% block title %}Detalhes da Carteira - Admin - Combinado{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>
+                    <i class="fas fa-wallet me-2"></i>Detalhes da Carteira
+                </h2>
+                <a href="{{ url_for('admin_wallets') }}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left me-2"></i>Voltar
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Informações da Carteira -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Informações Gerais</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Endereço:</strong></p>
+                            <code class="text-primary d-block mb-3">{{ wallet.wallet_address }}</code>
+                            
+                            <p><strong>Tipo:</strong>
+                                {% if wallet.wallet_type.value == 'ADMIN' %}
+                                    <span class="badge bg-danger">ADMIN</span>
+                                {% elif wallet.wallet_type.value == 'USER' %}
+                                    <span class="badge bg-primary">USER</span>
+                                {% elif wallet.wallet_type.value == 'ESCROW' %}
+                                    <span class="badge bg-warning">ESCROW</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ wallet.wallet_type.value }}</span>
+                                {% endif %}
+                            </p>
+                            
+                            <p><strong>Status:</strong>
+                                {% if wallet.is_active %}
+                                    <span class="badge bg-success">Ativa</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Inativa</span>
+                                {% endif %}
+                            </p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>CPF Hash:</strong></p>
+                            <small class="text-muted d-block mb-3">{{ wallet.owner_cpf_hash if wallet.owner_cpf_hash else 'N/A' }}</small>
+                            
+                            <p><strong>Criada em:</strong> {{ wallet.created_at.strftime('%d/%m/%Y %H:%M:%S') }}</p>
+                            <p><strong>Última atualização:</strong> {{ wallet.updated_at.strftime('%d/%m/%Y %H:%M:%S') }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Saldos</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <h6 class="text-muted">Disponível</h6>
+                        <h3 class="text-success">{{ "{:,.2f}".format(wallet.balance_available) }} TC</h3>
+                    </div>
+                    <hr>
+                    <div class="mb-3">
+                        <h6 class="text-muted">Bloqueado</h6>
+                        <h3 class="text-warning">{{ "{:,.2f}".format(wallet.balance_locked) }} TC</h3>
+                    </div>
+                    <hr>
+                    <div>
+                        <h6 class="text-muted">Total</h6>
+                        <h3 class="text-primary">{{ "{:,.2f}".format(wallet.get_total_balance()) }} TC</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Proprietário -->
+    {% if owner %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Proprietário</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <p><strong>ID:</strong> {{ owner.id }}</p>
+                        </div>
+                        <div class="col-md-3">
+                            <p><strong>Nome:</strong> {{ owner.nome if owner.nome else 'N/A' }}</p>
+                        </div>
+                        <div class="col-md-3">
+                            <p><strong>Email:</strong> {{ owner.email if owner.email else 'N/A' }}</p>
+                        </div>
+                        <div class="col-md-3">
+                            <p><strong>Telefone:</strong> {{ owner.phone if owner.phone else 'N/A' }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Ações Administrativas -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-warning">
+                    <h5 class="mb-0">Ações Administrativas</h5>
+                </div>
+                <div class="card-body">
+                    <button class="btn btn-primary" onclick="adjustBalance()">
+                        <i class="fas fa-balance-scale me-2"></i>Ajustar Saldo
+                    </button>
+                    <button class="btn btn-warning" onclick="lockFunds()">
+                        <i class="fas fa-lock me-2"></i>Bloquear Fundos
+                    </button>
+                    <button class="btn btn-success" onclick="unlockFunds()">
+                        <i class="fas fa-unlock me-2"></i>Desbloquear Fundos
+                    </button>
+                    {% if not wallet.is_active %}
+                    <button class="btn btn-success" onclick="activateWallet()">
+                        <i class="fas fa-check me-2"></i>Ativar Carteira
+                    </button>
+                    {% else %}
+                    <button class="btn btn-danger" onclick="deactivateWallet()">
+                        <i class="fas fa-times me-2"></i>Desativar Carteira
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Histórico de Transações -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0">Últimas 50 Transações</h5>
+                </div>
+                <div class="card-body">
+                    {% if transactions %}
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Data/Hora</th>
+                                    <th>Tipo</th>
+                                    <th>Valor</th>
+                                    <th>Saldo Após</th>
+                                    <th>De/Para</th>
+                                    <th>Descrição</th>
+                                    <th>Hash</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tx in transactions %}
+                                <tr>
+                                    <td>
+                                        <small>{{ tx.created_at.strftime('%d/%m/%Y %H:%M:%S') }}</small>
+                                    </td>
+                                    <td>
+                                        {% if tx.transaction_type == 'credit' %}
+                                            <span class="badge bg-success">Crédito</span>
+                                        {% elif tx.transaction_type == 'debit' %}
+                                            <span class="badge bg-danger">Débito</span>
+                                        {% elif tx.transaction_type == 'transfer_in' %}
+                                            <span class="badge bg-primary">Recebido</span>
+                                        {% elif tx.transaction_type == 'transfer_out' %}
+                                            <span class="badge bg-warning">Enviado</span>
+                                        {% elif tx.transaction_type == 'lock' %}
+                                            <span class="badge bg-secondary">Bloqueio</span>
+                                        {% elif tx.transaction_type == 'unlock' %}
+                                            <span class="badge bg-info">Desbloqueio</span>
+                                        {% elif tx.transaction_type == 'mint' %}
+                                            <span class="badge bg-dark">Emissão</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">{{ tx.transaction_type }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="{% if tx.transaction_type in ['credit', 'transfer_in', 'unlock', 'mint'] %}text-success{% else %}text-danger{% endif %}">
+                                        {% if tx.transaction_type in ['credit', 'transfer_in', 'unlock', 'mint'] %}+{% else %}-{% endif %}
+                                        {{ "{:,.2f}".format(tx.amount) }}
+                                    </td>
+                                    <td>{{ "{:,.2f}".format(tx.balance_after) if tx.balance_after else 'N/A' }}</td>
+                                    <td>
+                                        {% if tx.from_wallet == wallet.wallet_address %}
+                                            <small title="{{ tx.to_wallet }}">Para: {{ tx.to_wallet[:10] if tx.to_wallet else 'N/A' }}...</small>
+                                        {% else %}
+                                            <small title="{{ tx.from_wallet }}">De: {{ tx.from_wallet[:10] if tx.from_wallet else 'Sistema' }}...</small>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <small title="{{ tx.description }}">
+                                            {{ tx.description[:25] }}{% if tx.description|length > 25 %}...{% endif %}
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <small class="text-muted" title="{{ tx.transaction_hash }}">
+                                            {{ tx.transaction_hash[:6] if tx.transaction_hash else 'N/A' }}...
+                                        </small>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-4">
+                        <i class="fas fa-inbox fa-2x mb-3"></i><br>
+                        Nenhuma transação encontrada
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const walletAddress = "{{ wallet.wallet_address }}";
+
+function adjustBalance() {
+    const amount = prompt("Digite o valor para ajustar (positivo para adicionar, negativo para remover):");
+    if (amount && !isNaN(amount)) {
+        const reason = prompt("Motivo do ajuste:");
+        if (reason) {
+            alert(`Ajuste de ${amount} TC será processado. Motivo: ${reason}`);
+            // Implementar chamada AJAX
+        }
+    }
+}
+
+function lockFunds() {
+    const amount = prompt("Quantidade a bloquear (TC):");
+    if (amount && !isNaN(amount) && amount > 0) {
+        const reason = prompt("Motivo do bloqueio:");
+        if (reason) {
+            alert(`Bloqueio de ${amount} TC será processado. Motivo: ${reason}`);
+            // Implementar chamada AJAX
+        }
+    }
+}
+
+function unlockFunds() {
+    const amount = prompt("Quantidade a desbloquear (TC):");
+    if (amount && !isNaN(amount) && amount > 0) {
+        const reason = prompt("Motivo do desbloqueio:");
+        if (reason) {
+            alert(`Desbloqueio de ${amount} TC será processado. Motivo: ${reason}`);
+            // Implementar chamada AJAX
+        }
+    }
+}
+
+function activateWallet() {
+    if (confirm("Tem certeza que deseja ativar esta carteira?")) {
+        alert("Carteira será ativada");
+        // Implementar chamada AJAX
+    }
+}
+
+function deactivateWallet() {
+    if (confirm("Tem certeza que deseja desativar esta carteira? O usuário não poderá fazer transações.")) {
+        const reason = prompt("Motivo da desativação:");
+        if (reason) {
+            alert(`Carteira será desativada. Motivo: ${reason}`);
+            // Implementar chamada AJAX
+        }
+    }
+}
+</script>
+
+{% endblock %}
