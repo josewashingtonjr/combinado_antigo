@@ -38,14 +38,12 @@
                                 <strong>Quantidade de Tokens para Vender</strong>
                             </label>
                             <div class="input-group input-group-lg">
-                                <input type="number" 
+                                <input type="text" 
                                        class="form-control" 
                                        name="token_amount" 
                                        id="token_amount" 
-                                       min="1" 
-                                       max="{{ user.get_saldo_tokens() }}" 
-                                       step="0.01" 
-                                       placeholder="Ex: 100.00" 
+                                       placeholder="0,00" 
+                                       data-currency="true"
                                        required>
                                 <span class="input-group-text">Tokens</span>
                             </div>

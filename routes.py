@@ -2425,7 +2425,9 @@ def admin_criar_tokens():
     descricao = request.form.get('descricao', 'Emissão de novos tokens no sistema')
     
     try:
-        quantidade = float(quantidade)
+        # CORREÇÃO: Tratar valores formatados em português
+        valor_limpo = quantidade.replace('.', '').replace(',', '.')
+        quantidade = float(valor_limpo)
         admin_id = session['admin_id']
         
         # Usar o novo serviço de emissão do PDR v3
@@ -2736,7 +2738,9 @@ def buy_tokens():
     link_id = request.form.get('link_id')
     
     try:
-        amount = float(token_amount)
+        # CORREÇÃO: Tratar valores formatados em português
+        valor_limpo = token_amount.replace('.', '').replace(',', '.')
+        amount = float(valor_limpo)
         if amount < 1 or amount > 10000:
             flash('Quantidade deve ser entre 1 e 10.000 tokens', 'error')
             return handle_redirect_after_purchase(return_to, link_id, current_role)
@@ -2817,7 +2821,9 @@ def sell_tokens():
     token_amount = request.form.get('token_amount')
     
     try:
-        amount = float(token_amount)
+        # CORREÇÃO: Tratar valores formatados em português
+        valor_limpo = token_amount.replace('.', '').replace(',', '.')
+        amount = float(valor_limpo)
         if amount < 1 or amount > 10000:
             flash('Quantidade deve ser entre 1 e 10.000 tokens', 'error')
             return redirect(url_for('vender_tokens'))

@@ -397,8 +397,8 @@
                             
                             <div class="mb-3">
                                 <label for="valor{{ convite.id }}" class="form-label">Valor do Serviço (R$)</label>
-                                <input type="number" class="form-control" id="valor{{ convite.id }}" name="valor" 
-                                       min="1" step="0.01" placeholder="Ex: 100.00" required>
+                                <input type="text" class="form-control" id="valor{{ convite.id }}" name="valor" 
+                                       placeholder="0,00" data-currency="true" required>
                             </div>
                             
                             {% if convite.data_agendada %}
