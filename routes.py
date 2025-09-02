@@ -823,7 +823,8 @@ def criar_os():
         try:
             # Convert datetime string to datetime object
             data_agendada_obj = datetime.strptime(data_agendada, '%Y-%m-%dT%H:%M')
-            valor_servico = float(valor)
+            # CORREÇÃO: Tratar valores com vírgula como separador decimal
+            valor_servico = float(valor.replace(',', '.'))
             
             # Get prestador info first
             prestador = User.query.get(prestador_id)
@@ -940,7 +941,8 @@ def editar_os(id):
         try:
             ordem.cliente_phone = request.form.get('cliente_phone')
             ordem.descricao = request.form.get('descricao')
-            ordem.valor = float(request.form.get('valor'))
+            # CORREÇÃO: Tratar valores com vírgula como separador decimal
+            ordem.valor = float(request.form.get('valor').replace(',', '.'))
             ordem.data_agendada = datetime.strptime(request.form.get('data_agendada'), '%Y-%m-%dT%H:%M')
             
             db.session.commit()

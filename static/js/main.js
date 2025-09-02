@@ -228,7 +228,9 @@
         
         currencyInputs.forEach(function(input) {
             input.addEventListener('blur', function(e) {
-                const value = parseFloat(e.target.value);
+                // Normalizar vírgula para ponto antes de fazer parseFloat
+                let normalizedValue = e.target.value.replace(',', '.');
+                const value = parseFloat(normalizedValue);
                 if (!isNaN(value)) {
                     e.target.value = value.toFixed(2);
                 }
@@ -237,7 +239,7 @@
             // Também formatar em tempo real durante a digitação
             input.addEventListener('input', function(e) {
                 let value = e.target.value.replace(/[^\d.,]/g, '');
-                // Permitir apenas um ponto ou vírgula decimal
+                // Permitir apenas um ponto ou vírgula decimal e converter vírgula para ponto
                 const parts = value.split(/[.,]/);
                 if (parts.length > 2) {
                     value = parts[0] + '.' + parts[1];
@@ -246,6 +248,8 @@
                 if (parts[1] && parts[1].length > 2) {
                     value = parts[0] + '.' + parts[1].substring(0, 2);
                 }
+                // Normalizar para usar ponto como separador decimal
+                value = value.replace(',', '.');
                 e.target.value = value;
             });
         });
@@ -685,6 +689,9 @@
         let value = input.value.replace(/[^\d.,]/g, '');
         
         if (value) {
+            // Normalize comma to dot for decimal separator
+            value = value.replace(',', '.');
+            
             // Ensure we have at most 2 decimal places
             const parts = value.split('.');
             if (parts[1] && parts[1].length > 2) {
