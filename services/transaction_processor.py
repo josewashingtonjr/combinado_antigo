@@ -135,7 +135,7 @@ class TransactionProcessor:
             
             # Transferir tokens para as carteiras de escrow
             # 1. Cliente deposita valor principal no escrow PRINCIPAL
-            cliente_wallet = WalletService.get_or_create_user_wallet(cliente_id)
+            cliente_wallet = WalletService.get_user_wallet(cliente_id)
             sucesso_principal, msg = EscrowService.deposit_to_escrow(
                 escrows_data['principal'],
                 cliente_wallet.wallet_address,
@@ -167,7 +167,7 @@ class TransactionProcessor:
                 return TransactionResult(False, f"Erro ao depositar taxa no escrow: {msg}")
             
             # 3. Prestador deposita garantia no escrow GUARANTEE
-            prestador_wallet = WalletService.get_or_create_user_wallet(prestador_id)
+            prestador_wallet = WalletService.get_user_wallet(prestador_id)
             sucesso_garantia, msg = EscrowService.deposit_to_escrow(
                 escrows_data['garantia'],
                 prestador_wallet.wallet_address,
@@ -258,8 +258,8 @@ class TransactionProcessor:
             
             # Mapear escrows por tipo
             escrow_map = {escrow.escrow_type: escrow for escrow in escrows}
-            prestador_wallet = WalletService.get_or_create_user_wallet(prestador_id)
-            admin_wallet = WalletService.get_or_create_user_wallet(admin_user.id)
+            prestador_wallet = WalletService.get_user_wallet(prestador_id)
+            admin_wallet = WalletService.get_admin_wallet()
             
             # 1. Liberar ESCROW PRINCIPAL para o prestador
             escrow_principal = escrow_map.get(EscrowType.PRINCIPAL)
@@ -482,9 +482,9 @@ class TransactionProcessor:
             
             # Mapear escrows por tipo
             escrow_map = {escrow.escrow_type: escrow for escrow in escrows}
-            cliente_wallet = WalletService.get_or_create_user_wallet(cliente_id)
-            prestador_wallet = WalletService.get_or_create_user_wallet(prestador_id)
-            admin_wallet = WalletService.get_or_create_user_wallet(admin_id)
+            cliente_wallet = WalletService.get_user_wallet(cliente_id)
+            prestador_wallet = WalletService.get_user_wallet(prestador_id)
+            admin_wallet = WalletService.get_admin_wallet()
             
             if decisao == 'cliente':
                 # Cliente ganha - devolver tudo para o cliente
