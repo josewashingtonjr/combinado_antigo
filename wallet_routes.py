@@ -91,15 +91,27 @@ def transfer_tokens():
     description = request.form.get('description', '')
     
     try:
+        if not amount:
+            flash('Valor é obrigatório', 'error')
+            return redirect(url_for('wallet_view'))
+            
         amount = float(amount)
         if amount <= 0:
             flash('Valor deve ser maior que zero', 'error')
             return redirect(url_for('wallet_view'))
         
+        # Buscar carteiras
+        from_wallet = Wallet.query.filter_by(wallet_address=user.wallet_address).first()
+        to_wallet = Wallet.query.filter_by(wallet_address=to_wallet_address).first()
+        
+        if not from_wallet or not to_wallet:
+            flash('Carteira não encontrada', 'error')
+            return redirect(url_for('wallet_view'))
+        
         # Realizar transferência
         success, msg = WalletService.transfer(
-            from_wallet_address=user.wallet_address,
-            to_wallet_address=to_wallet_address,
+            from_wallet=from_wallet,
+            to_wallet=to_wallet,
             amount=amount,
             description=description or f"Transferência de {user.nome}"
         )
@@ -142,6 +154,10 @@ def wallet_buy_tokens():
     payment_method = request.form.get('payment_method')
     
     try:
+        if not amount:
+            flash('Valor é obrigatório', 'error')
+            return redirect(url_for('wallet_view'))
+            
         amount = float(amount)
         if amount < 10:
             flash('Valor mínimo de compra: 10 TC', 'error')
@@ -153,10 +169,16 @@ def wallet_buy_tokens():
             flash('Sistema temporariamente indisponível', 'error')
             return redirect(url_for('wallet_view'))
         
+        # Buscar carteira do usuário
+        user_wallet = Wallet.query.filter_by(wallet_address=user.wallet_address).first()
+        if not user_wallet:
+            flash('Carteira do usuário não encontrada', 'error')
+            return redirect(url_for('wallet_view'))
+        
         # Simular pagamento aprovado e transferir tokens
         success, msg = WalletService.transfer(
-            from_wallet_address=admin_wallet.wallet_address,
-            to_wallet_address=user.wallet_address,
+            from_wallet=admin_wallet,
+            to_wallet=user_wallet,
             amount=amount,
             description=f"Compra de tokens via {payment_method}"
         )
@@ -240,6 +262,10 @@ def admin_mint_tokens():
     reason = request.form.get('reason')
     
     try:
+        if not amount:
+            flash('Valor é obrigatório', 'error')
+            return redirect(url_for('wallet_view'))
+            
         amount = float(amount)
         if amount <= 0:
             flash('Valor deve ser maior que zero', 'error')
@@ -307,7 +333,7 @@ def admin_release_escrow(escrow_id):
     reason = request.form.get('reason')
     admin_id = session.get('admin_id')
     
-    success, msg = EscrowService.release_escrow(escrow, to_wallet, admin_id, reason)
+    success, msg = EscrowService.release_escrow(escrow, to_wallet, admin_id, reason or 'Liberação administrativa')
     
     if success:
         flash(f'Escrow liberado: {msg}', 'success')
@@ -329,7 +355,7 @@ def admin_revert_escrow(escrow_id):
     reason = request.form.get('reason')
     admin_id = session.get('admin_id')
     
-    success, msg = EscrowService.revert_escrow(escrow, admin_id, reason)
+    success, msg = EscrowService.revert_escrow(escrow, admin_id, reason or 'Reversão administrativa')
     
     if success:
         flash(f'Escrow revertido: {msg}', 'success')
