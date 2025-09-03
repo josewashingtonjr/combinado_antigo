@@ -1366,6 +1366,60 @@ def finalizar_servico():
     
     return redirect(url_for('dashboard'))
 
+@app.route('/cancelar_ordem', methods=['POST'])
+@require_login
+def cancelar_ordem():
+    """
+    Cancela uma ordem de serviço
+    Tanto prestador quanto cliente podem cancelar
+    """
+    ordem_id = request.form.get('ordem_id')
+    user_id = session.get('user_id')
+    
+    if not ordem_id:
+        flash('Ordem não especificada', 'error')
+        return redirect(url_for('dashboard'))
+    
+    try:
+        ordem = OrdemServico.query.get(ordem_id)
+        if not ordem:
+            flash('Ordem não encontrada', 'error')
+            return redirect(url_for('dashboard'))
+        
+        # Verificar se o usuário pode cancelar esta ordem
+        is_prestador = ordem.prestador_id == user_id
+        is_cliente = ordem.cliente_id == user_id
+        
+        if not is_prestador and not is_cliente:
+            flash('Você não tem permissão para cancelar esta ordem', 'error')
+            return redirect(url_for('dashboard'))
+        
+        # Processar cancelamento baseado em quem está cancelando
+        if is_prestador:
+            resultado = TransactionProcessor.process_order_cancellation(
+                ordem_id, 
+                user_id,
+                'prestador'
+            )
+        else:
+            resultado = TransactionProcessor.process_order_cancellation(
+                ordem_id,
+                user_id, 
+                'cliente'
+            )
+        
+        if resultado.success:
+            flash(resultado.message, 'success')
+        else:
+            flash(resultado.message, 'error')
+            
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Erro ao cancelar ordem: {e}")
+        flash('Erro ao processar cancelamento', 'error')
+    
+    return redirect(url_for('dashboard'))
+
 @app.route('/confirmar_servico', methods=['POST'])
 @require_cliente
 def confirmar_servico():
