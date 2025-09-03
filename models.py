@@ -185,14 +185,28 @@ class User(db.Model):
                     'type': 'client_payment'
                 }
             elif self.id == ordem.prestador_id:
-                # Prestador: bloqueio = garantia (maior entre taxa transação e penalidade)
-                tax_calculation = TaxCalculator.calculate_service_taxes(valor_servico)
-                # CORREÇÃO: Prestador também deve ver a taxa de contestação que cliente paga
+                # Prestador: bloqueio = taxa plataforma + penalidade (15% total)
+                from models import Configuracao
+                taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
+                
+                if taxa_bloqueio_config:
+                    taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
+                    total_bloqueado = valor_servico * taxa_bloqueio
+                else:
+                    # Fallback: 5% taxa + 10% penalidade = 15%
+                    total_bloqueado = valor_servico * 0.15
+                
+                # Calcular componentes separados
+                taxa_servico = valor_servico * 0.05  # 5% taxa plataforma
+                taxa_penalidade = valor_servico * 0.10  # 10% penalidade
+                
                 return {
-                    'total': tax_calculation.guarantee_amount,
+                    'total': total_bloqueado,
                     'service_value': 0,
-                    'contestation_fee': contestation_fee,  # Mostrar mesma taxa que cliente
-                    'guarantee': tax_calculation.guarantee_amount,
+                    'contestation_fee': 0,
+                    'guarantee': total_bloqueado,
+                    'service_fee': taxa_servico,
+                    'penalty_fee': taxa_penalidade,
                     'type': 'provider_guarantee'
                 }
             else:

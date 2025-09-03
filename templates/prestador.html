@@ -465,10 +465,11 @@
                                             {% set blocking_details = user.get_order_blocking_details(order.id) %}
                                             {% if blocking_details.total > 0 %}
                                                 <div class="d-flex flex-column">
-                                                    <span class="badge bg-warning text-dark mb-1">{{ "%.2f"|format(blocking_details.total) }} Tokens</span>
+                                                    <span class="badge bg-warning text-dark mb-1">{{ "%.2f"|format(blocking_details.total) }} TC</span>
                                                     {% if blocking_details.type == 'provider_guarantee' %}
                                                         <small class="text-muted" style="font-size: 0.7em;">
-                                                            Garantia prestador: {{ "%.2f"|format(blocking_details.guarantee) }} TC
+                                                            Taxa: {{ "%.2f"|format(blocking_details.service_fee) }} TC<br>
+                                                            Multa: {{ "%.2f"|format(blocking_details.penalty_fee) }} TC
                                                         </small>
                                                     {% endif %}
                                                 </div>
