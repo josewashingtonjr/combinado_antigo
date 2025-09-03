@@ -12,10 +12,10 @@ import uuid
 
 class EscrowType(enum.Enum):
     """Tipos de carteiras de escrow para cada ordem"""
-    PRINCIPAL = "principal"  # Valor principal do serviço
-    PLATFORM_FEE = "platform_fee"  # Taxa da plataforma
-    GUARANTEE = "guarantee"  # Garantia do prestador
-    CONTESTATION = "contestation"  # Fundos durante contestação
+    PRINCIPAL = "PRINCIPAL"  # Valor principal do serviço
+    PLATFORM_FEE = "PLATFORM_FEE"  # Taxa da plataforma
+    GUARANTEE = "GUARANTEE"  # Garantia do prestador
+    CONTESTATION = "CONTESTATION"  # Fundos durante contestação
 
 
 class EscrowStatus(enum.Enum):

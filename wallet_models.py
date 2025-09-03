@@ -23,11 +23,11 @@ class WalletType(Enum):
 
 class EscrowType(Enum):
     """Tipos de escrow para ordens de serviço"""
-    PRINCIPAL = "principal"           # Valor principal do serviço
-    PLATFORM_FEE = "platform_fee"     # Taxa da plataforma
-    GUARANTEE = "guarantee"           # Garantia do prestador
-    CONTESTATION = "contestation"    # Taxa de contestação
-    PENALTY = "penalty"              # Penalidades e multas
+    PRINCIPAL = "PRINCIPAL"           # Valor principal do serviço
+    PLATFORM_FEE = "PLATFORM_FEE"     # Taxa da plataforma
+    GUARANTEE = "GUARANTEE"           # Garantia do prestador
+    CONTESTATION = "CONTESTATION"    # Taxa de contestação
+    PENALTY = "PENALTY"              # Penalidades e multas
 
 
 class Wallet(db.Model):
