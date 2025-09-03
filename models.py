@@ -185,16 +185,9 @@ class User(db.Model):
                     'type': 'client_payment'
                 }
             elif self.id == ordem.prestador_id:
-                # Prestador: bloqueio = taxa plataforma + penalidade (15% total)
-                from models import Configuracao
-                taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
-                
-                if taxa_bloqueio_config:
-                    taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
-                    total_bloqueado = valor_servico * taxa_bloqueio
-                else:
-                    # Fallback: 5% taxa + 10% penalidade = 15%
-                    total_bloqueado = valor_servico * 0.15
+                # Prestador: bloqueio = garantia de 10% (padrão para penalidade)
+                # Sempre usar 10% independente da configuração, pois é o que realmente bloqueamos
+                total_bloqueado = valor_servico * 0.10  # 10% garantia
                 
                 # Calcular componentes separados
                 taxa_servico = valor_servico * 0.05  # 5% taxa plataforma
