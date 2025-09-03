@@ -120,70 +120,14 @@ class TransactionProcessor:
             # Apenas confirmar que a garantia está disponível (já verificamos acima)
             logging.info(f"TransactionProcessor.process_order_acceptance: Prestador {prestador_id} tem {saldo_garantia_prestador:.2f} tokens em garantia para ordem {ordem_id}")
             
-            # Criar carteiras de escrow para segregação de fundos
-            from services.escrow_service import EscrowService
-            sucesso_escrow, escrows_data = EscrowService.create_escrow_for_order(ordem_id)
+            # SIMPLIFICADO: Tokens já estão bloqueados, apenas registrar que ordem foi aceita
+            # Cliente tem tokens bloqueados: valor_servico + taxa_contestacao
+            # Prestador tem tokens bloqueados: garantia
+            # Quando o serviço for concluído, os tokens serão transferidos
             
-            if not sucesso_escrow:
-                # Reverter bloqueio do cliente se escrow falhou
-                WalletService.release_tokens_guarantee(
-                    cliente_id, valor_total_bloqueio_cliente, 
-                    f'Reversão - erro escrow - OS #{ordem.id}', 
-                    ordem.id
-                )
-                return TransactionResult(False, f"Erro ao criar escrows: {escrows_data}")
-            
-            # Transferir tokens para as carteiras de escrow
-            # 1. Cliente deposita valor principal no escrow PRINCIPAL
-            cliente_wallet = WalletService.get_user_wallet(cliente_id)
-            sucesso_principal, msg = EscrowService.deposit_to_escrow(
-                escrows_data['principal'],
-                cliente_wallet.wallet_address,
-                valor_servico,
-                f"Pagamento principal - OS #{ordem.id}"
-            )
-            
-            if not sucesso_principal:
-                logging.error(f"Erro ao depositar valor principal no escrow: {msg}")
-                # Reverter tudo se depósito falhou
-                WalletService.release_tokens_guarantee(
-                    cliente_id, valor_total_bloqueio_cliente, 
-                    f'Reversão - erro depósito escrow principal - OS #{ordem.id}', 
-                    ordem.id
-                )
-                return TransactionResult(False, f"Erro ao depositar no escrow principal: {msg}")
-            
-            # 2. Cliente deposita taxa de plataforma no escrow PLATFORM_FEE
-            sucesso_taxa, msg = EscrowService.deposit_to_escrow(
-                escrows_data['taxa'],
-                cliente_wallet.wallet_address,
-                tax_calculation.platform_fee,
-                f"Taxa da plataforma - OS #{ordem.id}"
-            )
-            
-            if not sucesso_taxa:
-                logging.error(f"Erro ao depositar taxa da plataforma no escrow: {msg}")
-                # TODO: Implementar reversão completa dos escrows
-                return TransactionResult(False, f"Erro ao depositar taxa no escrow: {msg}")
-            
-            # 3. Prestador deposita garantia no escrow GUARANTEE
-            prestador_wallet = WalletService.get_user_wallet(prestador_id)
-            sucesso_garantia, msg = EscrowService.deposit_to_escrow(
-                escrows_data['garantia'],
-                prestador_wallet.wallet_address,
-                garantia_necessaria,
-                f"Garantia do prestador - OS #{ordem.id}"
-            )
-            
-            if not sucesso_garantia:
-                logging.error(f"Erro ao depositar garantia do prestador no escrow: {msg}")
-                # TODO: Implementar reversão completa dos escrows
-                return TransactionResult(False, f"Erro ao depositar garantia no escrow: {msg}")
-            
-            logging.info(f"Tokens depositados com sucesso nos escrows da ordem {ordem_id}:")
-            logging.info(f"  Principal: {valor_servico:.2f} TC")
-            logging.info(f"  Taxa: {tax_calculation.platform_fee:.2f} TC")
-            logging.info(f"  Garantia: {garantia_necessaria:.2f} TC")
+            logging.info(f"Ordem {ordem_id} aceita com sucesso:")
+            logging.info(f"  Cliente tem bloqueado: {valor_total_bloqueio_cliente:.2f} TC")
+            logging.info(f"  Prestador tem em garantia: {garantia_necessaria:.2f} TC")
             
             db.session.commit()
             
