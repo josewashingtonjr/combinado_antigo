@@ -392,8 +392,12 @@ def register():
             flash('Cadastro realizado com sucesso! Você pode atuar tanto como cliente quanto como prestador.', 'success')
             
             # Check if this is registration from order invitation (cliente)
-            if session.get('accepting_order_id'):
+            order_id_from_session = session.get('accepting_order_id')
+            logging.info(f"=== REGISTER: Verificando ordem pendente - order_id: {order_id_from_session}")
+            
+            if order_id_from_session:
                 # Usuário se cadastrou via link de ordem como cliente
+                logging.info(f"REGISTER: Redirecionando para order_acceptance_page com ordem #{order_id_from_session}")
                 return redirect(url_for('order_acceptance_page'))
                 
             # Se cadastrou via convite prestador, ir direto para prestador
@@ -1230,15 +1234,28 @@ def visualizar_os(link_id):
 def aceitar_os():
     link_id = request.form.get('link_id')
     
+    logging.info(f"=== ACEITAR_OS: Iniciando processo de aceitação para link_id: {link_id}")
+    
     ordem = OrdemServico.query.filter_by(link_id=link_id).first()
     if not ordem:
+        logging.error(f"ACEITAR_OS: Ordem não encontrada para link_id: {link_id}")
         flash('Ordem de Serviço não encontrada', 'error')
+        return redirect(url_for('index'))
+    
+    logging.info(f"ACEITAR_OS: Ordem #{ordem.id} encontrada - Status: {ordem.status}, Cliente ID: {ordem.cliente_id}")
+    
+    # Verificar se a ordem já foi processada
+    if ordem.status != 'pendente':
+        logging.warning(f"ACEITAR_OS: Ordem #{ordem.id} já processada com status: {ordem.status}")
+        flash(f'Esta ordem já foi {ordem.status}. Não é possível aceitar novamente.', 'warning')
         return redirect(url_for('index'))
     
     # Store order info in session and redirect to registration
     session['accepting_order_id'] = ordem.id
     session['accepting_order_link'] = link_id
     session['redirect_after_login'] = url_for('complete_order_acceptance')
+    
+    logging.info(f"ACEITAR_OS: Sessão configurada - order_id: {ordem.id}, redirecionando para registro")
     
     # Redirect to registration page
     return redirect(url_for('register'))
@@ -1286,6 +1303,9 @@ def order_acceptance_page():
     # Get order info from URL parameter or session
     link_id = request.args.get('link_id')
     order_id = session.get('accepting_order_id')
+    user_id = session.get('user_id')
+    
+    logging.info(f"=== ORDER_ACCEPTANCE_PAGE: user_id: {user_id}, order_id: {order_id}, link_id: {link_id}")
     
     if link_id:
         # Find order by link_id and set it in session
@@ -1293,9 +1313,12 @@ def order_acceptance_page():
         if ordem:
             session['accepting_order_id'] = ordem.id
             order_id = ordem.id
+            logging.info(f"ORDER_ACCEPTANCE_PAGE: Encontrada ordem #{ordem.id} por link_id")
     elif order_id:
         ordem = OrdemServico.query.get(order_id)
+        logging.info(f"ORDER_ACCEPTANCE_PAGE: Carregando ordem #{order_id} da sessão")
     else:
+        logging.warning("ORDER_ACCEPTANCE_PAGE: Nenhuma ordem para processar")
         flash('Nenhuma ordem para processar', 'error')
         return redirect(url_for('cliente'))
     
@@ -1342,17 +1365,27 @@ def process_order_acceptance():
     """Process order acceptance with token purchase and blocking"""
     
     order_id = session.get('accepting_order_id')
+    user_id = session.get('user_id')
+    
+    logging.info(f"=== PROCESS_ORDER_ACCEPTANCE: user_id: {user_id}, order_id: {order_id}")
+    
     if not order_id:
+        logging.error("PROCESS_ORDER_ACCEPTANCE: Nenhuma ordem na sessão")
         flash('Nenhuma ordem para processar', 'error')
         return redirect(url_for('cliente'))
     
     try:
+        logging.info(f"PROCESS_ORDER_ACCEPTANCE: Processando aceitação da ordem #{order_id} pelo usuário #{user_id}")
+        
         # CORREÇÃO: Usar TransactionProcessor para validação correta
-        resultado = TransactionProcessor.process_order_acceptance(session['user_id'], order_id)
+        resultado = TransactionProcessor.process_order_acceptance(user_id, order_id)
         
         if not resultado.success:
+            logging.error(f"PROCESS_ORDER_ACCEPTANCE: Falha - {resultado.message}")
             flash(resultado.message, 'error')
             return redirect(url_for('order_acceptance_page'))
+        
+        logging.info(f"PROCESS_ORDER_ACCEPTANCE: Sucesso - {resultado.message}")
         
         # Clear session variables
         session.pop('accepting_order_id', None)
