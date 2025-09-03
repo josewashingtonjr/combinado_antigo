@@ -398,6 +398,11 @@ class TransactionProcessor:
                     # Cliente paga penalidade ao cancelar ordem aceita
                     penalidade_cliente = tax_calculation.penalty_fee  # 10% do valor
                     
+                    # Calcular taxa de contestação que foi bloqueada
+                    taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
+                    taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
+                    valor_taxa_contestacao = valor_servico * taxa_contestacao
+                    
                     # Cobrar penalidade do cliente
                     sucesso_penalidade, _ = WalletService.transfer_tokens_from_guarantee(
                         cliente_id,
@@ -408,8 +413,12 @@ class TransactionProcessor:
                     
                     # Penalidade já foi transferida para admin no transfer_tokens_from_guarantee
                     
-                    # Liberar o restante dos tokens do cliente (valor menos penalidade)
-                    tokens_restantes = valor_servico - penalidade_cliente
+                    # Liberar o restante dos tokens do cliente
+                    # Cliente tinha bloqueado: valor_servico + taxa_contestacao
+                    # Deve liberar: (valor_servico + taxa_contestacao) - penalidade
+                    total_bloqueado = valor_servico + valor_taxa_contestacao
+                    tokens_restantes = total_bloqueado - penalidade_cliente
+                    
                     if tokens_restantes > 0:
                         cliente_wallet = WalletService.get_user_wallet(cliente_id)
                         WalletService.release_tokens_guarantee(
