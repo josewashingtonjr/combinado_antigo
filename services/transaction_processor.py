@@ -370,8 +370,9 @@ class TransactionProcessor:
                 # Liberar restante da garantia do prestador
                 garantia_restante = tax_calculation.guarantee_amount - tax_calculation.penalty_fee
                 if garantia_restante > 0:
+                    prestador_wallet = WalletService.get_user_wallet(prestador_id)
                     WalletService.release_tokens_guarantee(
-                        prestador_id,
+                        prestador_wallet,
                         garantia_restante,
                         f'Liberação parcial de garantia - OS #{ordem.id}',
                         ordem.id
@@ -379,8 +380,9 @@ class TransactionProcessor:
                 
                 # Liberar tokens do cliente
                 if ordem.cliente_id:
+                    cliente_wallet = WalletService.get_user_wallet(ordem.cliente_id)
                     WalletService.release_tokens_guarantee(
-                        ordem.cliente_id,
+                        cliente_wallet,
                         valor_servico,
                         f'Liberação - cancelamento por prestador - OS #{ordem.id}',
                         ordem.id
@@ -409,8 +411,9 @@ class TransactionProcessor:
                     # Liberar o restante dos tokens do cliente (valor menos penalidade)
                     tokens_restantes = valor_servico - penalidade_cliente
                     if tokens_restantes > 0:
+                        cliente_wallet = WalletService.get_user_wallet(cliente_id)
                         WalletService.release_tokens_guarantee(
-                            cliente_id,
+                            cliente_wallet,
                             tokens_restantes,
                             f'Liberação parcial - cancelamento com penalidade - OS #{ordem.id}',
                             ordem.id
@@ -419,8 +422,9 @@ class TransactionProcessor:
                     mensagem = f"Ordem cancelada. Penalidade de {penalidade_cliente:.2f} tokens aplicada ao cliente."
                 else:
                     # Se ordem não está aceita, libera tudo sem penalidade
+                    cliente_wallet = WalletService.get_user_wallet(cliente_id)
                     WalletService.release_tokens_guarantee(
-                        cliente_id,
+                        cliente_wallet,
                         valor_servico,
                         f'Liberação - cancelamento por cliente - OS #{ordem.id}',
                         ordem.id
@@ -428,8 +432,9 @@ class TransactionProcessor:
                     mensagem = "Ordem cancelada pelo cliente. Todos os tokens foram liberados."
                 
                 # Liberar garantia completa do prestador (prestador não tem culpa)
+                prestador_wallet = WalletService.get_user_wallet(ordem.prestador_id)
                 WalletService.release_tokens_guarantee(
-                    ordem.prestador_id,
+                    prestador_wallet,
                     tax_calculation.guarantee_amount,
                     f'Liberação completa - cancelamento por cliente - OS #{ordem.id}',
                     ordem.id
