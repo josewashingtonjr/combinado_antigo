@@ -358,21 +358,14 @@ class TransactionProcessor:
                 prestador_id = ordem.prestador_id
                 
                 # Cobrar penalidade da garantia do prestador
-                sucesso_penalidade, _ = WalletService.debit_tokens_guarantee(
+                sucesso_penalidade, _ = WalletService.transfer_tokens_from_guarantee(
                     prestador_id,
+                    admin_user.id if admin_user else 1,
                     tax_calculation.penalty_fee,
-                    f'Penalidade por cancelamento - OS #{ordem.id}',
-                    ordem.id
+                    f'Penalidade por cancelamento - OS #{ordem.id}'
                 )
                 
-                if sucesso_penalidade and admin_user:
-                    # Transferir penalidade para admin
-                    WalletService.add_tokens(
-                        admin_user.id,
-                        tax_calculation.penalty_fee,
-                        f'Penalidade recebida - OS #{ordem.id}',
-                        ordem.id
-                    )
+                # Penalidade já foi transferida para admin no transfer_tokens_from_guarantee
                 
                 # Liberar restante da garantia do prestador
                 garantia_restante = tax_calculation.guarantee_amount - tax_calculation.penalty_fee
@@ -404,21 +397,14 @@ class TransactionProcessor:
                     penalidade_cliente = tax_calculation.penalty_fee  # 10% do valor
                     
                     # Cobrar penalidade do cliente
-                    sucesso_penalidade, _ = WalletService.debit_tokens_guarantee(
+                    sucesso_penalidade, _ = WalletService.transfer_tokens_from_guarantee(
                         cliente_id,
+                        admin_user.id if admin_user else 1,
                         penalidade_cliente,
-                        f'Penalidade por cancelamento - OS #{ordem.id}',
-                        ordem.id
+                        f'Penalidade por cancelamento - OS #{ordem.id}'
                     )
                     
-                    if sucesso_penalidade and admin_user:
-                        # Transferir penalidade para admin
-                        WalletService.add_tokens(
-                            admin_user.id,
-                            penalidade_cliente,
-                            f'Penalidade recebida do cliente - OS #{ordem.id}',
-                            ordem.id
-                        )
+                    # Penalidade já foi transferida para admin no transfer_tokens_from_guarantee
                     
                     # Liberar o restante dos tokens do cliente (valor menos penalidade)
                     tokens_restantes = valor_servico - penalidade_cliente
