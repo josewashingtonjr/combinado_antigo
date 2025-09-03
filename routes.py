@@ -1272,6 +1272,8 @@ def process_order_acceptance():
 
 @app.route('/recusar_os', methods=['POST'])
 def recusar_os():
+    from services.wallet_service import WalletService
+    
     link_id = request.form.get('link_id')
     
     try:
@@ -1282,6 +1284,23 @@ def recusar_os():
         
         # Update order status
         ordem.status = 'rejeitado'
+        
+        # Release provider's blocked tokens if any
+        if ordem.prestador_id:
+            prestador = User.query.get(ordem.prestador_id)
+            if prestador:
+                # Calculate the amount that was blocked
+                valor_servico = float(ordem.valor)
+                taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
+                if taxa_bloqueio_config:
+                    taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
+                    tokens_bloqueados = valor_servico * taxa_bloqueio
+                    
+                    # Release the blocked tokens
+                    wallet = WalletService.get_user_wallet(prestador.id)
+                    if wallet.balance_locked >= tokens_bloqueados:
+                        wallet.unlock_balance(tokens_bloqueados)
+                        logging.info(f'Released {tokens_bloqueados:.2f} blocked tokens for provider {prestador.id} after order {ordem.id} rejection')
         
         # Create transaction record
         # Rejeição registrada no histórico da ordem
