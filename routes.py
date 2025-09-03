@@ -1176,6 +1176,40 @@ def visualizar_os(link_id):
         flash('Ordem de Serviço não encontrada', 'error')
         return redirect(url_for('index'))
     
+    # VERIFICAR SE A ORDEM JÁ FOI PROCESSADA
+    if ordem.status != 'pendente':
+        if 'user_id' in session:
+            # Se usuário está logado, redireciona para dashboard
+            user = User.query.get(session['user_id'])
+            if user:
+                if ordem.status == 'aceito':
+                    flash('Esta ordem já foi aceita. Você pode acompanhá-la no seu painel.', 'info')
+                elif ordem.status == 'rejeitado':
+                    flash('Esta ordem foi rejeitada.', 'info')
+                elif ordem.status == 'cancelado':
+                    flash('Esta ordem foi cancelada.', 'info')
+                else:
+                    flash('Esta ordem já foi processada.', 'info')
+                
+                # Redireciona para o dashboard apropriado
+                if user.role == 'cliente':
+                    return redirect(url_for('cliente'))
+                elif user.role == 'prestador':
+                    return redirect(url_for('prestador'))
+                else:
+                    return redirect(url_for('index'))
+        else:
+            # Se não está logado, mostra mensagem e vai para página inicial
+            if ordem.status == 'aceito':
+                flash('Esta ordem já foi aceita e está em andamento.', 'info')
+            elif ordem.status == 'rejeitado':
+                flash('Esta ordem foi rejeitada.', 'info')
+            elif ordem.status == 'cancelado':
+                flash('Esta ordem foi cancelada.', 'info')
+            else:
+                flash('Esta ordem já foi processada.', 'info')
+            return redirect(url_for('index'))
+    
     # Get prestador info
     prestador = User.query.get(ordem.prestador_id)
     
@@ -1269,6 +1303,24 @@ def order_acceptance_page():
         ordem = OrdemServico.query.get(order_id)
     if not ordem:
         flash('Ordem de Serviço não encontrada', 'error')
+        return redirect(url_for('cliente'))
+    
+    # VERIFICAR SE A ORDEM JÁ FOI ACEITA OU PROCESSADA
+    if ordem.status != 'pendente':
+        # Limpar variáveis de sessão
+        session.pop('accepting_order_id', None)
+        session.pop('accepting_order_link', None)
+        session.pop('redirect_after_login', None)
+        
+        if ordem.status == 'aceito':
+            flash('Esta ordem já foi aceita. Você pode acompanhá-la no seu painel.', 'info')
+        elif ordem.status == 'rejeitado':
+            flash('Esta ordem foi rejeitada.', 'info')
+        elif ordem.status == 'cancelado':
+            flash('Esta ordem foi cancelada.', 'info')
+        else:
+            flash('Esta ordem já foi processada.', 'info')
+        
         return redirect(url_for('cliente'))
     
     prestador = User.query.get(ordem.prestador_id)
