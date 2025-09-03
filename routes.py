@@ -1525,15 +1525,6 @@ def confirmar_servico():
     comentario_avaliacao = request.form.get('comentario_avaliacao', '')
     
     try:
-        ordem = OrdemServico.query.get(ordem_id)
-        if not ordem or ordem.cliente_id != session['user_id']:
-            flash('Ordem de Serviço não encontrada ou sem permissão', 'error')
-            return redirect(url_for('cliente'))
-        
-        if ordem.status != 'aguardando_confirmacao_cliente':
-            flash('Esta ordem não está aguardando confirmação', 'error')
-            return redirect(url_for('cliente'))
-        
         # Validar nota
         if not nota_cliente or nota_cliente.strip() == '':
             flash('Nota é obrigatória para confirmar o serviço', 'error')
@@ -1548,131 +1539,19 @@ def confirmar_servico():
             flash('Nota inválida', 'error')
             return redirect(url_for('cliente'))
         
-        # Atualizar ordem com confirmação e avaliação
-        ordem.status = 'finalizado'
-        ordem.nota_cliente = nota
-        ordem.comentario_avaliacao = comentario_avaliacao
-        ordem.data_confirmacao_cliente = datetime.now()
-        
-        # Processar liberação de tokens do cliente para prestador
-        valor_servico = float(ordem.valor)
-        taxa_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
-        taxa_transacao = float(taxa_config.valor) / 100 if taxa_config else 0.035
-        valor_taxa_servico = valor_servico * taxa_transacao
-        valor_liquido_prestador = valor_servico - valor_taxa_servico
-        
-        cliente = User.query.get(ordem.cliente_id)
-        prestador = User.query.get(ordem.prestador_id)
-        
-        if not cliente or not prestador:
-            flash('Erro: usuários não encontrados', 'error')
-            return redirect(url_for('cliente'))
-        
-        # 1. Verificar se cliente tem tokens bloqueados suficientes
-        if cliente.get_saldo_garantia() < valor_servico:
-            flash('Erro: tokens bloqueados insuficientes para esta ordem', 'error')
-            return redirect(url_for('cliente'))
-        
-        # 2. Desbloquear tokens do cliente (remove from guarantee)
-        cliente.debit_tokens_guarantee(
-            valor_servico,
-            f'Pagamento do serviço - OS #{ordem.id} (confirmado)',
-            ordem.id
+        # Usar TransactionProcessor para processar a confirmação corretamente
+        resultado = TransactionProcessor.process_service_completion(
+            int(ordem_id),
+            nota,
+            comentario_avaliacao
         )
         
-        # 3. Transferir valor líquido DA GARANTIA para prestador
-        from services.wallet_service import WalletService
-        sucesso_pagamento, msg_pagamento = WalletService.transfer_tokens_from_guarantee(
-            cliente.id,
-            prestador.id,
-            valor_liquido_prestador,
-            f'Pagamento recebido - OS #{ordem.id} (líquido: R$ {valor_liquido_prestador:.2f})',
-            ordem.id
-        )
-        
-        if not sucesso_pagamento:
-            flash(f'Erro ao transferir pagamento: {msg_pagamento}', 'error')
-            return redirect(url_for('cliente'))
-        
-        # 4. Creditar taxa de serviço para admin (CIRCULAÇÃO)
-        # NOVA REGRA: Admin recebe taxas para poder recomprar tokens dos usuários
-        # Funciona como criptomoeda circulando entre carteiras
-        admin = AdminUser.query.filter_by(papel='admin').first()
-        if admin:
-            admin_user = User.query.filter_by(email=admin.email).first()
-            if admin_user:
-                # Use WalletService diretamente para admin, passando admin_id
-                from services.wallet_service import WalletService
-                WalletService.add_tokens(
-                    admin_user.id,
-                    valor_taxa_servico,
-                    f'Taxa de serviço recebida (circulação) - OS #{ordem.id}',
-                    ordem.id,
-                    None,  # origem_user_id
-                    admin.id  # admin_id
-                )
-        
-        # 5. Liberar garantias restantes de ambas as partes
-        
-        # 5.1 Liberar taxa de contestação do CLIENTE (não foi usada pois serviço foi confirmado)
-        taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
-        taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
-        valor_taxa_contestacao = valor_servico * taxa_contestacao
-        
-        # Cliente tinha bloqueado: valor_servico + taxa_contestacao
-        # Já foi debitado: valor_servico (pagamento ao prestador + taxa admin)
-        # Resta liberar: taxa_contestacao (não usada)
-        if valor_taxa_contestacao > 0:
-            saldo_garantia_cliente = cliente.get_saldo_garantia()
-            if saldo_garantia_cliente >= valor_taxa_contestacao:
-                cliente.release_tokens_guarantee(
-                    valor_taxa_contestacao,
-                    f'Liberação de taxa de contestação não utilizada - OS #{ordem.id}',
-                    ordem.id
-                )
-        
-        # 5.2 Liberar garantia do PRESTADOR
-        # Calcular garantia que foi bloqueada para esta ordem específica
-        taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
-        
-        if taxa_bloqueio_config and taxa_bloqueio_config.valor:
-            # Use specific guarantee blocking rate
-            taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
-            tokens_garantia_ordem = valor_servico * taxa_bloqueio
+        if resultado.success:
+            # Success message with evaluation
+            estrelas = '⭐' * nota
+            flash(f'Serviço confirmado com sucesso! Avaliação: {estrelas} ({nota}/5). {resultado.message}', 'success')
         else:
-            # Fallback to old calculation method
-            taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-            taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
-            
-            taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-            taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
-            
-            valor_taxa_desistencia = valor_servico * taxa_desistencia
-            valor_taxa_servico_calc = valor_servico * taxa_servico
-            tokens_garantia_ordem = max(valor_taxa_desistencia, valor_taxa_servico_calc)
-        
-        # Liberar apenas os tokens bloqueados para esta ordem específica do prestador
-        saldo_garantia_prestador = prestador.get_saldo_garantia()
-        if saldo_garantia_prestador >= tokens_garantia_ordem:
-            prestador.release_tokens_guarantee(
-                tokens_garantia_ordem,
-                f'Liberação de garantia após confirmação - OS #{ordem.id}',
-                ordem.id
-            )
-        
-        # 6. Atualizar dados financeiros da ordem
-        ordem.taxa_paga = valor_taxa_servico
-        ordem.valor_recebido = valor_liquido_prestador
-        
-        # 7. Registrar transações para histórico
-        # Taxa e pagamento final via sistema de tokens já processados
-        logging.info(f'Serviço confirmado (nota {nota}/5) - Taxa: {valor_taxa_servico}, Prestador: {valor_liquido_prestador} tokens')
-        
-        db.session.commit()
-        
-        # Success message with evaluation
-        estrelas = '⭐' * nota
-        flash(f'Serviço confirmado com sucesso! Avaliação: {estrelas} ({nota}/5). O prestador recebeu seus tokens.', 'success')
+            flash(resultado.message, 'error')
         
     except Exception as e:
         db.session.rollback()
