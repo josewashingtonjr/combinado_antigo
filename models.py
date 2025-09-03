@@ -185,13 +185,25 @@ class User(db.Model):
                     'type': 'client_payment'
                 }
             elif self.id == ordem.prestador_id:
-                # Prestador: bloqueio = garantia de 10% (padrão para penalidade)
-                # Sempre usar 10% independente da configuração, pois é o que realmente bloqueamos
-                total_bloqueado = valor_servico * 0.10  # 10% garantia
+                # Prestador: usar taxa de bloqueio configurada no admin
+                from models import Configuracao
                 
-                # Calcular componentes separados
-                taxa_servico = valor_servico * 0.05  # 5% taxa plataforma
-                taxa_penalidade = valor_servico * 0.10  # 10% penalidade
+                # Buscar taxa de bloqueio de garantia configurada
+                taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
+                taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100 if taxa_bloqueio_config else 0.10
+                
+                # Buscar taxa de transação configurada
+                taxa_transacao_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+                taxa_transacao = float(taxa_transacao_config.valor) / 100 if taxa_transacao_config else 0.05
+                
+                # Buscar taxa de penalidade configurada
+                taxa_penalidade_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+                taxa_penalidade = float(taxa_penalidade_config.valor) / 100 if taxa_penalidade_config else 0.10
+                
+                # Calcular valores usando as taxas configuradas
+                total_bloqueado = valor_servico * taxa_bloqueio
+                taxa_servico = valor_servico * taxa_transacao
+                taxa_penalidade_valor = valor_servico * taxa_penalidade
                 
                 return {
                     'total': total_bloqueado,
@@ -199,7 +211,7 @@ class User(db.Model):
                     'contestation_fee': 0,
                     'guarantee': total_bloqueado,
                     'service_fee': taxa_servico,
-                    'penalty_fee': taxa_penalidade,
+                    'penalty_fee': taxa_penalidade_valor,
                     'type': 'provider_guarantee'
                 }
             else:

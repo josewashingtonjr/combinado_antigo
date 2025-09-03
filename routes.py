@@ -893,29 +893,18 @@ def criar_os():
             # Get prestador info first
             prestador = User.query.get(prestador_id)
             
-            # CORREÇÃO: Calculate guarantee tokens INCLUDING taxa de contestação
+            # Calcular tokens de garantia usando a taxa configurada no admin
             taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
-            taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
-            taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
-            valor_taxa_contestacao = valor_servico * taxa_contestacao
             
             if taxa_bloqueio_config and taxa_bloqueio_config.valor:
-                # Use specific guarantee blocking rate + taxa de contestação
+                # Usar taxa de bloqueio configurada (sem incluir contestação - isso é só para cliente)
                 taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
-                tokens_garantia_base = valor_servico * taxa_bloqueio
-                tokens_garantia_necessarios = tokens_garantia_base + valor_taxa_contestacao
+                tokens_garantia_necessarios = valor_servico * taxa_bloqueio
             else:
-                # Fallback to old calculation method + taxa de contestação
-                taxa_desistencia_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
-                taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
-                
-                taxa_desistencia = float(taxa_desistencia_config.valor) / 100 if taxa_desistencia_config else 0.10
-                taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.035
-                
-                valor_taxa_desistencia = valor_servico * taxa_desistencia
-                valor_taxa_servico = valor_servico * taxa_servico
-                tokens_garantia_base = max(valor_taxa_desistencia, valor_taxa_servico)
-                tokens_garantia_necessarios = tokens_garantia_base + valor_taxa_contestacao
+                # Fallback: usar taxa de penalidade como garantia
+                taxa_penalidade_config = Configuracao.query.filter_by(chave='taxa_penalidade_desistencia').first()
+                taxa_penalidade = float(taxa_penalidade_config.valor) / 100 if taxa_penalidade_config else 0.10
+                tokens_garantia_necessarios = valor_servico * taxa_penalidade
             
             # Check if prestador has sufficient tokens for guarantee
             if not prestador.has_sufficient_tokens(tokens_garantia_necessarios):
