@@ -190,25 +190,26 @@ class TransactionProcessor:
             if not admin_user:
                 return TransactionResult(False, "Erro: administrador não encontrado")
             
-            # FLUXO SIMPLIFICADO - Transferir tokens bloqueados diretamente
+            # FLUXO CORRIGIDO - Taxa descontada do valor do serviço
             
-            # 1. Transferir valor do serviço do cliente para o prestador
+            # 1. Transferir valor líquido (95%) do cliente para o prestador
+            valor_liquido_prestador = tax_calculation.net_amount  # 95% do valor
             sucesso_pagamento, msg = WalletService.transfer_tokens_from_guarantee(
                 cliente_id,
                 prestador_id,
-                valor_servico,
+                valor_liquido_prestador,
                 f'Pagamento pelo serviço - OS #{ordem.id} (nota: {nota_cliente}/5)'
             )
             
             if not sucesso_pagamento:
                 return TransactionResult(False, f"Erro ao transferir pagamento: {msg}")
             
-            # 2. Transferir taxa da plataforma do cliente para admin
+            # 2. Transferir taxa da plataforma (5%) do cliente para admin
             sucesso_taxa, msg = WalletService.transfer_tokens_from_guarantee(
                 cliente_id,
                 admin_user.id,
                 tax_calculation.platform_fee,
-                f'Taxa da plataforma - OS #{ordem.id}'
+                f'Taxa da plataforma (5%) - OS #{ordem.id}'
             )
             
             if not sucesso_taxa:
@@ -234,8 +235,9 @@ class TransactionProcessor:
             )
             
             logging.info(f"Pagamento concluído para ordem {ordem_id}:")
-            logging.info(f"  Prestador recebeu: {valor_servico:.2f} TC")
-            logging.info(f"  Taxa plataforma: {tax_calculation.platform_fee:.2f} TC")
+            logging.info(f"  Cliente pagou: {valor_servico:.2f} TC")
+            logging.info(f"  Prestador recebeu: {valor_liquido_prestador:.2f} TC (95%)")
+            logging.info(f"  Taxa plataforma para admin: {tax_calculation.platform_fee:.2f} TC (5%)")
             logging.info(f"  Garantia liberada: {tax_calculation.guarantee_amount:.2f} TC")
             logging.info(f"  Taxa contestação liberada: {taxa_contestacao:.2f} TC")
             
