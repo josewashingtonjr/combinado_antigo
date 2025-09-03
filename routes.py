@@ -1394,17 +1394,23 @@ def cancelar_ordem():
             flash('Você não tem permissão para cancelar esta ordem', 'error')
             return redirect(url_for('dashboard'))
         
+        # Verificar se a ordem pode ser cancelada
+        if ordem.status not in ['pendente', 'aceito', 'garantido']:
+            if ordem.status == 'aguardando_confirmacao_cliente':
+                flash('Esta ordem não pode ser cancelada pois o serviço já foi finalizado. Use a opção de contestar se houver problemas.', 'error')
+            else:
+                flash('Esta ordem não pode mais ser cancelada', 'error')
+            return redirect(url_for('dashboard'))
+        
         # Processar cancelamento baseado em quem está cancelando
         if is_prestador:
             resultado = TransactionProcessor.process_order_cancellation(
-                ordem_id, 
-                user_id,
+                int(ordem_id), 
                 'prestador'
             )
         else:
             resultado = TransactionProcessor.process_order_cancellation(
-                ordem_id,
-                user_id, 
+                int(ordem_id),
                 'cliente'
             )
         

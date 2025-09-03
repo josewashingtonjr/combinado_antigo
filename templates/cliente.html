@@ -351,10 +351,10 @@
                                         </td>
                                         <td>
                                             {% if order.status == 'aceito' %}
-                                                <!-- Botão de Cancelar para Cliente -->
+                                                <!-- Botão de Cancelar para Cliente - Com Multa -->
                                                 <form method="post" action="{{ url_for('cancelar_ordem') }}" style="display: inline;">
                                                     <input type="hidden" name="ordem_id" value="{{ order.id }}">
-                                                    <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Tem certeza que deseja cancelar esta ordem? Os tokens bloqueados serão liberados.')">
+                                                    <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Tem certeza que deseja cancelar esta ordem? Você pagará uma multa de 10% do valor do serviço (R$ {{ '%.2f'|format(order.valor|float * 0.10) }}).')">
                                                         <i class="fas fa-times"></i> Cancelar
                                                     </button>
                                                 </form>

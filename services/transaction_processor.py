@@ -396,24 +396,58 @@ class TransactionProcessor:
                 mensagem = f"Ordem cancelada. Penalidade de {tax_calculation.penalty_fee:.2f} tokens aplicada ao prestador."
                 
             elif cancelled_by == 'cliente':
-                # Cliente cancela: sem penalidade, apenas liberações
-                if ordem.cliente_id:
+                # Cliente cancela ordem aceita: também paga penalidade
+                cliente_id = ordem.cliente_id
+                
+                if ordem.status == 'aceito':
+                    # Cliente paga penalidade ao cancelar ordem aceita
+                    penalidade_cliente = tax_calculation.penalty_fee  # 10% do valor
+                    
+                    # Cobrar penalidade do cliente
+                    sucesso_penalidade, _ = WalletService.debit_tokens_guarantee(
+                        cliente_id,
+                        penalidade_cliente,
+                        f'Penalidade por cancelamento - OS #{ordem.id}',
+                        ordem.id
+                    )
+                    
+                    if sucesso_penalidade and admin_user:
+                        # Transferir penalidade para admin
+                        WalletService.add_tokens(
+                            admin_user.id,
+                            penalidade_cliente,
+                            f'Penalidade recebida do cliente - OS #{ordem.id}',
+                            ordem.id
+                        )
+                    
+                    # Liberar o restante dos tokens do cliente (valor menos penalidade)
+                    tokens_restantes = valor_servico - penalidade_cliente
+                    if tokens_restantes > 0:
+                        WalletService.release_tokens_guarantee(
+                            cliente_id,
+                            tokens_restantes,
+                            f'Liberação parcial - cancelamento com penalidade - OS #{ordem.id}',
+                            ordem.id
+                        )
+                    
+                    mensagem = f"Ordem cancelada. Penalidade de {penalidade_cliente:.2f} tokens aplicada ao cliente."
+                else:
+                    # Se ordem não está aceita, libera tudo sem penalidade
                     WalletService.release_tokens_guarantee(
-                        ordem.cliente_id,
+                        cliente_id,
                         valor_servico,
                         f'Liberação - cancelamento por cliente - OS #{ordem.id}',
                         ordem.id
                     )
+                    mensagem = "Ordem cancelada pelo cliente. Todos os tokens foram liberados."
                 
-                # Liberar garantia completa do prestador
+                # Liberar garantia completa do prestador (prestador não tem culpa)
                 WalletService.release_tokens_guarantee(
                     ordem.prestador_id,
                     tax_calculation.guarantee_amount,
-                    f'Liberação - cancelamento por cliente - OS #{ordem.id}',
+                    f'Liberação completa - cancelamento por cliente - OS #{ordem.id}',
                     ordem.id
                 )
-                
-                mensagem = "Ordem cancelada pelo cliente. Todos os tokens foram liberados."
             
             else:
                 return TransactionResult(False, "Tipo de cancelamento inválido")
