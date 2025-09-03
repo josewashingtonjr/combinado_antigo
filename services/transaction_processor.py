@@ -224,9 +224,18 @@ class TransactionProcessor:
                 ordem_id
             )
             
-            # 4. Liberar taxa de contestação do cliente (não foi usada)
-            taxa_contestacao = valor_servico * 0.15  # 15% taxa de contestação
+            # 4. IMPORTANTE: Liberar o valor principal bloqueado do cliente
+            # O transfer_tokens_from_guarantee transfere mas não desbloqueia automaticamente
             cliente_wallet = WalletService.get_user_wallet(cliente_id)
+            WalletService.release_tokens_guarantee(
+                cliente_wallet,
+                valor_servico,  # Liberar o valor do serviço que foi bloqueado
+                f'Liberação do pagamento após transferência - OS #{ordem.id}',
+                ordem_id
+            )
+            
+            # 5. Liberar taxa de contestação do cliente (não foi usada)
+            taxa_contestacao = valor_servico * 0.15  # 15% taxa de contestação
             WalletService.release_tokens_guarantee(
                 cliente_wallet,
                 taxa_contestacao,
@@ -238,8 +247,9 @@ class TransactionProcessor:
             logging.info(f"  Cliente pagou: {valor_servico:.2f} TC")
             logging.info(f"  Prestador recebeu: {valor_liquido_prestador:.2f} TC (95%)")
             logging.info(f"  Taxa plataforma para admin: {tax_calculation.platform_fee:.2f} TC (5%)")
-            logging.info(f"  Garantia liberada: {tax_calculation.guarantee_amount:.2f} TC")
-            logging.info(f"  Taxa contestação liberada: {taxa_contestacao:.2f} TC")
+            logging.info(f"  Garantia prestador liberada: {tax_calculation.guarantee_amount:.2f} TC")
+            logging.info(f"  Valor principal cliente liberado: {valor_servico:.2f} TC")
+            logging.info(f"  Taxa contestação cliente liberada: {taxa_contestacao:.2f} TC")
             
             # 4. Atualizar ordem
             ordem.status = 'finalizado'
