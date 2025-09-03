@@ -2763,21 +2763,30 @@ def admin_resolver_disputa():
                 return redirect(url_for('admin_disputas'))
                 
         else:  # decisao == 'cliente'
-            # Decisão a favor do cliente - Prestador perde e paga penalidade
+            # Decisão a favor do cliente - Prestador perde e paga penalidade + taxa de serviço
             ordem.status = 'cancelado'
             
             if prestador:
-                # Calcular penalidade do prestador (15% - mesma taxa de contestação)
+                # Calcular penalidade (15%) e taxa de serviço (5%)
                 taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
                 taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
                 penalidade_prestador = float(ordem.valor) * taxa_contestacao
                 
-                # Transferir penalidade da garantia do prestador para admin
+                taxa_servico_config = Configuracao.query.filter_by(chave='taxa_transacao').first()
+                taxa_servico = float(taxa_servico_config.valor) / 100 if taxa_servico_config else 0.05
+                valor_taxa_servico = float(ordem.valor) * taxa_servico
+                
+                # Total que o prestador paga: penalidade (15%) + taxa serviço (5%) = 20%
+                total_prestador_paga = penalidade_prestador + valor_taxa_servico
+                
+                # Transferir penalidade + taxa da garantia do prestador para admin
                 admin = AdminUser.query.filter_by(papel='admin').first()
                 admin_user = User.query.filter_by(email=admin.email).first() if admin else None
                 
                 if admin_user:
                     prestador_wallet = WalletService.get_user_wallet(ordem.prestador_id)
+                    
+                    # Transferir penalidade (15%)
                     sucesso_penalidade, _ = WalletService.transfer_tokens_from_guarantee(
                         ordem.prestador_id,
                         admin_user.id,
@@ -2786,14 +2795,23 @@ def admin_resolver_disputa():
                         ordem.id
                     )
                     
+                    # Transferir taxa de serviço (5%)
+                    sucesso_taxa, _ = WalletService.transfer_tokens_from_guarantee(
+                        ordem.prestador_id,
+                        admin_user.id,
+                        valor_taxa_servico,
+                        f'Taxa de serviço por perder contestação (5%) - OS #{ordem.id}',
+                        ordem.id
+                    )
+                    
                     # Liberar o restante da garantia do prestador
                     garantia_prestador = prestador.get_tokens_blocked_for_order(ordem.id)
-                    restante_garantia = garantia_prestador - penalidade_prestador
+                    restante_garantia = garantia_prestador - total_prestador_paga
                     if restante_garantia > 0:
                         WalletService.release_tokens_guarantee(
                             prestador_wallet,
                             restante_garantia,
-                            f'Liberação parcial de garantia após penalidade - OS #{ordem.id}',
+                            f'Liberação parcial de garantia após penalidades - OS #{ordem.id}',
                             ordem.id
                         )
                 
@@ -2822,7 +2840,7 @@ def admin_resolver_disputa():
                 
                 ordem.valor_recebido = 0  # Prestador não recebe nada
                 
-                flash(f'Disputa resolvida a favor do cliente. Penalidade de {penalidade_prestador:.2f} tokens (15%) aplicada ao prestador. Valor de {ordem.valor:.2f} tokens devolvido ao cliente.', 'info')
+                flash(f'Disputa resolvida a favor do cliente. Prestador pagou {total_prestador_paga:.2f} tokens (15% penalidade + 5% taxa). Valor de {ordem.valor:.2f} tokens devolvido ao cliente.', 'info')
         
         db.session.commit()
         
