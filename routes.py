@@ -992,13 +992,55 @@ def editar_os(id):
     
     if request.method == 'POST':
         try:
+            # Guardar valor antigo para calcular diferença
+            valor_antigo = float(ordem.valor)
+            
             ordem.cliente_phone = request.form.get('cliente_phone')
             ordem.descricao = request.form.get('descricao')
             # CORREÇÃO: Tratar valores formatados em português (remover pontos de milhares e converter vírgulas)
             valor_form = request.form.get('valor')
             valor_limpo = valor_form.replace('.', '').replace(',', '.')
-            ordem.valor = float(valor_limpo)
+            valor_novo = float(valor_limpo)
+            ordem.valor = valor_novo
             ordem.data_agendada = datetime.strptime(request.form.get('data_agendada'), '%Y-%m-%dT%H:%M')
+            
+            # Se o valor mudou, ajustar o bloqueio de garantia
+            if valor_novo != valor_antigo:
+                prestador = User.query.get(ordem.prestador_id)
+                
+                # Calcular taxa de bloqueio
+                taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
+                taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100 if taxa_bloqueio_config else 0.15
+                
+                # Calcular garantias antiga e nova
+                garantia_antiga = valor_antigo * taxa_bloqueio
+                garantia_nova = valor_novo * taxa_bloqueio
+                diferenca_garantia = garantia_nova - garantia_antiga
+                
+                if diferenca_garantia > 0:
+                    # Precisa bloquear mais tokens
+                    if not prestador.has_sufficient_tokens(diferenca_garantia):
+                        flash(f'Tokens insuficientes! Você precisa de mais {diferenca_garantia:.2f} tokens para o novo valor. Saldo disponível: {prestador.get_saldo_tokens():.2f} tokens.', 'error')
+                        db.session.rollback()
+                        return render_template('editar_os.html', ordem=ordem)
+                    
+                    # Bloquear tokens adicionais
+                    prestador.block_tokens_guarantee(
+                        diferenca_garantia,
+                        f'Ajuste de garantia por edição (aumento) - OS #{ordem.id}',
+                        ordem.id
+                    )
+                    flash(f'Valor atualizado! {diferenca_garantia:.2f} tokens adicionais bloqueados em garantia.', 'info')
+                    
+                elif diferenca_garantia < 0:
+                    # Liberar tokens excedentes
+                    tokens_a_liberar = abs(diferenca_garantia)
+                    prestador.release_tokens_guarantee(
+                        tokens_a_liberar,
+                        f'Ajuste de garantia por edição (redução) - OS #{ordem.id}',
+                        ordem.id
+                    )
+                    flash(f'Valor atualizado! {tokens_a_liberar:.2f} tokens liberados da garantia.', 'info')
             
             db.session.commit()
             flash('Ordem de serviço atualizada com sucesso!', 'success')
