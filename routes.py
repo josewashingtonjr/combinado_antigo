@@ -2688,13 +2688,13 @@ def admin_resolver_disputa():
         tokens_garantia_bloqueados = valor_taxa_contestacao  # Penalidade = taxa de contestação
         
         if decisao == 'prestador':
-            # Decisão a favor do prestador - CORREÇÃO: Transferir pagamento do cliente e cobrar taxa
+            # Decisão a favor do prestador - Cliente perde contestação
             ordem.status = 'finalizado'
             
             if prestador and ordem.cliente_id:
                 cliente = User.query.get(ordem.cliente_id)
                 if cliente:
-                    # 1. Transferir pagamento DA GARANTIA do cliente para prestador (valor líquido)
+                    # 1. Transferir pagamento DA GARANTIA do cliente para prestador (valor líquido após taxa de serviço)
                     valor_liquido_prestador = float(ordem.valor) - valor_taxa_servico
                     sucesso_pagamento, _ = WalletService.transfer_tokens_from_guarantee(
                         ordem.cliente_id,
@@ -2704,7 +2704,7 @@ def admin_resolver_disputa():
                         ordem.id
                     )
                     
-                    # 2. Transferir taxa DA GARANTIA do cliente para admin
+                    # 2. Transferir taxa de serviço (5%) DA GARANTIA do cliente para admin
                     admin = AdminUser.query.filter_by(papel='admin').first()
                     admin_user = User.query.filter_by(email=admin.email).first() if admin else None
                     
@@ -2713,29 +2713,34 @@ def admin_resolver_disputa():
                             ordem.cliente_id,
                             admin_user.id,
                             valor_taxa_servico,
-                            f'Taxa de serviço (decisão administrativa) - OS #{ordem.id}',
+                            f'Taxa de serviço (5%) - decisão administrativa - OS #{ordem.id}',
                             ordem.id
                         )
                     
-                    # 3. Devolver taxa de contestação do cliente (não foi usada)
+                    # 3. Taxa de contestação (15%) fica com o admin como penalidade do cliente
                     taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
                     taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
                     valor_taxa_contestacao = float(ordem.valor) * taxa_contestacao
                     
-                    WalletService.release_tokens_guarantee(
-                        ordem.cliente_id,
-                        valor_taxa_contestacao,
-                        f'Devolução taxa de contestação não usada - decisão a favor do prestador - OS #{ordem.id}',
-                        ordem.id
-                    )
+                    if admin_user:
+                        sucesso_penalidade, _ = WalletService.transfer_tokens_from_guarantee(
+                            ordem.cliente_id,
+                            admin_user.id,
+                            valor_taxa_contestacao,
+                            f'Penalidade por contestação perdida (15%) - OS #{ordem.id}',
+                            ordem.id
+                        )
                     
-                    # 4. Liberar TODA a garantia do prestador (não há penalidade)
-                    # CORREÇÃO: Prestador tinha apenas taxa de contestação bloqueada, não dobrado
-                    prestador.release_tokens_guarantee(
-                        valor_taxa_contestacao,
-                        f'Liberação total de garantia - decisão admin a favor do prestador - OS #{ordem.id}',
-                        ordem.id
-                    )
+                    # 4. Liberar garantia do prestador (prestador ganhou, não paga penalidade)
+                    prestador_wallet = WalletService.get_user_wallet(ordem.prestador_id)
+                    garantia_prestador = prestador.get_tokens_blocked_for_order(ordem.id)
+                    if garantia_prestador > 0:
+                        WalletService.release_tokens_guarantee(
+                            prestador_wallet,
+                            garantia_prestador,
+                            f'Liberação de garantia - ganhou disputa - OS #{ordem.id}',
+                            ordem.id
+                        )
                     
                     if sucesso_pagamento:
                         # Update financial data
@@ -2758,47 +2763,55 @@ def admin_resolver_disputa():
                 return redirect(url_for('admin_disputas'))
                 
         else:  # decisao == 'cliente'
-            # Decisão a favor do cliente - aplicar penalidade ao prestador
+            # Decisão a favor do cliente - Prestador perde e paga penalidade
             ordem.status = 'cancelado'
             
             if prestador:
-                # Apply penalty from guarantee (forfeit all blocked tokens)
-                prestador.debit_tokens_guarantee(
-                    tokens_garantia_bloqueados,
-                    f'Penalidade por decisão administrativa a favor do cliente - OS #{ordem.id}',
-                    ordem.id
-                )
+                # Calcular penalidade do prestador (15% - mesma taxa de contestação)
+                taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
+                taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
+                penalidade_prestador = float(ordem.valor) * taxa_contestacao
                 
-                # Creditar penalidade para admin (CIRCULAÇÃO)
-                # NOVA REGRA: Admin recebe penalidades para manter tokens em circulação
+                # Transferir penalidade da garantia do prestador para admin
                 admin = AdminUser.query.filter_by(papel='admin').first()
-                if admin:
-                    admin_user = User.query.filter_by(email=admin.email).first()
-                    if admin_user:
-                        admin_user.add_tokens(
-                            tokens_garantia_bloqueados,
-                            f'Penalidade recebida (circulação) - OS #{ordem.id}',
+                admin_user = User.query.filter_by(email=admin.email).first() if admin else None
+                
+                if admin_user:
+                    prestador_wallet = WalletService.get_user_wallet(ordem.prestador_id)
+                    sucesso_penalidade, _ = WalletService.transfer_tokens_from_guarantee(
+                        ordem.prestador_id,
+                        admin_user.id,
+                        penalidade_prestador,
+                        f'Penalidade por perder contestação (15%) - OS #{ordem.id}',
+                        ordem.id
+                    )
+                    
+                    # Liberar o restante da garantia do prestador
+                    garantia_prestador = prestador.get_tokens_blocked_for_order(ordem.id)
+                    restante_garantia = garantia_prestador - penalidade_prestador
+                    if restante_garantia > 0:
+                        WalletService.release_tokens_guarantee(
+                            prestador_wallet,
+                            restante_garantia,
+                            f'Liberação parcial de garantia após penalidade - OS #{ordem.id}',
                             ordem.id
                         )
                 
-                # Penalidade já processada via sistema de tokens
-                logging.info(f'Penalidade administrativa aplicada: {tokens_garantia_bloqueados} tokens')
+                logging.info(f'Penalidade de {penalidade_prestador} tokens aplicada ao prestador')
                 
-                # CORREÇÃO: Devolver TODOS os tokens bloqueados do cliente (valor + taxa de contestação)
+                # Devolver TODOS os tokens bloqueados do cliente (valor + taxa de contestação)
                 if ordem.cliente_id:
-                    cliente = User.query.get(ordem.cliente_id)
-                    if cliente:
-                        # Calcular valor total que foi bloqueado (valor + taxa de contestação)
-                        taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
-                        taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
+                    cliente_wallet = WalletService.get_user_wallet(ordem.cliente_id)
+                    if cliente_wallet:
+                        # Cliente recebe de volta: valor do serviço + taxa de contestação
                         valor_taxa_contestacao = float(ordem.valor) * taxa_contestacao
                         valor_total_devolucao = float(ordem.valor) + valor_taxa_contestacao
                         
-                        # Liberar todos os tokens do cliente que estavam em garantia
+                        # Liberar todos os tokens do cliente
                         sucesso_liberacao, _ = WalletService.release_tokens_guarantee(
-                            ordem.cliente_id,
+                            cliente_wallet,
                             valor_total_devolucao,
-                            f'Devolução total por decisão administrativa a favor do cliente - OS #{ordem.id}',
+                            f'Devolução total por ganhar contestação - OS #{ordem.id}',
                             ordem.id
                         )
                         
@@ -2809,7 +2822,7 @@ def admin_resolver_disputa():
                 
                 ordem.valor_recebido = 0  # Prestador não recebe nada
                 
-                flash(f'Disputa resolvida a favor do cliente. Penalidade de {tokens_garantia_bloqueados:.2f} tokens aplicada ao prestador. Pagamento de {ordem.valor:.2f} tokens devolvido ao cliente.', 'info')
+                flash(f'Disputa resolvida a favor do cliente. Penalidade de {penalidade_prestador:.2f} tokens (15%) aplicada ao prestador. Valor de {ordem.valor:.2f} tokens devolvido ao cliente.', 'info')
         
         db.session.commit()
         
