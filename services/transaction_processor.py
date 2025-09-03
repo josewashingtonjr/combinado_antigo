@@ -378,13 +378,21 @@ class TransactionProcessor:
                         ordem.id
                     )
                 
-                # Liberar tokens do cliente
+                # Liberar tokens do cliente (incluindo taxa de contestação)
                 if ordem.cliente_id:
+                    # Calcular taxa de contestação que foi bloqueada
+                    taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
+                    taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
+                    valor_taxa_contestacao = valor_servico * taxa_contestacao
+                    
+                    # Cliente tinha bloqueado: valor_servico + taxa_contestacao
+                    total_bloqueado_cliente = valor_servico + valor_taxa_contestacao
+                    
                     cliente_wallet = WalletService.get_user_wallet(ordem.cliente_id)
                     WalletService.release_tokens_guarantee(
                         cliente_wallet,
-                        valor_servico,
-                        f'Liberação - cancelamento por prestador - OS #{ordem.id}',
+                        total_bloqueado_cliente,
+                        f'Liberação total - cancelamento por prestador - OS #{ordem.id}',
                         ordem.id
                     )
                 
