@@ -350,6 +350,52 @@ class WalletService:
         ).order_by(WalletTransaction.created_at.desc()).limit(limit).all()
     
     @staticmethod
+    def release_tokens_guarantee(user_wallet: Wallet, amount: float, description: str = "Liberação de garantia", order_id: int = None) -> Tuple[bool, str]:
+        """
+        Libera tokens bloqueados como garantia
+        
+        Args:
+            user_wallet: Carteira do usuário
+            amount: Quantidade a liberar
+            description: Descrição da operação
+            order_id: ID da ordem relacionada
+        
+        Returns:
+            Tupla (sucesso, mensagem)
+        """
+        try:
+            amount = Decimal(str(amount))
+            
+            # Validar saldo bloqueado
+            if user_wallet.balance_locked < amount:
+                return False, f"Saldo bloqueado insuficiente. Bloqueado: {user_wallet.balance_locked}"
+            
+            # Desbloquear os tokens
+            user_wallet.unlock_balance(amount)
+            
+            # Criar transação de desbloqueio
+            transaction = WalletTransaction(
+                from_wallet_id=user_wallet.id,
+                to_wallet_id=user_wallet.id,  # Mesma carteira (apenas desbloqueio)
+                amount=amount,
+                description=f"DESBLOQUEIO: {description}",
+                transaction_type='unlock',
+                order_id=order_id
+            )
+            transaction.confirm()
+            
+            db.session.add(transaction)
+            db.session.commit()
+            
+            logging.info(f"Tokens desbloqueados: {amount} TC na carteira {user_wallet.wallet_address}")
+            return True, f"{amount} tokens desbloqueados com sucesso"
+            
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"Erro ao liberar tokens de garantia: {e}")
+            return False, str(e)
+    
+    @staticmethod
     def burn_tokens(admin_wallet: Wallet, amount: float, description: str = "Token burn") -> Tuple[bool, str]:
         """
         Queima (burn) tokens da carteira administrativa
