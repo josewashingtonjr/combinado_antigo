@@ -1087,24 +1087,42 @@ def excluir_os():
             
             flash_message = 'Ordem de serviço cancelada! Tokens de garantia liberados (sem penalidade).'
         else:
-            # Order was accepted - charge penalty fee
-            if wallet.balance_locked >= valor_taxa_desistencia:
-                # First unlock the tokens
+            # Order was accepted - need to handle both provider and client tokens
+            
+            # Release client's blocked tokens if order was accepted
+            if ordem.cliente_id:
+                cliente_wallet = WalletService.get_user_wallet(ordem.cliente_id)
+                valor_servico = float(ordem.valor)
+                taxa_contestacao = valor_servico * 0.15  # 15% contestation fee
+                total_cliente_bloqueado = valor_servico + taxa_contestacao
+                
+                # Release client's blocked tokens
+                if cliente_wallet.balance_locked >= total_cliente_bloqueado:
+                    cliente_wallet.unlock_balance(total_cliente_bloqueado)
+                    logging.info(f'Released {total_cliente_bloqueado:.2f} blocked tokens for client {ordem.cliente_id} after provider cancelled order {ordem.id}')
+            
+            # Handle provider's tokens and penalty
+            if wallet.balance_locked >= tokens_garantia_bloqueados:
+                # First unlock the provider's tokens
                 wallet.unlock_balance(tokens_garantia_bloqueados)
                 
                 # Then deduct the penalty from available balance
-                wallet.balance_available -= valor_taxa_desistencia
-                
-                # Transfer penalty to admin wallet
-                admin_wallet = WalletService.get_admin_wallet()
-                admin_wallet.balance_available += valor_taxa_desistencia
-                
-                # Log the penalty transaction
-                logging.info(f'Taxa de desistência aplicada: {valor_taxa_desistencia} tokens - OS #{ordem.id}')
-                
-                flash_message = f'Ordem cancelada! Taxa de desistência de R$ {valor_taxa_desistencia:.2f} cobrada.'
+                if wallet.balance_available >= valor_taxa_desistencia:
+                    wallet.balance_available -= valor_taxa_desistencia
+                    
+                    # Transfer penalty to admin wallet
+                    admin_wallet = WalletService.get_admin_wallet()
+                    admin_wallet.balance_available += valor_taxa_desistencia
+                    
+                    # Log the penalty transaction
+                    logging.info(f'Taxa de desistência aplicada: {valor_taxa_desistencia} tokens - OS #{ordem.id}')
+                    
+                    flash_message = f'Ordem cancelada! Taxa de desistência de R$ {valor_taxa_desistencia:.2f} cobrada. Tokens do cliente liberados.'
+                else:
+                    flash('Erro: Saldo insuficiente para taxa de desistência após liberação da garantia.', 'error')
+                    return redirect(url_for('prestador'))
             else:
-                flash('Erro: Garantia insuficiente para taxa de desistência. Entre em contato com o suporte.', 'error')
+                flash('Erro: Garantia insuficiente. Entre em contato com o suporte.', 'error')
                 return redirect(url_for('prestador'))
         
         # Update order status instead of deleting
