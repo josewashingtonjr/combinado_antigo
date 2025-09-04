@@ -64,6 +64,24 @@ The system is designed to integrate with messaging platforms for order link dist
 
 The application is structured to support future integrations with blockchain technology for smart contract functionality and payment processing systems, as indicated in the product requirements document.
 
+# Quality Control Process
+
+## Verificação Sistemática
+O projeto agora possui um sistema rigoroso de controle de qualidade com:
+- **PROJECT_CHECKLIST.md**: Lista completa de todas as funcionalidades com status
+- **SYSTEM_VERIFICATION_REPORT.md**: Relatório detalhado de verificação do sistema
+- **Processo de Teste**: Verificação automática antes de cada mudança significativa
+
+## Regras de Desenvolvimento
+1. **Antes de modificar**: Sempre consultar o checklist e verificar dependências
+2. **Após modificar**: Atualizar checklist e executar verificação completa
+3. **Registro obrigatório**: Toda mudança deve ser documentada com:
+   - O que foi modificado
+   - Por que foi modificado
+   - Como foi implementado
+   - Testes realizados
+   - Impacto em outras funcionalidades
+
 # Recent Changes
 
 ## Agosto 2025 - Versão 0.3 (Melhorias Substanciais)
