@@ -1827,26 +1827,29 @@ def admin_dashboard():
             'valor': valor_escrow
         })
     
-    # Get admin's token balance
+    # Get admin's token balance from ADMIN-MASTER-WALLET
     admin_id = session['admin_id']
     admin = AdminUser.query.get(admin_id)
     admin_token_balance = 0
     if admin:
-        admin_user = User.query.filter_by(email=admin.email).first()
-        if not admin_user:
-            # Create user account for admin automatically
-            admin_user = User(
-                email=admin.email,
-                phone='(00) 00000-0000',
-                user_type='dual',
-                nome='Administrador do Sistema',
-                chave_pix='admin@sistema.com'
+        # Buscar saldo direto da wallet administrativa
+        admin_wallet = Wallet.query.filter_by(wallet_address='ADMIN-MASTER-WALLET').first()
+        if admin_wallet:
+            admin_token_balance = float(admin_wallet.balance_available)
+        else:
+            # Criar wallet admin se não existir
+            admin_wallet = Wallet(
+                wallet_address='ADMIN-MASTER-WALLET',
+                wallet_type='ADMIN',
+                owner_id=0,
+                balance_available=1000000.00,
+                balance_locked=0,
+                is_active=True
             )
-            admin_user.set_password('admin123')
-            db.session.add(admin_user)
+            db.session.add(admin_wallet)
             db.session.commit()
-            logging.info(f"Created user account for admin: {admin.email}")
-        admin_token_balance = admin_user.get_saldo_tokens()
+            admin_token_balance = 1000000.00
+            logging.info("Created ADMIN-MASTER-WALLET with initial balance")
     
     stats = {
         'total_users': total_users,
@@ -2566,26 +2569,29 @@ def admin_change_user_password():
 def admin_tokens():
     """Página de gestão de tokens"""
     
-    # Get admin's token balance
+    # Get admin's token balance from ADMIN-MASTER-WALLET
     admin_id = session['admin_id']
     admin = AdminUser.query.get(admin_id)
     admin_token_balance = 0
     if admin:
-        admin_user = User.query.filter_by(email=admin.email).first()
-        if not admin_user:
-            # Create user account for admin automatically
-            admin_user = User(
-                email=admin.email,
-                phone='(00) 00000-0000',
-                user_type='dual',
-                nome='Administrador do Sistema',
-                chave_pix='admin@sistema.com'
+        # Buscar saldo direto da wallet administrativa
+        admin_wallet = Wallet.query.filter_by(wallet_address='ADMIN-MASTER-WALLET').first()
+        if admin_wallet:
+            admin_token_balance = float(admin_wallet.balance_available)
+        else:
+            # Criar wallet admin se não existir
+            admin_wallet = Wallet(
+                wallet_address='ADMIN-MASTER-WALLET',
+                wallet_type='ADMIN',
+                owner_id=0,
+                balance_available=1000000.00,
+                balance_locked=0,
+                is_active=True
             )
-            admin_user.set_password('admin123')
-            db.session.add(admin_user)
+            db.session.add(admin_wallet)
             db.session.commit()
-            logging.info(f"Created user account for admin: {admin.email}")
-        admin_token_balance = admin_user.get_saldo_tokens()
+            admin_token_balance = 1000000.00
+            logging.info("Created ADMIN-MASTER-WALLET with initial balance")
     
     # Buscar todas as transações de tokens
     # Usar WalletTransaction em vez de TransacaoToken
@@ -3346,13 +3352,11 @@ def api_admin_stats():
         from wallet_models import WalletTransaction
         total_transactions = WalletTransaction.query.count()
         
-        # Estatísticas de tokens
-        admin = AdminUser.query.filter_by(papel='admin').first()
+        # Estatísticas de tokens - buscar da wallet administrativa
         admin_tokens = 0
-        if admin:
-            admin_user = User.query.filter_by(email=admin.email).first()
-            if admin_user:
-                admin_tokens = admin_user.get_saldo_tokens()
+        admin_wallet = Wallet.query.filter_by(wallet_address='ADMIN-MASTER-WALLET').first()
+        if admin_wallet:
+            admin_tokens = float(admin_wallet.balance_available)
         
         # Ordens recentes
         recent_orders = OrdemServico.query.order_by(OrdemServico.created_at.desc()).limit(10).all()
