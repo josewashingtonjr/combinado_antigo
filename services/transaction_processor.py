@@ -300,16 +300,36 @@ class TransactionProcessor:
                     
                     logging.info(f"Penalidade aplicada com sucesso: {penalidade_prestador:.2f} TC transferidos do prestador {prestador_id} para admin")
                     
+                    # CORREÇÃO: Usar saldo REAL bloqueado, não o calculado
+                    # Verificar quanto o prestador tem bloqueado na carteira
+                    prestador_wallet = WalletService.get_user_wallet(prestador_id)
+                    garantia_real_bloqueada = prestador_wallet.balance_locked
+                    
                     # Liberar o restante da garantia do prestador
-                    tokens_restantes_garantia = tax_calculation.guarantee_amount - penalidade_prestador
+                    tokens_restantes_garantia = garantia_real_bloqueada - penalidade_prestador
                     if tokens_restantes_garantia > 0:
-                        prestador_wallet = WalletService.get_user_wallet(prestador_id)
                         WalletService.release_tokens_guarantee(
                             prestador_wallet,
                             tokens_restantes_garantia,
                             f'Liberação parcial da garantia após penalidade - OS #{ordem.id}',
                             ordem.id
                         )
+                        logging.info(f"Garantia restante liberada: {tokens_restantes_garantia:.2f} TC para prestador {prestador_id}")
+                    else:
+                        logging.info(f"Nenhuma garantia restante para liberar (penalidade consumiu toda a garantia)")
+                    
+                else:
+                    # Se ordem não está aceita, liberar toda a garantia sem penalidade
+                    prestador_wallet = WalletService.get_user_wallet(prestador_id)
+                    garantia_total = prestador_wallet.balance_locked
+                    if garantia_total > 0:
+                        WalletService.release_tokens_guarantee(
+                            prestador_wallet,
+                            garantia_total,
+                            f'Liberação total - cancelamento sem penalidade - OS #{ordem.id}',
+                            ordem.id
+                        )
+                        logging.info(f"Garantia total liberada: {garantia_total:.2f} TC para prestador {prestador_id} (sem penalidade)")
                 
                 # Se ordem foi aceita, liberar tudo do cliente
                 if ordem.status == 'aceito' and ordem.cliente_id:
