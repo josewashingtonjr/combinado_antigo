@@ -274,6 +274,7 @@ def register():
         user_type = request.form.get('user_type', 'cliente')
         chave_pix = request.form.get('chave_pix') or None
         codigo_convite = request.form.get('codigo_convite')  # Campo hidden
+        form_preferred_role = request.form.get('preferred_role', 'cliente')  # Papel escolhido no formulário
         
         # Validate required fields
         if not email:
@@ -340,15 +341,15 @@ def register():
             return render_template('register.html')
         
         # Determinar papel preferido baseado no contexto do cadastro
-        preferred_role = None
+        preferred_role = form_preferred_role  # Usar escolha do formulário por padrão
         
-        # Se cadastrou via convite prestador, preferir prestador
+        # Se cadastrou via convite prestador, forçar prestador
         if codigo_convite:
             convite = ConvitePrestador.query.filter_by(codigo_convite=codigo_convite).first()
             if convite and convite.is_valid():
                 preferred_role = 'prestador'
         
-        # Se cadastrou via link de ordem, preferir cliente
+        # Se cadastrou via link de ordem, forçar cliente
         if session.get('accepting_order_id'):
             preferred_role = 'cliente'
         
@@ -422,8 +423,11 @@ def register():
                 if convite and convite.status == 'usado':
                     return redirect(url_for('prestador'))
             
-            # Para outros casos, usar dashboard que vai redirecionar baseado no preferred_role
-            return redirect(url_for('dashboard'))
+            # Redirecionar direto para o dashboard do papel escolhido
+            if preferred_role == 'prestador':
+                return redirect(url_for('prestador'))
+            else:
+                return redirect(url_for('cliente'))
         except Exception as e:
             db.session.rollback()
             flash('Erro ao criar conta', 'error')

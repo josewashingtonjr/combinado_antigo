@@ -89,32 +89,36 @@
                         {% else %}
                         <div class="mb-4">
                             <label class="form-label">
-                                <i class="fas fa-user-tag me-2"></i>Tipo de Conta
+                                <i class="fas fa-user-tag me-2"></i>Como você quer começar?
                             </label>
                             <div class="user-type-selection">
                                 <div class="form-check mb-3">
-                                    <input class="form-check-input" type="radio" name="user_type" 
+                                    <input class="form-check-input" type="radio" name="preferred_role" 
                                            id="cliente" value="cliente" checked>
                                     <label class="form-check-label" for="cliente">
                                         <div class="user-type-card">
                                             <i class="fas fa-user text-primary me-2"></i>
-                                            <strong>Cliente</strong>
-                                            <p class="mb-0 text-muted">Contrato serviços e faço pagamentos seguros</p>
+                                            <strong>Como Cliente</strong>
+                                            <p class="mb-0 text-muted">Contratar serviços e fazer pagamentos seguros</p>
                                         </div>
                                     </label>
                                 </div>
                                 
                                 <div class="form-check">
-                                    <input class="form-check-input" type="radio" name="user_type" 
+                                    <input class="form-check-input" type="radio" name="preferred_role" 
                                            id="prestador" value="prestador">
                                     <label class="form-check-label" for="prestador">
                                         <div class="user-type-card">
                                             <i class="fas fa-user-tie text-success me-2"></i>
-                                            <strong>Prestador de Serviço</strong>
-                                            <p class="mb-0 text-muted">Ofereço serviços e recebo pagamentos garantidos</p>
+                                            <strong>Como Prestador de Serviços</strong>
+                                            <p class="mb-0 text-muted">Oferecer serviços e receber pagamentos garantidos</p>
                                         </div>
                                     </label>
                                 </div>
+                            </div>
+                            <div class="form-text text-info">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Você pode alternar entre cliente e prestador a qualquer momento depois.
                             </div>
                         </div>
                         {% endif %}
