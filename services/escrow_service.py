@@ -146,17 +146,26 @@ class EscrowService:
                 return False, "Ordem não encontrada"
             
             # Buscar todos os escrows ativos desta ordem
-            escrows = EscrowWallet.query.filter_by(
+            escrows_ativos = EscrowWallet.query.filter_by(
                 ordem_id=ordem_id, 
                 status=EscrowStatus.ATIVA
             ).all()
             
-            if not escrows:
-                return False, "Nenhum escrow ativo encontrado para esta ordem"
+            if not escrows_ativos:
+                # Verificar se existem escrows já liberados
+                escrows_liberados = EscrowWallet.query.filter_by(
+                    ordem_id=ordem_id, 
+                    status=EscrowStatus.LIBERADA
+                ).all()
+                
+                if escrows_liberados:
+                    return False, f"Escrows da ordem {ordem_id} já foram resolvidos anteriormente"
+                else:
+                    return False, f"Nenhum escrow encontrado para a ordem {ordem_id}"
             
             from services.wallet_service import WalletService
             
-            for escrow in escrows:
+            for escrow in escrows_ativos:
                 if escrow.escrow_type == EscrowType.PRINCIPAL:
                     # 95% para prestador
                     valor_prestador = float(escrow.amount) * 0.95
@@ -211,7 +220,7 @@ class EscrowService:
             
             db.session.commit()
             
-            total_processado = sum(e.amount for e in escrows)
+            total_processado = sum(e.amount for e in escrows_ativos)
             logger.info(f"✅ Todos os escrows da ordem {ordem_id} resolvidos. Total: {total_processado:.2f} TC")
             
             return True, f"Escrows resolvidos com sucesso. Total processado: {total_processado:.2f} TC"
@@ -242,13 +251,22 @@ class EscrowService:
                 return False, "Ordem não encontrada"
             
             # Buscar escrows ativos
-            escrows = EscrowWallet.query.filter_by(
+            escrows_ativos = EscrowWallet.query.filter_by(
                 ordem_id=ordem_id, 
                 status=EscrowStatus.ATIVA
             ).all()
             
-            if not escrows:
-                return False, "Nenhum escrow ativo encontrado"
+            if not escrows_ativos:
+                # Verificar se existem escrows já liberados
+                escrows_liberados = EscrowWallet.query.filter_by(
+                    ordem_id=ordem_id, 
+                    status=EscrowStatus.LIBERADA
+                ).all()
+                
+                if escrows_liberados:
+                    return False, f"Escrows da ordem {ordem_id} já foram processados anteriormente"
+                else:
+                    return False, f"Nenhum escrow encontrado para a ordem {ordem_id}"
                 
             from services.wallet_service import WalletService
             tax_calculation = TaxCalculator.calculate_service_taxes(float(ordem.valor))
@@ -348,7 +366,7 @@ class EscrowService:
             
             db.session.commit()
             
-            total_processado = sum(e.amount for e in escrows)
+            total_processado = sum(e.amount for e in escrows_ativos)
             logger.info(f"✅ Escrows de cancelamento resolvidos. Total: {total_processado:.2f} TC")
             
             return True, f"Cancelamento processado. Total liberado: {total_processado:.2f} TC"
