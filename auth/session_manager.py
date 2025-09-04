@@ -48,8 +48,8 @@ class SessionManager:
         """
         Retorna o papel atual do usuário logado.
         
-        Para usuários dual, considera preferred_role do banco.
-        Para outros tipos, retorna o user_type diretamente.
+        REGRA COMBINADO: Todos os usuários podem alternar entre cliente/prestador
+        Usa preferred_role como fonte única da verdade para TODOS os usuários.
         
         Returns:
             str: 'prestador', 'cliente' ou None
@@ -58,17 +58,20 @@ class SessionManager:
         if not user:
             return None
             
-        # Usuários dual usam preferred_role do banco (fonte única da verdade)
-        if user.user_type == 'dual':
+        # CORREÇÃO: Todos os usuários usam preferred_role (não só dual)
+        # Se preferred_role está definido, usa ele. Senão, fallback para user_type
+        if hasattr(user, 'preferred_role') and user.preferred_role:
             return user.preferred_role
             
-        # Outros tipos retornam direto
+        # Fallback para user_type se preferred_role não está definido
         return user.user_type
     
     @staticmethod
     def can_access_role(required_role):
         """
         Verifica se o usuário atual pode acessar um papel específico.
+        
+        REGRA COMBINADO: Todo usuário pode ser cliente OU prestador (dual)
         
         Args:
             required_role (str or list): Papel(is) requerido(s)
@@ -92,12 +95,13 @@ class SessionManager:
         if current_role in required_roles:
             return True
             
-        # Para usuários dual, verifica se pode acessar outros papéis
-        if user.user_type == 'dual':
-            # Usuário dual pode acessar tanto cliente quanto prestador
-            dual_roles = ['cliente', 'prestador']
+        # CORREÇÃO: REGRA COMBINADO - Todo usuário pode alternar entre cliente/prestador
+        # Remove restrição apenas para user_type='dual'
+        if user.user_type in ['cliente', 'prestador', 'dual']:
+            # Usuários normais também podem acessar tanto cliente quanto prestador
+            allowed_roles = ['cliente', 'prestador']
             for role in required_roles:
-                if role in dual_roles:
+                if role in allowed_roles:
                     return True
                     
         return False

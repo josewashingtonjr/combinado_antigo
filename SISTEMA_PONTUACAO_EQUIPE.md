@@ -18,14 +18,14 @@
   - **TREINAMENTO**: Estudar padrões de atomicidade em sistemas distribuídos
 
 ### 🔧 **ENGENHEIRO DE SOFTWARE**  
-**Pontuação Atual: 70/100** ⚠️ **STATUS: PRECISA MELHORAR**
+**Pontuação Atual: 55/100** 🚨 **STATUS: CRÍTICO - PRECISA MELHORAR**
 
 **✅ ACERTOS (+70):**
 - Análise técnica detalhada do sistema atual (+20)
 - Identificação de gaps técnicos precisos (+20)
 - Criação de checklist anti-race condition robusto (+30)
 
-**❌ ERROS (-30):**
+**❌ ERROS (-45):**
 - **ERRO CRÍTICO - RACE CONDITION**: Não detectou vulnerabilidade no código de transferências (-25)
   - **IMPACTO**: Falha na revisão de código permitiu tokens fantasma em produção
   - **LIÇÃO APRENDIDA**: Sempre revisar operações financeiras para atomicidade
@@ -35,6 +35,11 @@
   - **IMPACTO**: Desvio de foco das prioridades core
   - **LIÇÃO APRENDIDA**: Priorizar funcionalidades core antes de features avançadas
   - **AÇÃO CORRETIVA**: ✅ Sempre consultar patrão antes de propor novas features
+- **ERRO MÉDIO - LÓGICA DE AUTORIZAÇÃO**: Falha na verificação de papéis para usuários normais (-15)
+  - **IMPACTO**: Usuários tipo 'cliente' não conseguem alternar para prestador conforme regra do sistema
+  - **LIÇÃO APRENDIDA**: Verificar TODAS as regras de negócio antes de implementar autorização
+  - **AÇÃO CORRETIVA**: ✅ Corrigido - agora todos os usuários podem alternar entre cliente/prestador
+  - **TREINAMENTO**: Revisar regras de negócio completas do sistema de papéis
 
 ### 🔨 **MESTRE DE OBRAS**
 **Pontuação Atual: 90/100** ✅
