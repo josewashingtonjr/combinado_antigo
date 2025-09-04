@@ -12,13 +12,18 @@
 <div class="dashboard-header">
     <div class="container">
         <div class="row align-items-center">
-            <div class="col-md-8">
+            <div class="col-md-6">
                 <h1 class="dashboard-title">
                     <i class="fas fa-user-tie me-3"></i>Área do Prestador
                 </h1>
                 <p class="dashboard-subtitle mb-0">Gerencie seus serviços e receba pagamentos garantidos com total segurança</p>
             </div>
-            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+            <div class="col-md-6 text-md-end mt-3 mt-md-0">
+                <div class="user-info-header mb-2">
+                    <i class="fas fa-user-tie me-1"></i>
+                    <span class="fw-bold text-white">{{ user.nome }}</span>
+                    <small class="text-white-50 ms-2">{{ user.telefone if user.telefone else user.email }}</small>
+                </div>
                 <div class="d-flex gap-2 justify-content-md-end flex-wrap">
                     <a href="{{ url_for('switch_role') }}" class="btn btn-outline-light btn-sm">
                         <i class="fas fa-exchange-alt me-1"></i>Virar Cliente

@@ -111,6 +111,8 @@
 - ✅ **TRABALHO EM EQUIPE**: Problema resolvido colaborativamente
 - ✅ **BUG FIX IMPORT**: Marcus corrigiu erro UnboundLocalError no admin_tokens
 - ✅ **VERIFICAÇÃO FINANCEIRA**: Confirmado que admin recebeu 5.00 TC de taxas
+- ✅ **UX RESTAURADA**: Sarah restaurou exibição do nome de usuário no header
+- ✅ **DESIGN APRIMORADO**: Alex criou estilos elegantes para info do usuário
 
 ---
 

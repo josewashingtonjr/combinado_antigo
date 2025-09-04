@@ -197,6 +197,30 @@ p {
   .container { padding: 0 var(--space-xl); }
 }
 
+/* User Info Header Styles */
+.user-info-header {
+  font-size: 0.9rem;
+  opacity: 0.95;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.user-info-header .fw-bold {
+  font-size: 1rem;
+  letter-spacing: 0.3px;
+}
+
+.user-info-header small {
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+@media (max-width: 768px) {
+  .user-info-header {
+    text-align: center;
+    margin-bottom: 1rem;
+  }
+}
+
 /* ====================================== 
    5. NAVEGAÇÃO ULTRA-MODERNA
    ====================================== */
