@@ -285,13 +285,20 @@ class TransactionProcessor:
                 
                 # Se ordem está aceita, transferir penalidade
                 if ordem.status in ['aceito', 'em_andamento']:
-                    # CORREÇÃO: transferir penalidade da garantia bloqueada para admin
-                    sucesso_penalidade, _ = WalletService.transfer_tokens_from_guarantee(
+                    # CORREÇÃO: transferir penalidade da garantia bloqueada para admin (owner_id=0)
+                    admin_wallet = WalletService.get_admin_wallet()
+                    sucesso_penalidade, mensagem_penalidade = WalletService.transfer_tokens_from_guarantee(
                         prestador_id,
-                        admin_user.id if admin_user else 1,
+                        admin_wallet.owner_id,  # 0 para admin, não admin_user.id
                         penalidade_prestador,
                         f'Penalidade por cancelamento - OS #{ordem.id}'
                     )
+                    
+                    if not sucesso_penalidade:
+                        # Se falhou a transferência da penalidade, abortar cancelamento
+                        return TransactionResult(False, f"Erro ao aplicar penalidade ao prestador: {mensagem_penalidade}")
+                    
+                    logging.info(f"Penalidade aplicada com sucesso: {penalidade_prestador:.2f} TC transferidos do prestador {prestador_id} para admin")
                     
                     # Liberar o restante da garantia do prestador
                     tokens_restantes_garantia = tax_calculation.guarantee_amount - penalidade_prestador
