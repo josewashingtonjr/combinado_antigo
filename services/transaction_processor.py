@@ -312,6 +312,7 @@ class TransactionProcessor:
                     # Liberar o restante da garantia do prestador (apenas desta ordem)
                     tokens_restantes_garantia = garantia_real_desta_ordem - penalidade_prestador
                     if tokens_restantes_garantia > 0:
+                        prestador_wallet = WalletService.get_user_wallet(prestador_id)
                         WalletService.release_tokens_guarantee(
                             prestador_wallet,
                             tokens_restantes_garantia,
