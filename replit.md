@@ -174,3 +174,10 @@ O projeto agora possui um sistema rigoroso de controle de qualidade com:
 - **PROTOCOLO DE EMERGÊNCIA**: Ações imediatas em caso de detecção de problemas
 - **MÉTRICAS DE QUALIDADE**: KPIs para monitorar saúde do sistema
 - **PRINCÍPIOS DE PROTEÇÃO**: 5 princípios fundamentais para mudanças seguras
+
+## Setembro 2025 - Versão 1.4 (Correção de CSS e Checklist Atualizado)
+- **CORREÇÃO DE CSS CRÍTICA**: Resolvido conflito entre modern-design.css e dashboard-standard.css
+- **DASHBOARDS RESTAURADAS**: Visual moderno funcionando em cliente e prestador
+- **CHECKLIST DE DESIGN MELHORADO**: Adicionada seção crítica sobre ordem de carregamento de CSS
+- **REGRA DE CSS ESTABELECIDA**: Sempre verificar conflitos de CSS antes de adicionar novos estilos
+- **PRIORIDADE DE CARREGAMENTO**: Extra_css deve vir APÓS CSS padrões no base.html

@@ -72,7 +72,15 @@
 - [ ] Gap em flexbox/grid
 - [ ] Espaçamento entre seções
 
-### 4. CARDS E CONTAINERS
+### 4. ARQUIVOS CSS E ORDEM DE CARREGAMENTO
+- [ ] **CRÍTICO:** Verificar se modern-design.css está sendo carregado nas páginas
+- [ ] **CRÍTICO:** Remover dashboard-standard.css do base.html se houver conflito
+- [ ] **CRÍTICO:** Garantir que extra_css block está DEPOIS dos CSS padrões
+- [ ] Verificar ordem de prioridade: base.css → theme.css → page-specific.css
+- [ ] Confirmar que não há CSS conflitantes sendo carregados
+- [ ] Testar visual após mudanças de CSS
+
+### 5. CARDS E CONTAINERS
 - [ ] Border-radius consistente (12px)
 - [ ] Box-shadow padronizado
 - [ ] Background colors consistentes
