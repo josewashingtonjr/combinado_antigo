@@ -731,6 +731,37 @@ def admin_logout():
     return redirect(url_for('index'))
 
 # Wallet routes
+@app.route('/wallet')
+@require_login
+def wallet_view():
+    user = User.query.get(session['user_id'])
+    
+    # Buscar carteira do usuário
+    wallet = Wallet.get_or_create(wallet_type='user', owner_id=user.id)
+    
+    # Buscar transações recentes
+    recent_transactions = WalletTransaction.query.filter_by(
+        user_id=user.id
+    ).order_by(WalletTransaction.created_at.desc()).limit(10).all()
+    
+    # Estatísticas
+    total_received = db.session.query(db.func.sum(WalletTransaction.amount)).filter(
+        WalletTransaction.user_id == user.id,
+        WalletTransaction.transaction_type == 'credit'
+    ).scalar() or 0
+    
+    total_spent = db.session.query(db.func.sum(WalletTransaction.amount)).filter(
+        WalletTransaction.user_id == user.id,
+        WalletTransaction.transaction_type == 'debit'
+    ).scalar() or 0
+    
+    return render_template('wallet_view.html',
+                         user=user,
+                         wallet=wallet,
+                         recent_transactions=recent_transactions,
+                         total_received=total_received,
+                         total_spent=total_spent)
+
 @app.route('/wallet/buy_tokens', methods=['GET', 'POST'])
 @require_login
 def wallet_buy_tokens():
