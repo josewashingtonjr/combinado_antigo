@@ -173,6 +173,17 @@ def login():
                     user.first_login_completed = True
                     db.session.commit()
                 
+                # VERIFICAR SE USUÁRIO TEM CONVITE PRESTADOR ACEITO
+                convite_ativo = ConvitePrestador.query.filter_by(
+                    prestador_cadastrado_id=user.id,
+                    status='usado'
+                ).first()
+                
+                if convite_ativo:
+                    # Se tem convite ativo, ir direto para prestador
+                    session['current_role'] = 'prestador'
+                    return redirect(url_for('prestador'))
+                
                 # Definir papel inicial baseado na preferência ou tipo do usuário
                 if user.is_dual():
                     # Usuário dual - usar preferência ou padrão

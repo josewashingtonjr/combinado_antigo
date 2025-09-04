@@ -113,6 +113,7 @@
 - ✅ **VERIFICAÇÃO FINANCEIRA**: Confirmado que admin recebeu 5.00 TC de taxas
 - ✅ **UX RESTAURADA**: Sarah restaurou exibição do nome de usuário no header
 - ✅ **DESIGN APRIMORADO**: Alex criou estilos elegantes para info do usuário
+- ✅ **FLUXO CONVITE CORRIGIDO**: Elena implementou redirecionamento automático para prestador
 
 ---
 
