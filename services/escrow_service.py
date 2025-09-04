@@ -225,10 +225,25 @@ class EscrowService:
                 escrow.status = EscrowStatus.LIBERADA
                 escrow.released_at = datetime.now()
             
+            # CORREÇÃO CRÍTICA: Liberar TODOS os tokens bloqueados do cliente
+            if cliente_wallet.balance_locked > 0:
+                logger.warning(f"Cliente ainda tem {cliente_wallet.balance_locked:.2f} TC bloqueados. Liberando...")
+                cliente_wallet.balance_available += cliente_wallet.balance_locked
+                cliente_wallet.balance_locked = Decimal('0.00')
+                logger.info(f"✅ Todos os tokens do cliente liberados")
+            
+            # Liberar TODOS os tokens bloqueados do prestador também
+            if prestador_wallet.balance_locked > 0:
+                logger.warning(f"Prestador ainda tem {prestador_wallet.balance_locked:.2f} TC bloqueados. Liberando...")
+                prestador_wallet.balance_available += prestador_wallet.balance_locked
+                prestador_wallet.balance_locked = Decimal('0.00')
+                logger.info(f"✅ Todos os tokens do prestador liberados")
+            
             db.session.commit()
             
             total_processado = sum(e.amount for e in escrows_ativos)
             logger.info(f"✅ Todos os escrows da ordem {ordem_id} resolvidos. Total: {total_processado:.2f} TC")
+            logger.info(f"✅ Ordem finalizada: Cliente e prestador com 0 TC bloqueados")
             
             return True, f"Escrows resolvidos com sucesso. Total processado: {total_processado:.2f} TC"
             
