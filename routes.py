@@ -136,8 +136,20 @@ def dashboard():
     elif user.user_type == 'cliente':
         return redirect(url_for('cliente'))
     elif user.user_type == 'dual':
-        return render_template('dashboard.html', user=user)
-    return render_template('dashboard.html', user=user)
+        return render_template('prestador.html', 
+                             user=user,
+                             total_os=total_os,
+                             os_ativas=os_ativas,
+                             os_finalizadas=os_finalizadas,
+                             os_canceladas=os_canceladas,
+                             wallet_balance=wallet_balance,
+                             recent_orders=recent_orders,
+                             convites_recebidos=convites_recebidos)
+    return render_template('cliente.html',
+                         user=user,
+                         recent_orders=recent_orders,
+                         wallet_balance=wallet_balance,
+                         convites_enviados=convites_enviados)
 
 @app.route('/prestador')
 @require_prestador
@@ -546,7 +558,7 @@ def ver_ordem(ordem_id):
     # Buscar transações relacionadas
     transacoes = WalletTransaction.query.filter_by(reference_id=str(ordem.id), transaction_type='escrow').order_by(WalletTransaction.created_at.desc()).all()
     
-    return render_template('ver_ordem.html', ordem=ordem, transacoes=transacoes, user=user)
+    return render_template('visualizar_os.html', ordem=ordem, transacoes=transacoes, user=user)
 
 @app.route('/aceitar_ordem/<int:ordem_id>', methods=['POST'])
 @require_login
@@ -1017,7 +1029,7 @@ def visualizar_os(link_id):
     if not ordem:
         return render_template('404.html'), 404
     
-    return render_template('ordem_detail.html', ordem=ordem)
+    return render_template('ordem_detail_with_escrow.html', ordem=ordem)
 
 @app.route('/editar_os/<int:id>', methods=['GET', 'POST'])
 @require_prestador
