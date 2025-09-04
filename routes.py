@@ -6,7 +6,7 @@ Gestão de ordens de serviço, carteiras e transações
 from flask import render_template, request, redirect, url_for, flash, session, jsonify
 from app import app, db
 from models import User, OrdemServico, ConvitePrestador, Configuracao, AdminUser
-from wallet_models import Wallet, WalletTransaction
+from wallet_models import Wallet, WalletTransaction, WalletType
 from escrow_models import EscrowWallet
 from services.wallet_service import WalletService
 from services.escrow_service import EscrowService
@@ -737,7 +737,11 @@ def wallet_view():
     user = User.query.get(session['user_id'])
     
     # Buscar carteira do usuário
-    wallet = Wallet.get_or_create(wallet_type='user', owner_id=user.id)
+    wallet = Wallet.query.filter_by(wallet_type=WalletType.USER, owner_id=user.id).first()
+    if not wallet and user.cpf:
+        wallet = Wallet.create_user_wallet(user.id, user.cpf)
+        db.session.add(wallet)
+        db.session.commit()
     
     # Buscar transações recentes
     recent_transactions = WalletTransaction.query.filter_by(
@@ -835,6 +839,15 @@ def wallet_sell_tokens():
     
     # GET - mostrar formulário
     return render_template('vender_tokens.html', user=user)
+
+@app.route('/visualizar_os/<link_id>')
+def visualizar_os(link_id):
+    """Visualizar ordem de serviço por link_id"""
+    ordem = OrdemServico.query.filter_by(link_id=link_id).first()
+    if not ordem:
+        return render_template('404.html'), 404
+    
+    return render_template('ordem_detail.html', ordem=ordem)
 
 # Error handlers
 @app.errorhandler(404)
