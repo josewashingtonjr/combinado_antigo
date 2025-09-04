@@ -2569,6 +2569,9 @@ def admin_change_user_password():
 def admin_tokens():
     """Página de gestão de tokens"""
     
+    # Import necessário no topo da função
+    from wallet_models import Wallet, WalletTransaction
+    
     # Get admin's token balance from ADMIN-MASTER-WALLET
     admin_id = session['admin_id']
     admin = AdminUser.query.get(admin_id)
@@ -2595,11 +2598,9 @@ def admin_tokens():
     
     # Buscar todas as transações de tokens
     # Usar WalletTransaction em vez de TransacaoToken
-    from wallet_models import WalletTransaction
     transacoes_tokens = WalletTransaction.query.order_by(WalletTransaction.created_at.desc()).limit(25).all()
     
     # Estatísticas detalhadas (CORRIGIDO: usar dados reais de tokens)
-    from wallet_models import Wallet
     stats = {
         'total_criado': db.session.query(db.func.sum(WalletTransaction.amount)).filter(
             WalletTransaction.transaction_type == 'mint'
