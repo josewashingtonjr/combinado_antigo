@@ -15,7 +15,8 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/color-palette.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/buttons-standard.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/buttons-fixed.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard-standard.css') }}">
+    <!-- dashboard-standard removido para evitar conflito -->
+    {% block extra_css %}{% endblock %}
 </head>
 <body>
     <!-- Navigation -->
