@@ -2662,13 +2662,13 @@ def admin_wallets():
     from wallet_models import Wallet, WalletTransaction
     from escrow_models import EscrowWallet, EscrowStatus
     
-    # Buscar todas as carteiras
-    wallets = Wallet.query.order_by(Wallet.created_at.desc()).all()
+    # Buscar todas as carteiras (com proteção para created_at NULL)
+    wallets = Wallet.query.order_by(db.desc(db.func.coalesce(Wallet.created_at, db.func.now()))).all()
     
-    # Estatísticas
+    # Estatísticas (com proteção contra valores NULL)
     total_wallets = len(wallets)
-    total_balance = sum(w.get_total_balance() for w in wallets)
-    total_locked = sum(w.balance_locked for w in wallets)
+    total_balance = sum(w.get_total_balance() for w in wallets if w and hasattr(w, 'get_total_balance'))
+    total_locked = sum(w.balance_locked for w in wallets if w and w.balance_locked)
     
     # Buscar carteiras de escrow ativas (CORRIGIDO)
     active_escrows = EscrowWallet.query.filter_by(status=EscrowStatus.ATIVA).all()

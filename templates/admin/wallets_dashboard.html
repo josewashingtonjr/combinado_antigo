@@ -106,19 +106,22 @@
                             </thead>
                             <tbody>
                                 {% for wallet in wallets %}
+                                {% if wallet %}
                                 <tr>
                                     <td>
-                                        <code class="text-primary">{{ wallet.wallet_address[:20] }}...</code>
+                                        <code class="text-primary">{{ wallet.wallet_address[:20] if wallet.wallet_address else 'N/A' }}...</code>
                                     </td>
                                     <td>
-                                        {% if wallet.wallet_type.value == 'ADMIN' %}
+                                        {% if wallet.wallet_type and wallet.wallet_type.value == 'ADMIN' %}
                                             <span class="badge bg-danger">ADMIN</span>
-                                        {% elif wallet.wallet_type.value == 'USER' %}
+                                        {% elif wallet.wallet_type and wallet.wallet_type.value == 'USER' %}
                                             <span class="badge bg-primary">USER</span>
-                                        {% elif wallet.wallet_type.value == 'ESCROW' %}
+                                        {% elif wallet.wallet_type and wallet.wallet_type.value == 'ESCROW' %}
                                             <span class="badge bg-warning">ESCROW</span>
-                                        {% else %}
+                                        {% elif wallet.wallet_type %}
                                             <span class="badge bg-secondary">{{ wallet.wallet_type.value }}</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">-</span>
                                         {% endif %}
                                     </td>
                                     <td>
@@ -129,13 +132,17 @@
                                         {% endif %}
                                     </td>
                                     <td class="text-success fw-bold">
-                                        {{ "{:,.2f}".format(wallet.balance_available) }} TC
+                                        {{ "{:,.2f}".format(wallet.balance_available if wallet.balance_available else 0) }} TC
                                     </td>
                                     <td class="text-warning fw-bold">
-                                        {{ "{:,.2f}".format(wallet.balance_locked) }} TC
+                                        {{ "{:,.2f}".format(wallet.balance_locked if wallet.balance_locked else 0) }} TC
                                     </td>
                                     <td class="text-primary fw-bold">
-                                        {{ "{:,.2f}".format(wallet.get_total_balance()) }} TC
+                                        {% if wallet %}
+                                            {{ "{:,.2f}".format(wallet.get_total_balance() if hasattr(wallet, 'get_total_balance') else 0) }} TC
+                                        {% else %}
+                                            0.00 TC
+                                        {% endif %}
                                     </td>
                                     <td>
                                         {% if wallet.created_at %}
@@ -146,11 +153,12 @@
                                     </td>
                                     <td>
                                         <button class="btn btn-sm btn-outline-primary" 
-                                                onclick="viewWalletDetails('{{ wallet.wallet_address }}', '{{ wallet.balance_available }}', '{{ wallet.balance_locked }}')">
+                                                onclick="viewWalletDetails('{{ wallet.wallet_address if wallet.wallet_address else '' }}', '{{ wallet.balance_available if wallet.balance_available else 0 }}', '{{ wallet.balance_locked if wallet.balance_locked else 0 }}')">
                                             <i class="fas fa-eye"></i>
                                         </button>
                                     </td>
                                 </tr>
+                                {% endif %}
                                 {% endfor %}
                             </tbody>
                         </table>

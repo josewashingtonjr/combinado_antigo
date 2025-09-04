@@ -58,6 +58,24 @@ Tokens que existem no sistema mas não têm respaldo financeiro real ou foram cr
 {% else %}
     N/A
 {% endif %}
+
+# ❌ ERRADO - Pode falhar se wallet for None
+{% for wallet in wallets %}
+    {{ wallet.balance_available }}
+{% endfor %}
+
+# ✅ CORRETO - Verifica objeto existe primeiro
+{% for wallet in wallets %}
+    {% if wallet %}
+        {{ wallet.balance_available if wallet.balance_available else 0 }}
+    {% endif %}
+{% endfor %}
+
+# ❌ ERRADO - Order by pode falhar com NULL
+Wallet.query.order_by(Wallet.created_at.desc()).all()
+
+# ✅ CORRETO - Usa COALESCE para tratar NULL
+Wallet.query.order_by(db.desc(db.func.coalesce(Wallet.created_at, db.func.now()))).all()
 ```
 
 ---
