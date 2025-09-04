@@ -115,6 +115,8 @@
 - ✅ **DESIGN APRIMORADO**: Alex criou estilos elegantes para info do usuário
 - ✅ **FLUXO CONVITE CORRIGIDO**: Elena implementou redirecionamento automático para prestador
 - ✅ **GERAÇÃO AUTOMÁTICA**: Elena restaurou criação automática de ordens via convites
+- ✅ **DEBUGGING PROFUNDO**: Marcus identificou métodos inexistentes e campos incorretos
+- ✅ **CORREÇÃO ESTRUTURAL**: Elena ajustou código para usar schema correto do banco
 
 ---
 
