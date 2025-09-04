@@ -678,8 +678,8 @@ def admin_dashboard():
     total_transactions = WalletTransaction.query.count()
     
     # Estatísticas de tokens
-    total_supply = db.session.query(db.func.sum(Wallet.balance)).scalar() or 0
-    total_blocked = db.session.query(db.func.sum(EscrowWallet.balance)).scalar() or 0
+    total_supply = db.session.query(db.func.sum(Wallet.balance_available + Wallet.balance_locked)).scalar() or 0
+    total_blocked = db.session.query(db.func.sum(EscrowWallet.amount)).scalar() or 0
     
     stats = {
         'total_users': total_users,
