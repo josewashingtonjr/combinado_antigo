@@ -189,16 +189,18 @@ class TransactionProcessor:
                 db.func.sum(WalletTransaction.amount)
             ).filter(
                 WalletTransaction.from_wallet_id == prestador_wallet.id,
-                WalletTransaction.transaction_type == 'guarantee_lock', 
-                WalletTransaction.order_id == ordem_id
+                WalletTransaction.transaction_type == 'lock', 
+                WalletTransaction.order_id == ordem_id,
+                WalletTransaction.description.like('%Garantia%')
             ).scalar() or 0
             
             total_liberado = db.session.query(
                 db.func.sum(WalletTransaction.amount)
             ).filter(
                 WalletTransaction.from_wallet_id == prestador_wallet.id,
-                WalletTransaction.transaction_type == 'guarantee_unlock',
-                WalletTransaction.order_id == ordem_id  
+                WalletTransaction.transaction_type == 'unlock',
+                WalletTransaction.order_id == ordem_id,
+                WalletTransaction.description.like('%Garantia%')
             ).scalar() or 0
             
             garantia_restante = total_bloqueado - total_liberado
