@@ -23,6 +23,45 @@
 - [ ] As taxas vão para ADMIN-MASTER-WALLET? **OBRIGATÓRIO**
 - [ ] A segregação admin/usuário está preservada? **OBRIGATÓRIO**
 
+## 🚨 CHECKLIST ANTI-RACE CONDITION
+**PREVENÇÃO DE VULNERABILIDADES CRÍTICAS**
+
+### 🔒 VERIFICAÇÕES OBRIGATÓRIAS PARA OPERAÇÕES FINANCEIRAS:
+- [ ] **VERIFICAÇÃO + DÉBITO são operações SEPARADAS?** → **PROIBIDO!**
+- [ ] **Usa SELECT FOR UPDATE ou UPDATE atômico?** → **OBRIGATÓRIO!**
+- [ ] **Testa concorrência com threads simultâneas?** → **OBRIGATÓRIO!**
+- [ ] **Valida integridade dos saldos após operação?** → **OBRIGATÓRIO!**
+- [ ] **Rollback automático em caso de falha?** → **OBRIGATÓRIO!**
+
+### 📝 CHECKLIST POR TIPO DE OPERAÇÃO:
+
+#### TRANSFERÊNCIAS DE TOKENS:
+- [ ] UPDATE com WHERE balance >= amount?
+- [ ] RETURNING para verificar se atualizou?
+- [ ] Rollback se não conseguiu debitar?
+- [ ] Teste de 2+ usuários simultâneos?
+
+#### BLOQUEIO DE FUNDOS:
+- [ ] Balance disponível suficiente atomicamente?
+- [ ] Lock em nível de banco de dados?
+- [ ] Verificação pós-operação de integridade?
+
+#### CRIAÇÃO DE ESCROW:
+- [ ] Débito + transferência são atômicos?
+- [ ] Não há gap entre verificar e executar?
+- [ ] Testa múltiplas ordens simultâneas?
+
+#### LIBERAÇÃO DE PAGAMENTOS:
+- [ ] Status da ordem + transferência atômicos?
+- [ ] Impossível liberar duas vezes?
+- [ ] Auditoria de inconsistências?
+
+### ⚡ TESTES OBRIGATÓRIOS:
+- [ ] **Teste de Concorrência** - 2+ threads fazendo a mesma operação
+- [ ] **Teste de Integridade** - Soma total antes = depois  
+- [ ] **Teste de Falha** - Rollback em cenários de erro
+- [ ] **Teste de Performance** - Operação não trava sistema
+
 ---
 
 ## 🚨 ANÁLISE DE RISCO - TOKENS FANTASMA

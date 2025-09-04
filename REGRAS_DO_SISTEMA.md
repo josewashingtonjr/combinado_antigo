@@ -109,6 +109,23 @@ if not result.fetchone():  # Se não atualizou = saldo insuficiente
 - User2 pediu: 600 TC → ❌ Bloqueado
 - Result: 400 + 600 + 0 = 1.000 TC (integridade mantida)
 
+**📋 CHECKLIST OBRIGATÓRIO PARA OPERAÇÕES FINANCEIRAS:**
+```
+ANTES DE IMPLEMENTAR QUALQUER OPERAÇÃO COM TOKENS:
+
+🔒 CONCORRÊNCIA:
+[ ] Verificação + Débito são SEPARADAS? → PROIBIDO!
+[ ] Usa UPDATE atômico com WHERE balance >= amount?
+[ ] Testa 2+ usuários fazendo operação simultânea?
+[ ] Valida integridade total do sistema pós-operação?
+
+🧪 TESTES OBRIGATÓRIOS:
+[ ] Teste de threads simultâneas (race condition)  
+[ ] Teste de rollback em falhas
+[ ] Teste de integridade (soma antes = depois)
+[ ] Teste de performance (não trava sistema)
+```
+
 ### REGRA CRÍTICA #2: CIRCULAÇÃO DE TOKENS (COMO CRIPTOMOEDA)
 **💰 NOVA REGRA DE CIRCULAÇÃO**: Tokens circulam como criptomoeda entre carteiras
 
