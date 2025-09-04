@@ -225,19 +225,34 @@ class EscrowService:
                 escrow.status = EscrowStatus.LIBERADA
                 escrow.released_at = datetime.now()
             
-            # CORREÇÃO CRÍTICA: Liberar TODOS os tokens bloqueados do cliente
-            if cliente_wallet.balance_locked > 0:
-                logger.warning(f"Cliente ainda tem {cliente_wallet.balance_locked:.2f} TC bloqueados. Liberando...")
-                cliente_wallet.balance_available += cliente_wallet.balance_locked
-                cliente_wallet.balance_locked = Decimal('0.00')
-                logger.info(f"✅ Todos os tokens do cliente liberados")
+            # CORREÇÃO DE SEGURANÇA: Liberar apenas valores específicos desta ordem
+            # Calcular quanto deve ser liberado baseado nos escrows processados
+            total_liberado_cliente = Decimal('0.00')
+            total_liberado_prestador = Decimal('0.00')
             
-            # Liberar TODOS os tokens bloqueados do prestador também
-            if prestador_wallet.balance_locked > 0:
-                logger.warning(f"Prestador ainda tem {prestador_wallet.balance_locked:.2f} TC bloqueados. Liberando...")
-                prestador_wallet.balance_available += prestador_wallet.balance_locked
-                prestador_wallet.balance_locked = Decimal('0.00')
-                logger.info(f"✅ Todos os tokens do prestador liberados")
+            for escrow in escrows_ativos:
+                if escrow.escrow_type == EscrowType.PRINCIPAL:
+                    # Cliente pagou este valor (já transferido acima)
+                    total_liberado_cliente += Decimal(str(escrow.amount))
+                elif escrow.escrow_type == EscrowType.GUARANTEE:
+                    # Prestador tinha este valor bloqueado como garantia (já liberado acima)
+                    total_liberado_prestador += Decimal(str(escrow.amount))
+            
+            # Verificar se há resíduo da taxa de contestação para o cliente
+            taxa_contestacao = Decimal('0.00')
+            for escrow in escrows_ativos:
+                if escrow.escrow_type == EscrowType.PLATFORM_FEE:
+                    # Esta taxa também deve ser liberada do cliente
+                    taxa_contestacao += Decimal(str(escrow.amount))
+            
+            if taxa_contestacao > 0:
+                total_liberado_cliente += taxa_contestacao
+                if cliente_wallet.balance_locked >= taxa_contestacao:
+                    cliente_wallet.balance_locked -= taxa_contestacao
+                    cliente_wallet.balance_available += taxa_contestacao
+                    logger.info(f"Taxa contestação liberada: {taxa_contestacao:.2f} TC para cliente")
+            
+            logger.info(f"✅ Liberação específica - Cliente: {total_liberado_cliente:.2f} TC, Prestador: {total_liberado_prestador:.2f} TC")
             
             db.session.commit()
             
