@@ -300,13 +300,17 @@ class TransactionProcessor:
                     
                     logging.info(f"Penalidade aplicada com sucesso: {penalidade_prestador:.2f} TC transferidos do prestador {prestador_id} para admin")
                     
-                    # CORREÇÃO: Usar saldo REAL bloqueado, não o calculado
-                    # Verificar quanto o prestador tem bloqueado na carteira
-                    prestador_wallet = WalletService.get_user_wallet(prestador_id)
-                    garantia_real_bloqueada = float(prestador_wallet.balance_locked)
+                    # CORREÇÃO: Calcular garantia específica desta ordem usando configuração real
+                    taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
+                    if taxa_bloqueio_config and taxa_bloqueio_config.valor:
+                        taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
+                        garantia_real_desta_ordem = valor_servico * taxa_bloqueio
+                    else:
+                        # Fallback para cálculo padrão
+                        garantia_real_desta_ordem = tax_calculation.guarantee_amount
                     
-                    # Liberar o restante da garantia do prestador
-                    tokens_restantes_garantia = garantia_real_bloqueada - penalidade_prestador
+                    # Liberar o restante da garantia do prestador (apenas desta ordem)
+                    tokens_restantes_garantia = garantia_real_desta_ordem - penalidade_prestador
                     if tokens_restantes_garantia > 0:
                         WalletService.release_tokens_guarantee(
                             prestador_wallet,
@@ -319,9 +323,15 @@ class TransactionProcessor:
                         logging.info(f"Nenhuma garantia restante para liberar (penalidade consumiu toda a garantia)")
                     
                 else:
-                    # Se ordem não está aceita, liberar toda a garantia sem penalidade
+                    # Se ordem não está aceita, liberar toda a garantia desta ordem sem penalidade
+                    taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
+                    if taxa_bloqueio_config and taxa_bloqueio_config.valor:
+                        taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
+                        garantia_total = valor_servico * taxa_bloqueio
+                    else:
+                        garantia_total = tax_calculation.guarantee_amount
+                    
                     prestador_wallet = WalletService.get_user_wallet(prestador_id)
-                    garantia_total = float(prestador_wallet.balance_locked)
                     if garantia_total > 0:
                         WalletService.release_tokens_guarantee(
                             prestador_wallet,
