@@ -334,7 +334,7 @@ class WalletService:
                 amount=amount,
                 description=description or f"Mint de tokens para {wallet.wallet_address}",
                 transaction_type='mint',
-                previous_hash='GENESIS-BLOCK' if amount == 1000 else WalletService._get_last_hash()
+                previous_hash='GENESIS-BLOCK'
             )
             transaction.confirm()
             
