@@ -165,54 +165,55 @@ class EscrowService:
             
             from services.wallet_service import WalletService
             
+            # Buscar carteiras cliente e prestador 
+            cliente_wallet = WalletService.get_user_wallet(ordem.cliente_id)
+            prestador_wallet = WalletService.get_user_wallet(ordem.prestador_id)
+            admin_wallet = WalletService.get_admin_wallet()
+            
+            if not cliente_wallet or not prestador_wallet:
+                return False, "Carteiras não encontradas"
+            
             for escrow in escrows_ativos:
                 if escrow.escrow_type == EscrowType.PRINCIPAL:
-                    # 95% para prestador
-                    valor_prestador = float(escrow.amount) * 0.95
-                    WalletService.mint_tokens(
-                        ordem.prestador_id,
-                        valor_prestador,
-                        f'Pagamento serviço finalizado (95%) - OS #{ordem_id}'
-                    )
+                    # CORRIGIDO: Transferir do saldo bloqueado do cliente
+                    valor_principal = float(escrow.amount)
                     
-                    # 5% para admin
-                    valor_admin = float(escrow.amount) * 0.05
-                    admin_wallet = WalletService.get_admin_wallet()
-                    WalletService.mint_tokens(
-                        admin_wallet.owner_id,
-                        valor_admin,
-                        f'Taxa plataforma (5%) - OS #{ordem_id}'
-                    )
-                    
-                    logger.info(f"PRINCIPAL resolvido: {valor_prestador:.2f} TC → prestador, {valor_admin:.2f} TC → admin")
+                    # Desbloquear do cliente
+                    if cliente_wallet.balance_locked >= valor_principal:
+                        cliente_wallet.balance_locked -= valor_principal
+                        
+                        # 95% para prestador
+                        valor_prestador = valor_principal * 0.95
+                        prestador_wallet.balance_available += valor_prestador
+                        
+                        # 5% para admin  
+                        valor_admin = valor_principal * 0.05
+                        admin_wallet.balance_available += valor_admin
+                        
+                        logger.info(f"PRINCIPAL: {valor_principal:.2f} TC desbloqueado cliente → {valor_prestador:.2f} TC prestador + {valor_admin:.2f} TC admin")
+                    else:
+                        logger.error(f"Saldo bloqueado insuficiente no cliente: {cliente_wallet.balance_locked} < {valor_principal}")
+                        return False, "Saldo bloqueado insuficiente do cliente"
                     
                 elif escrow.escrow_type == EscrowType.CONTESTATION:
-                    # Devolver taxa de contestação para cliente
-                    WalletService.mint_tokens(
-                        ordem.cliente_id,
-                        float(escrow.amount),
-                        f'Devolução taxa contestação - OS #{ordem_id}'
-                    )
-                    logger.info(f"CONTESTATION_FEE resolvido: {escrow.amount:.2f} TC → cliente")
+                    # CORRIGIDO: Esta taxa não existe no fluxo atual
+                    logger.info(f"CONTESTATION: Escrow não utilizado no fluxo atual")
                     
                 elif escrow.escrow_type == EscrowType.GUARANTEE:
-                    # Devolver garantia para prestador
-                    WalletService.mint_tokens(
-                        ordem.prestador_id,
-                        float(escrow.amount),
-                        f'Devolução garantia - OS #{ordem_id}'
-                    )
-                    logger.info(f"GUARANTEE resolvido: {escrow.amount:.2f} TC → prestador")
+                    # CORRIGIDO: Desbloquear garantia do prestador
+                    valor_garantia = float(escrow.amount)
+                    
+                    if prestador_wallet.balance_locked >= valor_garantia:
+                        prestador_wallet.balance_locked -= valor_garantia
+                        prestador_wallet.balance_available += valor_garantia
+                        logger.info(f"GUARANTEE: {valor_garantia:.2f} TC desbloqueado e liberado para prestador")
+                    else:
+                        logger.error(f"Saldo garantia insuficiente no prestador: {prestador_wallet.balance_locked} < {valor_garantia}")
+                        return False, "Saldo garantia insuficiente do prestador"
                     
                 elif escrow.escrow_type == EscrowType.PLATFORM_FEE:
-                    # Taxa da plataforma para admin
-                    admin_wallet = WalletService.get_admin_wallet()
-                    WalletService.mint_tokens(
-                        admin_wallet.owner_id,
-                        float(escrow.amount),
-                        f'Taxa plataforma - OS #{ordem_id}'
-                    )
-                    logger.info(f"PLATFORM_FEE resolvido: {escrow.amount:.2f} TC → admin")
+                    # CORRIGIDO: Esta taxa já foi tratada no PRINCIPAL (5%)
+                    logger.info(f"PLATFORM_FEE: {escrow.amount:.2f} TC já processado no PRINCIPAL")
                 
                 # Marcar escrow como liberado
                 escrow.status = EscrowStatus.LIBERADA
