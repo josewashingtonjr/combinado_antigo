@@ -3140,6 +3140,33 @@ def comprar_tokens():
     return_to = request.args.get('return_to')
     link_id = request.args.get('link_id')
     
+    # Calculate suggested amount if returning from order acceptance
+    suggested_amount = 0
+    order_details = None
+    
+    if return_to == 'order_acceptance' and link_id:
+        try:
+            # Find order by link_id
+            ordem = OrdemServico.query.filter_by(link_id=link_id).first()
+            if ordem:
+                from services.tax_calculator import TaxCalculator
+                client_needed = TaxCalculator.calculate_client_total_needed(float(ordem.valor))
+                
+                current_balance = user.get_saldo_tokens()
+                tokens_needed = client_needed['total_needed'] - current_balance
+                
+                if tokens_needed > 0:
+                    suggested_amount = tokens_needed
+                    order_details = {
+                        'service_value': client_needed['service_value'],
+                        'contestation_fee': client_needed['contestation_fee'],
+                        'total_needed': client_needed['total_needed'],
+                        'current_balance': current_balance,
+                        'tokens_missing': tokens_needed
+                    }
+        except Exception as e:
+            logging.error(f"Error calculating suggested amount: {e}")
+    
     # Get admin token balance for display
     admin = AdminUser.query.filter_by(papel='admin').first()
     admin_balance = 0
@@ -3153,7 +3180,9 @@ def comprar_tokens():
                          current_role=current_role,
                          admin_balance=admin_balance,
                          return_to=return_to,
-                         link_id=link_id)
+                         link_id=link_id,
+                         suggested_amount=suggested_amount,
+                         order_details=order_details)
 
 @app.route('/buy_tokens', methods=['POST'])
 @require_login

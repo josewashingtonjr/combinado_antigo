@@ -23,6 +23,38 @@
                 </div>
             </div>
 
+            {% if order_details %}
+            <!-- Order Requirement Info -->
+            <div class="card border-warning mb-4">
+                <div class="card-header bg-warning text-dark">
+                    <h6 class="mb-0">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Tokens Necessários para Aceitar Ordem
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-4 mb-2">
+                            <div class="small text-muted">Serviço</div>
+                            <div class="fw-bold">{{ "%.2f"|format(order_details.service_value) }} TC</div>
+                        </div>
+                        <div class="col-md-4 mb-2">
+                            <div class="small text-muted">Taxa Contestação</div>
+                            <div class="fw-bold">{{ "%.2f"|format(order_details.contestation_fee) }} TC</div>
+                        </div>
+                        <div class="col-md-4 mb-2">
+                            <div class="small text-muted">Total Necessário</div>
+                            <div class="fw-bold text-primary">{{ "%.2f"|format(order_details.total_needed) }} TC</div>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="text-center">
+                        <div class="small text-muted">Você precisa comprar</div>
+                        <div class="h4 text-danger">{{ "%.2f"|format(order_details.tokens_missing) }} Tokens</div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
             <!-- Purchase Form -->
             <div class="card border-0 shadow-lg">
                 <div class="card-header bg-warning text-dark text-center py-3">
@@ -48,9 +80,17 @@
                                        id="token_amount" 
                                        placeholder="0,00" 
                                        data-currency="true"
+                                       {% if suggested_amount > 0 %}value="{{ "%.2f"|format(suggested_amount) }}"{% endif %}
                                        required>
                                 <span class="input-group-text">Tokens</span>
                             </div>
+                            {% if suggested_amount > 0 %}
+                            <div class="mt-2">
+                                <button type="button" class="btn btn-outline-success btn-sm" onclick="setSuggestedAmount()">
+                                    <i class="fas fa-magic me-1"></i>Usar Quantidade Sugerida ({{ "%.2f"|format(suggested_amount) }} TC)
+                                </button>
+                            </div>
+                            {% endif %}
                             <small class="text-muted">Mínimo: 1 token • Máximo: 10.000 tokens</small>
                         </div>
 
@@ -141,5 +181,24 @@ document.addEventListener('DOMContentLoaded', function() {
     tokenInput.addEventListener('input', updatePreview);
     updatePreview(); // Initial call
 });
+
+{% if suggested_amount > 0 %}
+function setSuggestedAmount() {
+    const tokenInput = document.getElementById('token_amount');
+    const valorPreview = document.getElementById('valor-preview');
+    
+    tokenInput.value = '{{ "%.2f"|format(suggested_amount) }}';
+    
+    // Trigger update preview
+    const event = new Event('input');
+    tokenInput.dispatchEvent(event);
+    
+    // Visual feedback
+    tokenInput.classList.add('border-success');
+    setTimeout(() => {
+        tokenInput.classList.remove('border-success');
+    }, 1500);
+}
+{% endif %}
 </script>
 {% endblock %}
