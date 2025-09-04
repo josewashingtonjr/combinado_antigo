@@ -123,6 +123,8 @@
 - ✅ **FLUXO COMPLETO**: Sistema agora funciona para registro E login com convites
 - ✅ **BUG FRONTEND CRÍTICO**: Marcus identificou que template não enviava parâmetro convite
 - ✅ **TEMPLATE CORRIGIDO**: Sarah adicionou campo hidden e visual feedback no login
+- ✅ **INVESTIGAÇÃO LEILIANE**: Marcus descobriu que convites disponíveis não aparecem na área prestador
+- ✅ **FEATURE IMPLEMENTADA**: Sarah criou seção "Convites Disponíveis" na área prestador
 
 ---
 

@@ -680,6 +680,13 @@ def prestador():
         ordem_gerada_id=None
     ).order_by(ConvitePrestador.used_at.desc()).all()
     
+    # Get available invitations that any provider can accept
+    convites_disponiveis = ConvitePrestador.query.filter_by(
+        status='ativo'
+    ).filter(
+        ConvitePrestador.prestador_cadastrado_id.is_(None)
+    ).order_by(ConvitePrestador.created_at.desc()).limit(10).all()
+    
     # Calculate financial totals
     total_servicos = len([o for o in orders if o.status == 'finalizado'])
     total_faturamento = sum([float(o.valor) for o in orders if o.status == 'finalizado'])
@@ -711,7 +718,8 @@ def prestador():
     
     return render_template('prestador.html', orders=orders, user=user, financial_data=financial_data, 
                          saldo_tokens=saldo_tokens, saldo_garantia=saldo_garantia, total_tokens=total_tokens,
-                         token_transactions=token_transactions, convites_aceitos=convites_aceitos)
+                         token_transactions=token_transactions, convites_aceitos=convites_aceitos, 
+                         convites_disponiveis=convites_disponiveis)
 
 @app.route('/gerar_ordem_convite/<int:convite_id>', methods=['POST'])
 @require_prestador
