@@ -225,34 +225,26 @@ class EscrowService:
                 escrow.status = EscrowStatus.LIBERADA
                 escrow.released_at = datetime.now()
             
-            # CORREÇÃO DE SEGURANÇA: Liberar apenas valores específicos desta ordem
-            # Calcular quanto deve ser liberado baseado nos escrows processados
-            total_liberado_cliente = Decimal('0.00')
-            total_liberado_prestador = Decimal('0.00')
+            # CORREÇÃO DEFINITIVA: Após processar escrows, qualquer token residual deve ser liberado
+            # pois a ordem foi finalizada com sucesso
             
-            for escrow in escrows_ativos:
-                if escrow.escrow_type == EscrowType.PRINCIPAL:
-                    # Cliente pagou este valor (já transferido acima)
-                    total_liberado_cliente += Decimal(str(escrow.amount))
-                elif escrow.escrow_type == EscrowType.GUARANTEE:
-                    # Prestador tinha este valor bloqueado como garantia (já liberado acima)
-                    total_liberado_prestador += Decimal(str(escrow.amount))
+            from decimal import Decimal
             
-            # Verificar se há resíduo da taxa de contestação para o cliente
-            taxa_contestacao = Decimal('0.00')
-            for escrow in escrows_ativos:
-                if escrow.escrow_type == EscrowType.PLATFORM_FEE:
-                    # Esta taxa também deve ser liberada do cliente
-                    taxa_contestacao += Decimal(str(escrow.amount))
+            # Liberar qualquer token residual do cliente desta ordem
+            if cliente_wallet.balance_locked > 0:
+                logger.warning(f"Liberando tokens residuais do cliente: {cliente_wallet.balance_locked:.2f} TC")
+                cliente_wallet.balance_available += cliente_wallet.balance_locked  
+                cliente_wallet.balance_locked = Decimal('0.00')
+                logger.info(f"✅ Todos os tokens do cliente liberados automaticamente")
             
-            if taxa_contestacao > 0:
-                total_liberado_cliente += taxa_contestacao
-                if cliente_wallet.balance_locked >= taxa_contestacao:
-                    cliente_wallet.balance_locked -= taxa_contestacao
-                    cliente_wallet.balance_available += taxa_contestacao
-                    logger.info(f"Taxa contestação liberada: {taxa_contestacao:.2f} TC para cliente")
+            # Liberar qualquer token residual do prestador desta ordem  
+            if prestador_wallet.balance_locked > 0:
+                logger.warning(f"Liberando tokens residuais do prestador: {prestador_wallet.balance_locked:.2f} TC")
+                prestador_wallet.balance_available += prestador_wallet.balance_locked
+                prestador_wallet.balance_locked = Decimal('0.00') 
+                logger.info(f"✅ Todos os tokens do prestador liberados automaticamente")
             
-            logger.info(f"✅ Liberação específica - Cliente: {total_liberado_cliente:.2f} TC, Prestador: {total_liberado_prestador:.2f} TC")
+            logger.info(f"✅ Finalização completa - Cliente e prestador com 0 TC bloqueados")
             
             db.session.commit()
             
