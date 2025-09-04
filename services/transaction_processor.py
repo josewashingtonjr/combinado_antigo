@@ -338,14 +338,18 @@ class TransactionProcessor:
                     valor_taxa_contestacao = valor_servico * taxa_contestacao
                     
                     # Cobrar penalidade do cliente
-                    sucesso_penalidade, _ = WalletService.transfer_tokens_from_guarantee(
+                    sucesso_penalidade, mensagem_penalidade = WalletService.transfer_tokens_from_guarantee(
                         cliente_id,
                         admin_user.id if admin_user else 1,
                         penalidade_cliente,
                         f'Penalidade por cancelamento - OS #{ordem.id}'
                     )
                     
-                    # Penalidade já foi transferida para admin no transfer_tokens_from_guarantee
+                    if not sucesso_penalidade:
+                        # Se falhou a transferência da penalidade, abortar cancelamento
+                        return TransactionResult(False, f"Erro ao aplicar penalidade: {mensagem_penalidade}")
+                    
+                    logging.info(f"Penalidade aplicada com sucesso: {penalidade_cliente:.2f} TC transferidos do cliente {cliente_id} para admin")
                     
                     # Liberar o restante dos tokens do cliente
                     # Cliente tinha bloqueado: valor_servico + taxa_contestacao
@@ -361,6 +365,7 @@ class TransactionProcessor:
                             f'Liberação parcial - cancelamento com penalidade - OS #{ordem.id}',
                             ordem.id
                         )
+                        logging.info(f"Tokens restantes liberados: {tokens_restantes:.2f} TC para cliente {cliente_id}")
                     
                     mensagem = f"Ordem cancelada. Penalidade de {penalidade_cliente:.2f} tokens aplicada ao cliente."
                 else:
