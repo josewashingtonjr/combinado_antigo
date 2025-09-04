@@ -814,3 +814,49 @@ class WalletService:
         """
         wallet = WalletService.get_user_wallet(user_id)
         return float(wallet.balance_locked) if wallet else 0.0
+    
+    @staticmethod
+    def mint_tokens_to_admin(amount: float, description: str = "Emissão inicial") -> Tuple[bool, str]:
+        """
+        Emite (cria) novos tokens diretamente para o admin
+        
+        Args:
+            amount: Quantidade de tokens a emitir
+            description: Descrição da emissão
+            
+        Returns:
+            Tuple[bool, str]: (Sucesso, Mensagem)
+        """
+        try:
+            if amount <= 0:
+                return False, "Quantidade deve ser positiva"
+            
+            admin_wallet = WalletService.get_admin_wallet()
+            if not admin_wallet:
+                return False, "Carteira administrativa não encontrada"
+            
+            # Criar transação de mint
+            transaction = WalletTransaction(
+                from_wallet_id=None,  # Mint não tem origem
+                to_wallet_id=admin_wallet.id,
+                amount=amount,
+                description=f"MINT: {description}",
+                transaction_type='mint'
+            )
+            
+            # Adicionar tokens à carteira admin
+            admin_wallet.balance_available += amount
+            
+            # Confirmar transação
+            transaction.confirm()
+            
+            db.session.add(transaction)
+            db.session.commit()
+            
+            logging.info(f"Mint bem-sucedido: {amount} TC emitidos para admin - {description}")
+            return True, f"{amount} tokens emitidos com sucesso"
+            
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"Erro ao emitir tokens: {e}")
+            return False, str(e)

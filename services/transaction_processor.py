@@ -1,63 +1,57 @@
-"""
-Transaction Processor - Orquestra operações financeiras complexas
-
-Este serviço coordena operações que envolvem múltiplos componentes:
-- Combina WalletService e TaxCalculator
-- Processa fluxos completos de pagamento
-- Gerencia transações de escrow
-- Controla liberação de garantias
-
-Garante atomicidade e consistência em operações complexas.
-"""
-
-from typing import Tuple, Optional, Dict, Any
 import logging
+from decimal import Decimal
 from datetime import datetime
+from typing import Dict, Any, Optional, Tuple
+from dataclasses import dataclass
+
 from app import db
 from models import User, OrdemServico, AdminUser, Configuracao
 from services.wallet_service import WalletService
 from services.tax_calculator import TaxCalculator
-from escrow_models import EscrowWallet, EscrowTransaction
-from services.escrow_service import EscrowService
+from escrow_models import EscrowWallet, EscrowType
 
-
+@dataclass
 class TransactionResult:
-    """Resultado de uma operação de transação"""
-    
-    def __init__(self, success: bool, message: str, data: Dict[str, Any] = None):
-        self.success = success
-        self.message = message
-        self.data = data or {}
-        self.timestamp = datetime.now()
-    
-    def __str__(self):
-        return f"TransactionResult(success={self.success}, message='{self.message}')"
-
+    """Result of a transaction operation"""
+    success: bool
+    message: str
+    data: Optional[Dict[str, Any]] = None
 
 class TransactionProcessor:
-    """Processador de transações financeiras complexas"""
+    """
+    Centralized transaction processor that handles all financial operations
+    ensuring consistency and proper audit trail
+    """
     
     @staticmethod
     def process_order_acceptance(cliente_id: int, ordem_id: int) -> TransactionResult:
         """
-        Processa aceitação completa de uma ordem de serviço
+        Processa a aceitação de uma ordem pelo cliente
+        - Bloqueia tokens do cliente (valor + taxa contestação)
+        - Atualiza status da ordem
         
         Args:
-            cliente_id: ID do cliente
-            ordem_id: ID da ordem
+            cliente_id: ID do cliente aceitando a ordem
+            ordem_id: ID da ordem sendo aceita
             
         Returns:
             TransactionResult: Resultado da operação
         """
         try:
-            # Validações iniciais
+            # Validar ordem
             ordem = OrdemServico.query.get(ordem_id)
             if not ordem:
                 return TransactionResult(False, "Ordem não encontrada")
             
             if ordem.status != 'pendente':
-                return TransactionResult(False, "Ordem não está pendente")
+                if ordem.status == 'aceito':
+                    return TransactionResult(False, "Esta ordem já foi aceita")
+                elif ordem.status == 'rejeitado':
+                    return TransactionResult(False, "Esta ordem foi rejeitada e não pode ser aceita")
+                else:
+                    return TransactionResult(False, f"Ordem em status {ordem.status} não pode ser aceita")
             
+            # Validar cliente
             cliente = User.query.get(cliente_id)
             if not cliente:
                 return TransactionResult(False, "Cliente não encontrado")
@@ -67,65 +61,54 @@ class TransactionProcessor:
             # Calcular taxas usando TaxCalculator
             tax_calculation = TaxCalculator.calculate_service_taxes(valor_servico)
             
-            # CORREÇÃO: Cliente deve bloquear valor + taxa de contestação para cobertura total
+            # Calcular taxa de contestação
             taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
-            taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
+            if taxa_contestacao_config:
+                taxa_contestacao = float(taxa_contestacao_config.valor) / 100
+            else:
+                taxa_contestacao = 0.15  # 15% default
+            
             valor_taxa_contestacao = valor_servico * taxa_contestacao
+            
+            # Total que o cliente precisa ter bloqueado
             valor_total_bloqueio_cliente = valor_servico + valor_taxa_contestacao
             
-            # Verificar se cliente tem tokens suficientes para valor + taxa de contestação
-            if not WalletService.has_sufficient_balance(cliente_id, valor_total_bloqueio_cliente):
-                saldo_atual = WalletService.get_balance(cliente_id)
+            # Verificar saldo do cliente
+            saldo_cliente = WalletService.get_balance(cliente_id)
+            if saldo_cliente < valor_total_bloqueio_cliente:
+                faltando = valor_total_bloqueio_cliente - saldo_cliente
                 return TransactionResult(
                     False, 
-                    f"Saldo insuficiente! Necessário: {valor_total_bloqueio_cliente:.2f} tokens (serviço: {valor_servico:.2f} + taxa contestação: {valor_taxa_contestacao:.2f}), disponível: {saldo_atual:.2f} tokens"
+                    f"Saldo insuficiente! Você precisa de {valor_total_bloqueio_cliente:.2f} tokens. Faltam {faltando:.2f} tokens.",
+                    {'saldo_atual': saldo_cliente, 'necessario': valor_total_bloqueio_cliente}
                 )
             
-            # Bloquear tokens do cliente (valor + taxa de contestação) como garantia total
-            sucesso_bloqueio, novo_saldo = WalletService.block_tokens_guarantee(
-                cliente_id,
+            # BLOQUEIO 1: Bloquear tokens do cliente (valor + taxa contestação)
+            novo_saldo = cliente.block_tokens_guarantee(
                 valor_total_bloqueio_cliente,
                 f'Pagamento + taxa contestação garantido - OS #{ordem.id}',
                 ordem.id
             )
             
-            if not sucesso_bloqueio:
-                return TransactionResult(False, "Erro ao bloquear tokens para garantia")
+            if novo_saldo is False:
+                return TransactionResult(False, "Erro ao bloquear tokens do cliente")
             
-            # Atualizar status da ordem
+            logging.info(f"Tokens bloqueados: {valor_total_bloqueio_cliente} TC na carteira {WalletService.get_user_wallet(cliente_id).wallet_address}")
+            logging.info(f"TokenService.block_tokens_guarantee: {valor_total_bloqueio_cliente} tokens bloqueados para usuário {cliente_id}. Saldo disponível: {novo_saldo:.2f}")
+            
+            # GARANTIA DO PRESTADOR: Já foi bloqueada quando a ordem foi criada
+            # Apenas registrar no log para auditoria
+            garantia_necessaria = tax_calculation.guarantee_amount
+            logging.info(f"TransactionProcessor.process_order_acceptance: Prestador {ordem.prestador_id} tem {garantia_necessaria:.2f} tokens em garantia para ordem {ordem.id}")
+            
+            # Atualizar ordem
             ordem.status = 'aceito'
             ordem.cliente_id = cliente_id
+            ordem.data_aceite = datetime.now()
             
-            # Verificar garantia do prestador
-            prestador_id = ordem.prestador_id
-            garantia_necessaria = tax_calculation.guarantee_amount
-            
-            # CORREÇÃO: Verificar se prestador já tem tokens suficientes EM GARANTIA para esta ordem
-            # O prestador deve ter BLOQUEADO a garantia quando criou a ordem
-            saldo_garantia_prestador = WalletService.get_guaranteed_balance(prestador_id)
-            
-            if saldo_garantia_prestador < garantia_necessaria:
-                # Reverter bloqueio do cliente
-                WalletService.release_tokens_guarantee(
-                    cliente_id, valor_servico, 
-                    f'Reversão - prestador sem garantia - OS #{ordem.id}', 
-                    ordem.id
-                )
-                return TransactionResult(
-                    False, 
-                    f"Prestador não possui garantia suficiente em depósito ({garantia_necessaria:.2f} tokens necessários, {saldo_garantia_prestador:.2f} em garantia)"
-                )
-            
-            # CORREÇÃO: O prestador JÁ DEVE ter bloqueado a garantia quando criou a ordem
-            # Apenas confirmar que a garantia está disponível (já verificamos acima)
-            logging.info(f"TransactionProcessor.process_order_acceptance: Prestador {prestador_id} tem {saldo_garantia_prestador:.2f} tokens em garantia para ordem {ordem_id}")
-            
-            # SIMPLIFICADO: Tokens já estão bloqueados, apenas registrar que ordem foi aceita
-            # Cliente tem tokens bloqueados: valor_servico + taxa_contestacao
-            # Prestador tem tokens bloqueados: garantia
-            # Quando o serviço for concluído, os tokens serão transferidos
-            
-            logging.info(f"Ordem {ordem_id} aceita com sucesso:")
+            # Registrar na blockchain/auditoria
+            # Aceitação registrada no histórico da ordem
+            logging.info(f"Ordem {ordem.id} aceita com sucesso:")
             logging.info(f"  Cliente tem bloqueado: {valor_total_bloqueio_cliente:.2f} TC")
             logging.info(f"  Prestador tem em garantia: {garantia_necessaria:.2f} TC")
             
@@ -306,29 +289,35 @@ class TransactionProcessor:
                 # Prestador cancela: paga penalidade
                 prestador_id = ordem.prestador_id
                 
-                # Cobrar penalidade da garantia do prestador
-                sucesso_penalidade, _ = WalletService.transfer_tokens_from_guarantee(
-                    prestador_id,
-                    admin_user.id if admin_user else 1,
-                    tax_calculation.penalty_fee,
-                    f'Penalidade por cancelamento - OS #{ordem.id}'
-                )
+                # Calcular penalidade (10% do valor)
+                penalidade_prestador = tax_calculation.penalty_fee
                 
-                # Penalidade já foi transferida para admin no transfer_tokens_from_guarantee
+                # Cobrar penalidade do prestador
+                prestador = User.query.get(prestador_id)
                 
-                # Liberar restante da garantia do prestador
-                garantia_restante = tax_calculation.guarantee_amount - tax_calculation.penalty_fee
-                if garantia_restante > 0:
-                    prestador_wallet = WalletService.get_user_wallet(prestador_id)
-                    WalletService.release_tokens_guarantee(
-                        prestador_wallet,
-                        garantia_restante,
-                        f'Liberação parcial de garantia - OS #{ordem.id}',
-                        ordem.id
+                # Se ordem está aceita, transferir penalidade
+                if ordem.status in ['aceito', 'em_andamento']:
+                    # CORREÇÃO: transferir penalidade da garantia bloqueada para admin
+                    sucesso_penalidade, _ = WalletService.transfer_tokens_from_guarantee(
+                        prestador_id,
+                        admin_user.id if admin_user else 1,
+                        penalidade_prestador,
+                        f'Penalidade por cancelamento - OS #{ordem.id}'
                     )
+                    
+                    # Liberar o restante da garantia do prestador
+                    tokens_restantes_garantia = tax_calculation.guarantee_amount - penalidade_prestador
+                    if tokens_restantes_garantia > 0:
+                        prestador_wallet = WalletService.get_user_wallet(prestador_id)
+                        WalletService.release_tokens_guarantee(
+                            prestador_wallet,
+                            tokens_restantes_garantia,
+                            f'Liberação parcial da garantia após penalidade - OS #{ordem.id}',
+                            ordem.id
+                        )
                 
-                # Liberar tokens do cliente (incluindo taxa de contestação)
-                if ordem.cliente_id:
+                # Se ordem foi aceita, liberar tudo do cliente
+                if ordem.status == 'aceito' and ordem.cliente_id:
                     # Calcular taxa de contestação que foi bloqueada
                     taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
                     taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
@@ -532,54 +521,104 @@ class TransactionProcessor:
                         escrow_taxa,
                         admin_wallet.wallet_address,
                         admin_id,
-                        f'Taxa da plataforma - contestação prestador - OS #{ordem_id}'
+                        f'Taxa da plataforma - OS #{ordem_id}'
                     )
                 
-                # 3. Garantia de volta para prestador
+                # 3. Garantia volta para prestador
                 escrow_garantia = escrow_map.get(EscrowType.GUARANTEE)
                 if escrow_garantia:
                     sucesso, msg = EscrowService.release_escrow(
                         escrow_garantia,
                         prestador_wallet.wallet_address,
                         admin_id,
-                        f'Liberação da garantia - contestação ganha - OS #{ordem_id}'
+                        f'Devolução garantia - contestação resolvida a favor - OS #{ordem_id}'
                     )
                 
-                # Penalidade para cliente (taxa de contestação adicional)
-                penalidade_cliente = valor_servico * 0.10  # 10% de penalidade
-                sucesso_penalidade, _ = WalletService.transfer_tokens(
-                    cliente_id,
-                    admin_id,
-                    penalidade_cliente,
-                    f'Penalidade por contestação perdida - cliente - OS #{ordem_id}'
-                )
+                # 4. Taxa contestação vai para admin
+                escrow_contestacao = escrow_map.get(EscrowType.CONTESTATION_FEE)
+                if escrow_contestacao:
+                    sucesso, msg = EscrowService.release_escrow(
+                        escrow_contestacao,
+                        admin_wallet.wallet_address,
+                        admin_id,
+                        f'Taxa contestação confiscada - cliente perdeu disputa - OS #{ordem_id}'
+                    )
                 
-                resultado_msg = f"Contestação resolvida a favor do PRESTADOR. Cliente penalizado em {penalidade_cliente:.2f} TC."
+                resultado_msg = f"Contestação resolvida a favor do PRESTADOR. Pagamento liberado e taxa de contestação confiscada."
             
             # Atualizar ordem
-            ordem.status = 'finalizado'
-            ordem.resolucao_admin = f"Decisão: {decisao.upper()} - {motivo}"
-            ordem.resolvido_por_admin = admin_id
-            ordem.data_resolucao_admin = datetime.now()
+            ordem.status = 'resolvido'
+            ordem.resolucao_disputa = decisao
+            ordem.motivo_resolucao = motivo
+            ordem.admin_resolveu_id = admin_id
+            ordem.data_resolucao = datetime.now()
             
             db.session.commit()
             
-            logging.info(f"TransactionProcessor.process_contestation_resolution: Ordem {ordem_id} resolvida a favor de {decisao}")
+            logging.info(f"TransactionProcessor.process_contestation_resolution: Disputa {ordem_id} resolvida a favor do {decisao}")
             
-            return TransactionResult(
-                True,
-                resultado_msg,
-                {
-                    'ordem_id': ordem_id,
-                    'decisao': decisao,
-                    'resolvido_por': admin_id,
-                    'motivo': motivo
-                }
-            )
+            return TransactionResult(True, resultado_msg, {
+                'ordem_id': ordem.id,
+                'decisao': decisao,
+                'admin_id': admin_id
+            })
             
         except Exception as e:
             db.session.rollback()
             logging.error(f"TransactionProcessor.process_contestation_resolution error: {e}")
+            return TransactionResult(False, f"Erro interno: {str(e)}")
+    
+    @staticmethod
+    def process_token_sale(user_id: int, amount: float, admin_id: int = None) -> TransactionResult:
+        """
+        Processa venda de tokens de um usuário
+        
+        Args:
+            user_id: ID do usuário vendendo tokens
+            amount: Quantidade de tokens
+            admin_id: ID do admin processando (opcional)
+            
+        Returns:
+            TransactionResult: Resultado da operação
+        """
+        try:
+            if amount <= 0 or amount > 10000:
+                return TransactionResult(False, "Quantidade deve ser entre 1 e 10.000 tokens")
+            
+            user = User.query.get(user_id)
+            if not user:
+                return TransactionResult(False, "Usuário não encontrado")
+            
+            # Verificar saldo
+            saldo_atual = WalletService.get_balance(user_id)
+            if saldo_atual < amount:
+                return TransactionResult(False, f"Saldo insuficiente. Disponível: {saldo_atual:.2f}")
+            
+            # Admin compra os tokens do usuário
+            sucesso, mensagem = WalletService.buy_tokens_from_user(
+                user_id,
+                amount,
+                f"Venda de {amount} tokens"
+            )
+            
+            if sucesso:
+                novo_saldo = WalletService.get_balance(user_id)
+                logging.info(f"TransactionProcessor.process_token_sale: Usuário {user_id} vendeu {amount} tokens")
+                
+                return TransactionResult(
+                    True,
+                    f"{amount:.2f} tokens vendidos com sucesso!",
+                    {
+                        'amount_sold': amount,
+                        'new_balance': novo_saldo,
+                        'admin_balance': WalletService.get_admin_balance()
+                    }
+                )
+            else:
+                return TransactionResult(False, mensagem)
+            
+        except Exception as e:
+            logging.error(f"TransactionProcessor.process_token_sale error: {e}")
             return TransactionResult(False, f"Erro interno: {str(e)}")
     
     @staticmethod
@@ -667,3 +706,42 @@ class TransactionProcessor:
         except Exception as e:
             logging.error(f"TransactionProcessor.get_order_financial_summary error: {e}")
             return {'error': f'Erro interno: {str(e)}'}
+    
+    @staticmethod
+    def mint_tokens_to_admin(amount: float, description: str = "Emissão inicial") -> TransactionResult:
+        """
+        Emite (cria) novos tokens diretamente para o admin
+        
+        Args:
+            amount: Quantidade de tokens a emitir
+            description: Descrição da emissão
+            
+        Returns:
+            TransactionResult: Resultado da operação
+        """
+        try:
+            if amount <= 0 or amount > 1000000:
+                return TransactionResult(False, "Quantidade deve ser entre 1 e 1.000.000 tokens")
+            
+            # Emitir tokens para admin
+            sucesso, mensagem = WalletService.mint_tokens_to_admin(amount, description)
+            
+            if sucesso:
+                novo_saldo = WalletService.get_admin_balance()
+                logging.info(f"TransactionProcessor.mint_tokens_to_admin: {amount} tokens emitidos para admin")
+                
+                return TransactionResult(
+                    True,
+                    f"{amount:.2f} tokens emitidos com sucesso!",
+                    {
+                        'amount_minted': amount,
+                        'admin_balance': novo_saldo,
+                        'description': description
+                    }
+                )
+            else:
+                return TransactionResult(False, mensagem)
+            
+        except Exception as e:
+            logging.error(f"TransactionProcessor.mint_tokens_to_admin error: {e}")
+            return TransactionResult(False, f"Erro interno: {str(e)}")

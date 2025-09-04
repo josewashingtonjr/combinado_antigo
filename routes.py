@@ -899,10 +899,17 @@ def criar_os():
         
         try:
             # Convert datetime string to datetime object
-            data_agendada_obj = datetime.strptime(data_agendada, '%Y-%m-%dT%H:%M')
+            if data_agendada:
+                data_agendada_obj = datetime.strptime(data_agendada, '%Y-%m-%dT%H:%M')
+            else:
+                data_agendada_obj = datetime.now() + timedelta(days=1)
             # CORREÇÃO: Tratar valores formatados em português (remover pontos de milhares e converter vírgulas)
-            valor_limpo = valor.replace('.', '').replace(',', '.')
-            valor_servico = float(valor_limpo)
+            if valor:
+                valor_limpo = valor.replace('.', '').replace(',', '.')
+                valor_servico = float(valor_limpo)
+            else:
+                flash('Valor do serviço é obrigatório', 'error')
+                return render_template('criar_os.html')
             
             # Get prestador info first
             prestador = User.query.get(prestador_id)
@@ -1013,10 +1020,19 @@ def editar_os(id):
             ordem.descricao = request.form.get('descricao')
             # CORREÇÃO: Tratar valores formatados em português (remover pontos de milhares e converter vírgulas)
             valor_form = request.form.get('valor')
-            valor_limpo = valor_form.replace('.', '').replace(',', '.')
-            valor_novo = float(valor_limpo)
-            ordem.valor = valor_novo
-            ordem.data_agendada = datetime.strptime(request.form.get('data_agendada'), '%Y-%m-%dT%H:%M')
+            if valor_form:
+                valor_limpo = valor_form.replace('.', '').replace(',', '.')
+                valor_novo = float(valor_limpo)
+                ordem.valor = valor_novo
+            else:
+                flash('Valor é obrigatório', 'error')
+                return render_template('editar_os.html', ordem=ordem)
+            
+            data_agendada_str = request.form.get('data_agendada')
+            if data_agendada_str:
+                ordem.data_agendada = datetime.strptime(data_agendada_str, '%Y-%m-%dT%H:%M')
+            else:
+                ordem.data_agendada = datetime.now() + timedelta(days=1)
             
             # Se o valor mudou, ajustar o bloqueio de garantia
             if valor_novo != valor_antigo:
@@ -1482,13 +1498,13 @@ def finalizar_servico():
             
             # Enviar notificação para o cliente confirmar/avaliar
             try:
-                from messaging_service import WhatsAppService
                 cliente = User.query.get(ordem.cliente_id)
                 if cliente and cliente.phone:
-                    WhatsAppService.send_service_completion_notification(cliente.phone, ordem)
-                    logging.info(f'Notificação de conclusão enviada para cliente {cliente.id} sobre ordem {ordem.id}')
+                    # TODO: Implementar notificação quando WhatsApp estiver configurado
+                    # messaging_service.send_service_completion_notification(cliente.phone, ordem)
+                    logging.info(f'Cliente {cliente.id} deve ser notificado sobre conclusão da ordem {ordem.id}')
             except Exception as e:
-                logging.error(f'Erro ao enviar notificação: {e}')
+                logging.error(f'Erro ao processar notificação: {e}')
                 # Não falhar a operação se a notificação falhar
             
             db.session.commit()
