@@ -420,10 +420,18 @@ class TransactionProcessor:
                     mensagem = "Ordem cancelada pelo cliente. Todos os tokens foram liberados."
                 
                 # Liberar garantia completa do prestador (prestador não tem culpa)
+                # CORREÇÃO: Usar configuração real ao invés do cálculo teórico
+                taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
+                if taxa_bloqueio_config and taxa_bloqueio_config.valor:
+                    taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
+                    garantia_real_a_liberar = valor_servico * taxa_bloqueio
+                else:
+                    garantia_real_a_liberar = tax_calculation.guarantee_amount
+                
                 prestador_wallet = WalletService.get_user_wallet(ordem.prestador_id)
                 WalletService.release_tokens_guarantee(
                     prestador_wallet,
-                    tax_calculation.guarantee_amount,
+                    garantia_real_a_liberar,
                     f'Liberação completa - cancelamento por cliente - OS #{ordem.id}',
                     ordem.id
                 )
