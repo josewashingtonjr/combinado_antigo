@@ -315,6 +315,17 @@ class OrdemServico(db.Model):
     def get_prestador(self):
         """Get the service provider for this order"""
         return User.query.get(self.prestador_id)
+    
+    def get_client_total_needed(self):
+        """Get total tokens needed for client to accept this order"""
+        try:
+            from services.tax_calculator import TaxCalculator
+            client_calc = TaxCalculator.calculate_client_total_needed(float(self.valor))
+            return client_calc['total_needed']
+        except Exception:
+            # Fallback calculation if TaxCalculator fails
+            return float(self.valor) * 1.15  # 15% contestation fee
+    
 
     # Relationships removidas: tabela Transacao obsoleta foi removida
 
