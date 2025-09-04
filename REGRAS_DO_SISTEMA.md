@@ -78,7 +78,38 @@ admin_wallet = Wallet.query.filter_by(wallet_address='ADMIN-MASTER-WALLET').firs
 # Usar diretamente a wallet master para operações administrativas
 ```
 
-### REGRA CRÍTICA #1: CIRCULAÇÃO DE TOKENS (COMO CRIPTOMOEDA)
+### REGRA CRÍTICA #1: PROTEÇÃO CONTRA RACE CONDITION
+**🔒 VULNERABILIDADE CRÍTICA CORRIGIDA**: Compra simultânea de tokens
+
+**❌ PROBLEMA ANTERIOR:**
+- 2 usuários comprando tokens ao mesmo tempo
+- Verificação de saldo separada do débito
+- Race condition criava tokens fantasma
+
+**✅ SOLUÇÃO IMPLEMENTADA:**
+```python
+# UPDATE atômico com verificação condicional
+result = db.session.execute(
+    db.text("""
+        UPDATE wallets 
+        SET balance_available = balance_available - :amount
+        WHERE id = :from_wallet_id 
+        AND balance_available >= :amount
+        RETURNING balance_available, wallet_address
+    """)
+)
+
+if not result.fetchone():  # Se não atualizou = saldo insuficiente
+    return False, "Saldo insuficiente. Operação cancelada atomicamente."
+```
+
+**🔍 TESTE REALIZADO:**
+- Admin: 1.000 TC
+- User1 pediu: 600 TC → ✅ Sucesso
+- User2 pediu: 600 TC → ❌ Bloqueado
+- Result: 400 + 600 + 0 = 1.000 TC (integridade mantida)
+
+### REGRA CRÍTICA #2: CIRCULAÇÃO DE TOKENS (COMO CRIPTOMOEDA)
 **💰 NOVA REGRA DE CIRCULAÇÃO**: Tokens circulam como criptomoeda entre carteiras
 
 **🔄 FLUXO DE CIRCULAÇÃO OBRIGATÓRIO:**

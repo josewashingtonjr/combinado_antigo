@@ -142,7 +142,7 @@ class WalletService:
     def transfer(from_wallet: Wallet, to_wallet: Wallet, amount: float, 
                 description: str = "", order_id: int = None) -> Tuple[bool, str]:
         """
-        Transfere tokens entre carteiras
+        Transfere tokens entre carteiras COM PROTEÇÃO CONTRA RACE CONDITION
         
         Args:
             from_wallet: Carteira de origem
@@ -157,9 +157,39 @@ class WalletService:
         try:
             amount = Decimal(str(amount))
             
-            # Validar saldo
-            if not from_wallet.can_spend(amount):
-                return False, f"Saldo insuficiente. Disponível: {from_wallet.balance_available}"
+            # 🔒 CRITICAL FIX: Verificação atômica diretamente no SQL
+            # Usar UPDATE condicional que só executa se houver saldo suficiente
+            result = db.session.execute(
+                db.text("""
+                    UPDATE wallets 
+                    SET balance_available = balance_available - :amount
+                    WHERE id = :from_wallet_id 
+                    AND balance_available >= :amount
+                    RETURNING balance_available, wallet_address
+                """),
+                {
+                    'amount': float(amount),
+                    'from_wallet_id': from_wallet.id
+                }
+            )
+            
+            updated_wallet = result.fetchone()
+            if not updated_wallet:
+                db.session.rollback()
+                return False, f"Saldo insuficiente. Operação cancelada atomicamente."
+            
+            # Atualizar saldo da carteira destino atomicamente
+            db.session.execute(
+                db.text("""
+                    UPDATE wallets 
+                    SET balance_available = balance_available + :amount
+                    WHERE id = :to_wallet_id
+                """),
+                {
+                    'amount': float(amount),
+                    'to_wallet_id': to_wallet.id
+                }
+            )
             
             # Buscar última transação para hash chain
             last_transaction = WalletTransaction.query.filter_by(
@@ -179,22 +209,18 @@ class WalletService:
                 order_id=order_id
             )
             
-            # Atualizar saldos atomicamente
-            from_wallet.balance_available -= amount
-            to_wallet.balance_available += amount
-            
             # Confirmar transação
             transaction.confirm()
             
             db.session.add(transaction)
-            db.session.commit()
+            db.session.commit()  # Commit libera automaticamente os locks
             
-            logging.info(f"Transferência: {amount} TC de {from_wallet.wallet_address} para {to_wallet.wallet_address}")
+            logging.info(f"Transferência ATÔMICA: {amount} TC de {from_wallet.wallet_address} para {to_wallet.wallet_address}")
             return True, f"Transferência de {amount} tokens realizada com sucesso"
             
         except Exception as e:
-            db.session.rollback()
-            logging.error(f"Erro na transferência: {e}")
+            db.session.rollback()  # Garante que locks sejam liberados
+            logging.error(f"Erro na transferência atômica: {e}")
             return False, str(e)
     
     @staticmethod

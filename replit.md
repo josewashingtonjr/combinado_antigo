@@ -59,3 +59,12 @@ Authentication uses Flask sessions with Werkzeug for password hashing. Separate 
 
 ## Infrastructure Dependencies
 - **ProxyFix**: Werkzeug middleware for reverse proxy headers.
+
+# Recent Changes
+
+## Setembro 2025 - Versão 1.7 (Correção Crítica de Race Condition)
+- **VULNERABILIDADE CRÍTICA DETECTADA**: Compra simultânea de tokens criava tokens fantasma
+- **TESTE DE CONCORRÊNCIA CRIADO**: test_race_condition.py prova a vulnerabilidade
+- **CORREÇÃO ATÔMICA IMPLEMENTADA**: UPDATE condicional com verificação de saldo em SQL
+- **INTEGRIDADE GARANTIDA**: Sistema agora protegido contra race conditions
+- **PROVA DE CORREÇÃO**: Teste confirma que apenas 1 usuário consegue comprar quando há saldo insuficiente
