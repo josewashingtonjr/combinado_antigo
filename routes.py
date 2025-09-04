@@ -395,7 +395,7 @@ def confirmar_ordem_convite(convite_id):
         return redirect(url_for('prestador'))
     
     # Capturar modificações do prestador
-    servico_descricao = request.form.get('servico_descricao', convite.servico_descricao)
+    servico_descricao = request.form.get('servico_descricao', convite.servico_solicitado)
     valor_final = float(request.form.get('valor_final', convite.valor_esperado or 0))
     data_execucao = request.form.get('data_execucao')
     
@@ -693,7 +693,7 @@ def admin_dashboard():
     # Últimas transações
     recent_transactions = WalletTransaction.query.order_by(WalletTransaction.created_at.desc()).limit(10).all()
     
-    return render_template('admin/admin_dashboard.html', 
+    return render_template('admin_dashboard.html', 
                          stats=stats, 
                          recent_transactions=recent_transactions)
 
@@ -701,7 +701,7 @@ def admin_dashboard():
 @admin_required
 def admin_users():
     users = User.query.all()
-    return render_template('admin/admin_users.html', users=users)
+    return render_template('admin_users.html', users=users)
 
 @app.route('/admin/configuracoes', methods=['GET', 'POST'])
 @admin_required
@@ -724,7 +724,7 @@ def admin_configuracoes():
             flash('Erro ao atualizar configurações', 'error')
     
     config = Configuracao.get_config()
-    return render_template('admin/admin_configuracoes.html', config=config)
+    return render_template('admin_configuracoes.html', config=config)
 
 @app.route('/admin/logout')
 def admin_logout():
