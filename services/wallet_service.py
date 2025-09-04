@@ -842,6 +842,104 @@ class WalletService:
         return float(wallet.balance_locked) if wallet else 0.0
     
     @staticmethod
+    def distribute_service_payment(cliente_id: int, prestador_id: int, valor_servico: float, 
+                                 order_id: int = None) -> Tuple[bool, str]:
+        """
+        Distribui pagamento completo de serviço atomicamente:
+        - 95% para prestador (valor líquido)
+        - 5% para admin (taxa plataforma)
+        - Libera taxa de contestação para cliente (15%)
+        
+        Args:
+            cliente_id: ID do cliente pagador
+            prestador_id: ID do prestador recebedor
+            valor_servico: Valor total do serviço
+            order_id: ID da ordem
+            
+        Returns:
+            Tupla (sucesso, mensagem)
+        """
+        try:
+            # Obter carteiras
+            cliente_wallet = WalletService.get_user_wallet(cliente_id)
+            prestador_wallet = WalletService.get_user_wallet(prestador_id)
+            admin_wallet = Wallet.query.filter_by(wallet_address='ADMIN-MASTER-WALLET').first()
+            
+            if not cliente_wallet or not prestador_wallet or not admin_wallet:
+                return False, "Uma das carteiras não foi encontrada"
+            
+            # Calcular valores
+            valor_prestador = valor_servico * 0.95  # 95%
+            taxa_admin = valor_servico * 0.05       # 5%
+            taxa_contestacao = valor_servico * 0.15  # 15% - será liberada para cliente
+            
+            # Verificar se cliente tem saldo bloqueado suficiente
+            total_necessario = valor_prestador + taxa_admin + taxa_contestacao
+            if cliente_wallet.balance_locked < total_necessario:
+                return False, f"Saldo bloqueado insuficiente. Necessário: {total_necessario:.2f}, Disponível: {cliente_wallet.balance_locked:.2f}"
+            
+            # Executar distribuição atomicamente
+            with db.session.begin():
+                # 1. Transferir 95% para prestador (do bloqueado do cliente)
+                cliente_wallet.balance_locked -= valor_prestador
+                prestador_wallet.balance_available += valor_prestador
+                
+                # 2. Transferir 5% para admin (do bloqueado do cliente)
+                cliente_wallet.balance_locked -= taxa_admin
+                admin_wallet.balance_available += taxa_admin
+                
+                # 3. Liberar taxa de contestação para cliente (do bloqueado para disponível)
+                cliente_wallet.balance_locked -= taxa_contestacao
+                cliente_wallet.balance_available += taxa_contestacao
+                
+                # Criar transações para auditoria
+                transactions = [
+                    WalletTransaction(
+                        from_wallet_id=cliente_wallet.id,
+                        to_wallet_id=prestador_wallet.id,
+                        amount=valor_prestador,
+                        description=f'Pagamento líquido (95%) - OS #{order_id}',
+                        transaction_type='service_payment',
+                        order_id=order_id
+                    ),
+                    WalletTransaction(
+                        from_wallet_id=cliente_wallet.id,
+                        to_wallet_id=admin_wallet.id,
+                        amount=taxa_admin,
+                        description=f'Taxa plataforma (5%) - OS #{order_id}',
+                        transaction_type='platform_fee',
+                        order_id=order_id
+                    ),
+                    WalletTransaction(
+                        from_wallet_id=cliente_wallet.id,
+                        to_wallet_id=cliente_wallet.id,
+                        amount=taxa_contestacao,
+                        description=f'Liberação taxa contestação (15%) - OS #{order_id}',
+                        transaction_type='unlock',
+                        order_id=order_id
+                    )
+                ]
+                
+                # Confirmar e adicionar transações
+                for tx in transactions:
+                    tx.confirm()
+                    db.session.add(tx)
+                
+                db.session.commit()
+                
+                logging.info(f"Distribuição de pagamento concluída para OS #{order_id}:")
+                logging.info(f"  Prestador recebeu: {valor_prestador:.2f} TC (95%)")
+                logging.info(f"  Admin recebeu: {taxa_admin:.2f} TC (5%)")
+                logging.info(f"  Cliente recuperou: {taxa_contestacao:.2f} TC (15% taxa contestação)")
+                
+                return True, f"Pagamento distribuído com sucesso. Prestador: {valor_prestador:.2f} TC, Taxa: {taxa_admin:.2f} TC"
+                
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"Erro na distribuição do pagamento: {e}")
+            return False, str(e)
+
+    @staticmethod
     def mint_tokens_to_admin(amount: float, description: str = "Emissão inicial") -> Tuple[bool, str]:
         """
         Emite (cria) novos tokens diretamente para o admin

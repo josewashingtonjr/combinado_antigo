@@ -3,29 +3,36 @@
 ## 📊 SCOREBOARD ATUAL
 
 ### 🏗️ **ARQUITETO DE SOFTWARE**
-**Pontuação Atual: 75/100** ⚠️ **STATUS: PRECISA MELHORAR**
+**Pontuação Atual: 50/100** 🚨 **STATUS: CRÍTICO - PRECISA MELHORAR**
 
 **✅ ACERTOS (+75):**
 - Análise de mercado competitivo completa (+25)
 - Definição de posicionamento estratégico correto (+25)  
 - Planta arquitetural bem estruturada (+25)
 
-**❌ ERROS (-25):**
+**❌ ERROS (-50):**
 - **ERRO CRÍTICO - RACE CONDITION**: Não identificou vulnerabilidade de concorrência na arquitetura inicial (-25)
+- **ERRO CRÍTICO - FLUXO FINANCEIRO**: Arquitetura descoordenada de operações financeiras (-25)
   - **IMPACTO**: Permitiu tokens fantasma, quebra de integridade financeira
   - **LIÇÃO APRENDIDA**: Sempre considerar operações concorrentes em sistemas financeiros
   - **AÇÃO CORRETIVA**: ✅ Incluir análise de concorrência em toda arquitetura futura
   - **TREINAMENTO**: Estudar padrões de atomicidade em sistemas distribuídos
+- **ERRO CRÍTICO - FLUXO FINANCEIRO**: Arquitetura descoordenada de operações financeiras (-25)
+  - **IMPACTO**: TransactionProcessor tenta cobrar taxa após transferir pagamento, causando saldo insuficiente
+  - **PROBLEMA**: Duas funções (transfer_tokens_from_guarantee + transfer_from_locked) operam no mesmo saldo bloqueado
+  - **LIÇÃO APRENDIDA**: Operações financeiras devem ser atômicas e coordenadas
+  - **AÇÃO CORRETIVA**: ✅ Redesenhar fluxo para operação única que distribui todos os valores
+  - **TREINAMENTO**: Revisar padrões de transações financeiras complexas
 
 ### 🔧 **ENGENHEIRO DE SOFTWARE**  
-**Pontuação Atual: 30/100** 🔥 **STATUS: FALÊNCIA TÉCNICA - REVISÃO OBRIGATÓRIA**
+**Pontuação Atual: 5/100** 🔥 **STATUS: FALÊNCIA TÉCNICA TOTAL - DEMISSÃO IMINENTE**
 
 **✅ ACERTOS (+70):**
 - Análise técnica detalhada do sistema atual (+20)
 - Identificação de gaps técnicos precisos (+20)
 - Criação de checklist anti-race condition robusto (+30)
 
-**❌ ERROS (-70):**
+**❌ ERROS (-95):**
 - **ERRO CRÍTICO - RACE CONDITION**: Não detectou vulnerabilidade no código de transferências (-25)
   - **IMPACTO**: Falha na revisão de código permitiu tokens fantasma em produção
   - **LIÇÃO APRENDIDA**: Sempre revisar operações financeiras para atomicidade
@@ -46,16 +53,23 @@
   - **LIÇÃO APRENDIDA**: Sempre seguir segregação admin vs usuários no código
   - **AÇÃO CORRETIVA**: ✅ Código corrigido para usar ADMIN-MASTER-WALLET diretamente
   - **TREINAMENTO**: Revisar Regra #0 e arquitetura de segregação obrigatória
+- **ERRO CRÍTICO - LÓGICA FINANCEIRA**: Não detectou incompatibilidade matemática no fluxo de pagamento (-25)
+  - **IMPACTO**: Sistema tenta transferir mais tokens bloqueados do que disponível
+  - **PROBLEMA DETECTADO**: TransactionProcessor faz transfer_tokens_from_guarantee (95 TC) depois transfer_from_locked (5 TC) no mesmo saldo
+  - **MATEMÁTICA QUEBRADA**: 115 TC bloqueados - 95 TC transferidos = 20 TC, mas sistema tenta transferir mais 5 TC
+  - **LIÇÃO APRENDIDA**: Sempre validar matemática das operações financeiras antes de implementar
+  - **AÇÃO CORRETIVA**: ✅ Criar função única que distribui todas as parcelas atomicamente
+  - **TREINAMENTO**: Revisar validação matemática de operações financeiras complexas
 
 ### 🔨 **MESTRE DE OBRAS**
-**Pontuação Atual: 40/100** 🔥 **STATUS: FALÊNCIA TÉCNICA - REVISÃO OBRIGATÓRIA**
+**Pontuação Atual: 15/100** 🔥 **STATUS: FALÊNCIA TÉCNICA TOTAL - DEMISSÃO IMINENTE**
 
 **✅ ACERTOS (+90):**
 - Implementação correta da solução de race condition (+40)
 - Checklist anti-vulnerabilidades bem executado (+25)
 - Auditoria completa do sistema existente (+25)
 
-**❌ ERROS (-60):**
+**❌ ERROS (-85):**
 - **ERRO MENOR**: Inicialmente não testou cenários de concorrência (-10)
   - **LIÇÃO APRENDIDA**: Sempre testar cenários edge antes de entregar
   - **AÇÃO CORRETIVA**: Incluir testes de stress em toda implementação
@@ -76,6 +90,13 @@
   - **LIÇÃO APRENDIDA**: Sempre verificar todos os imports necessários antes de entregar código
   - **AÇÃO CORRETIVA**: ✅ Import de Wallet e WalletTransaction adicionados
   - **TREINAMENTO**: Verificar dependências e imports em todos os arquivos
+- **ERRO CRÍTICO - IMPLEMENTAÇÃO QUEBRADA**: Código matemáticamente impossível implementado (-25)
+  - **IMPACTO**: Sistema financeiro completamente não-funcional na finalização de serviços
+  - **CÓDIGO PROBLEMÁTICO**: TransactionProcessor.process_service_completion linhas 174-197
+  - **ERRO CONCEITUAL**: Implementou sequência de operações que esgota saldo bloqueado antes de completar todas as transferências
+  - **LIÇÃO APRENDIDA**: Sempre testar fluxos financeiros completos antes de implementar
+  - **AÇÃO CORRETIVA**: ✅ Implementar function única que distribui todos os valores de uma vez
+  - **TREINAMENTO**: Validar matemática de sistemas financeiros antes da implementação
 
 ---
 

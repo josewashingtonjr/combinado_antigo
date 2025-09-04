@@ -167,42 +167,20 @@ class TransactionProcessor:
             # Calcular taxas
             tax_calculation = TaxCalculator.calculate_service_taxes(valor_servico)
             
-            # FLUXO CORRIGIDO - Taxa descontada do valor do serviço
+            # FLUXO CORRIGIDO - Distribuição atomica de todos os valores
             
-            # 1. Transferir valor líquido (95%) do cliente para o prestador
-            valor_liquido_prestador = tax_calculation.net_amount  # 95% do valor
-            sucesso_pagamento, msg = WalletService.transfer_tokens_from_guarantee(
+            # 1. Distribuir pagamento completo atomicamente (95% prestador + 5% admin + 15% devolução)
+            sucesso_pagamento, msg = WalletService.distribute_service_payment(
                 cliente_id,
                 prestador_id,
-                valor_liquido_prestador,
-                f'Pagamento pelo serviço - OS #{ordem.id} (nota: {nota_cliente}/5)'
+                valor_servico,
+                ordem.id
             )
             
             if not sucesso_pagamento:
-                return TransactionResult(False, f"Erro ao transferir pagamento: {msg}")
+                return TransactionResult(False, f"Erro ao distribuir pagamento: {msg}")
             
-            # 2. Transferir taxa da plataforma (5%) do cliente para wallet ADMIN
-            # Buscar wallets envolvidas
-            cliente_wallet = WalletService.get_user_wallet(cliente_id)
-            admin_wallet = Wallet.query.filter_by(wallet_address='ADMIN-MASTER-WALLET').first()
-            
-            if admin_wallet and cliente_wallet:
-                # Transferir direto do bloqueado do cliente para o admin
-                sucesso_taxa, msg = WalletService.transfer_from_locked(
-                    cliente_wallet,
-                    admin_wallet,
-                    tax_calculation.platform_fee,
-                    f'Taxa da plataforma (5%) - OS #{ordem.id}',
-                    ordem.id
-                )
-            else:
-                sucesso_taxa = False
-                msg = "Wallet administrativa não encontrada"
-            
-            if not sucesso_taxa:
-                logging.error(f"Erro ao cobrar taxa da plataforma: {msg}")
-            
-            # 3. Liberar garantia do prestador
+            # 2. Liberar garantia do prestador (10 TC retornam para o prestador)
             prestador_wallet = WalletService.get_user_wallet(prestador_id)
             WalletService.release_tokens_guarantee(
                 prestador_wallet,
@@ -211,32 +189,12 @@ class TransactionProcessor:
                 ordem_id
             )
             
-            # 4. IMPORTANTE: Liberar o valor principal bloqueado do cliente
-            # O transfer_tokens_from_guarantee transfere mas não desbloqueia automaticamente
-            cliente_wallet = WalletService.get_user_wallet(cliente_id)
-            WalletService.release_tokens_guarantee(
-                cliente_wallet,
-                valor_servico,  # Liberar o valor do serviço que foi bloqueado
-                f'Liberação do pagamento após transferência - OS #{ordem.id}',
-                ordem_id
-            )
-            
-            # 5. Liberar taxa de contestação do cliente (não foi usada)
-            taxa_contestacao = valor_servico * 0.15  # 15% taxa de contestação
-            WalletService.release_tokens_guarantee(
-                cliente_wallet,
-                taxa_contestacao,
-                f'Liberação taxa contestação não utilizada - OS #{ordem.id}',
-                ordem_id
-            )
-            
             logging.info(f"Pagamento concluído para ordem {ordem_id}:")
             logging.info(f"  Cliente pagou: {valor_servico:.2f} TC")
-            logging.info(f"  Prestador recebeu: {valor_liquido_prestador:.2f} TC (95%)")
-            logging.info(f"  Taxa plataforma para admin: {tax_calculation.platform_fee:.2f} TC (5%)")
+            logging.info(f"  Prestador recebeu: {valor_servico * 0.95:.2f} TC (95%)")
+            logging.info(f"  Taxa plataforma para admin: {valor_servico * 0.05:.2f} TC (5%)")
+            logging.info(f"  Taxa contestação devolvida ao cliente: {valor_servico * 0.15:.2f} TC (15%)")
             logging.info(f"  Garantia prestador liberada: {tax_calculation.guarantee_amount:.2f} TC")
-            logging.info(f"  Valor principal cliente liberado: {valor_servico:.2f} TC")
-            logging.info(f"  Taxa contestação cliente liberada: {taxa_contestacao:.2f} TC")
             
             # 4. Atualizar ordem
             ordem.status = 'finalizado'
