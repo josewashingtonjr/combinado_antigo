@@ -178,51 +178,13 @@ class TransactionProcessor:
             # Calcular taxas
             tax_calculation = TaxCalculator.calculate_service_taxes(valor_servico)
             
-            # FLUXO CORRIGIDO - Distribuição atomica de todos os valores
+            # NOVO FLUXO - Resolver escrows (unifica pagamento + garantia + taxas)
+            from services.escrow_service import EscrowService
             
-            # 1. Distribuir pagamento completo atomicamente (95% prestador + 5% admin + 15% devolução)
-            sucesso_pagamento, msg = WalletService.distribute_service_payment(
-                cliente_id,
-                prestador_id,
-                valor_servico,
-                ordem.id
-            )
+            sucesso_escrows, msg_escrows = EscrowService.resolve_escrows_for_completion(ordem_id)
             
-            if not sucesso_pagamento:
-                return TransactionResult(False, f"Erro ao distribuir pagamento: {msg}")
-            
-            # 2. Liberar TODA a garantia realmente bloqueada do prestador
-            prestador_wallet = WalletService.get_user_wallet(prestador_id)
-            
-            # Calcular total real de tokens bloqueados em garantia para esta ordem
-            from wallet_models import WalletTransaction
-            total_bloqueado = db.session.query(
-                db.func.sum(WalletTransaction.amount)
-            ).filter(
-                WalletTransaction.from_wallet_id == prestador_wallet.id,
-                WalletTransaction.transaction_type == 'lock', 
-                WalletTransaction.order_id == ordem_id,
-                WalletTransaction.description.like('%Garantia%')
-            ).scalar() or 0
-            
-            total_liberado = db.session.query(
-                db.func.sum(WalletTransaction.amount)
-            ).filter(
-                WalletTransaction.from_wallet_id == prestador_wallet.id,
-                WalletTransaction.transaction_type == 'unlock',
-                WalletTransaction.order_id == ordem_id,
-                WalletTransaction.description.like('%Garantia%')
-            ).scalar() or 0
-            
-            garantia_restante = total_bloqueado - total_liberado
-            
-            if garantia_restante > 0:
-                WalletService.release_tokens_guarantee(
-                    prestador_wallet,
-                    garantia_restante,
-                    f'Liberação TOTAL da garantia - serviço concluído - OS #{ordem.id}',
-                    ordem_id
-                )
+            if not sucesso_escrows:
+                return TransactionResult(False, f"Erro ao resolver escrows: {msg_escrows}")
             
             logging.info(f"Pagamento concluído para ordem {ordem_id}:")
             logging.info(f"  Cliente pagou: {valor_servico:.2f} TC")
@@ -277,178 +239,23 @@ class TransactionProcessor:
             if not ordem:
                 return TransactionResult(False, "Ordem não encontrada")
             
+            # NOVO FLUXO - Resolver escrows para cancelamento
+            from services.escrow_service import EscrowService
+            
+            sucesso_escrows, msg_escrows = EscrowService.resolve_escrows_for_cancellation(ordem_id, cancelled_by)
+            
+            if not sucesso_escrows:
+                return TransactionResult(False, f"Erro ao processar cancelamento: {msg_escrows}")
+            
+            # Calcular penalidade aplicada para retorno
+            from services.tax_calculator import TaxCalculator
             valor_servico = float(ordem.valor)
             tax_calculation = TaxCalculator.calculate_service_taxes(valor_servico)
             
-            # Obter admin para receber penalidades
-            admin = AdminUser.query.filter_by(papel='admin').first()
-            admin_user = User.query.filter_by(email=admin.email).first() if admin else None
-            
-            if cancelled_by == 'prestador':
-                # Prestador cancela: paga penalidade
-                prestador_id = ordem.prestador_id
-                
-                # Calcular penalidade (10% do valor)
-                penalidade_prestador = tax_calculation.penalty_fee
-                
-                # Cobrar penalidade do prestador
-                prestador = User.query.get(prestador_id)
-                
-                # Se ordem está aceita, transferir penalidade
-                if ordem.status in ['aceito', 'em_andamento']:
-                    # CORREÇÃO: transferir penalidade da garantia bloqueada para admin (owner_id=0)
-                    admin_wallet = WalletService.get_admin_wallet()
-                    sucesso_penalidade, mensagem_penalidade = WalletService.transfer_tokens_from_guarantee(
-                        prestador_id,
-                        admin_wallet.owner_id,  # 0 para admin, não admin_user.id
-                        penalidade_prestador,
-                        f'Penalidade por cancelamento - OS #{ordem.id}'
-                    )
-                    
-                    if not sucesso_penalidade:
-                        # Se falhou a transferência da penalidade, abortar cancelamento
-                        return TransactionResult(False, f"Erro ao aplicar penalidade ao prestador: {mensagem_penalidade}")
-                    
-                    logging.info(f"Penalidade aplicada com sucesso: {penalidade_prestador:.2f} TC transferidos do prestador {prestador_id} para admin")
-                    
-                    # CORREÇÃO: Calcular garantia específica desta ordem usando configuração real
-                    taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
-                    if taxa_bloqueio_config and taxa_bloqueio_config.valor:
-                        taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
-                        garantia_real_desta_ordem = valor_servico * taxa_bloqueio
-                    else:
-                        # Fallback para cálculo padrão
-                        garantia_real_desta_ordem = tax_calculation.guarantee_amount
-                    
-                    # Liberar o restante da garantia do prestador (apenas desta ordem)
-                    tokens_restantes_garantia = garantia_real_desta_ordem - penalidade_prestador
-                    if tokens_restantes_garantia > 0:
-                        prestador_wallet = WalletService.get_user_wallet(prestador_id)
-                        WalletService.release_tokens_guarantee(
-                            prestador_wallet,
-                            tokens_restantes_garantia,
-                            f'Liberação parcial da garantia após penalidade - OS #{ordem.id}',
-                            ordem.id
-                        )
-                        logging.info(f"Garantia restante liberada: {tokens_restantes_garantia:.2f} TC para prestador {prestador_id}")
-                    else:
-                        logging.info(f"Nenhuma garantia restante para liberar (penalidade consumiu toda a garantia)")
-                    
-                else:
-                    # Se ordem não está aceita, liberar toda a garantia desta ordem sem penalidade
-                    taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
-                    if taxa_bloqueio_config and taxa_bloqueio_config.valor:
-                        taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
-                        garantia_total = valor_servico * taxa_bloqueio
-                    else:
-                        garantia_total = tax_calculation.guarantee_amount
-                    
-                    prestador_wallet = WalletService.get_user_wallet(prestador_id)
-                    if garantia_total > 0:
-                        WalletService.release_tokens_guarantee(
-                            prestador_wallet,
-                            garantia_total,
-                            f'Liberação total - cancelamento sem penalidade - OS #{ordem.id}',
-                            ordem.id
-                        )
-                        logging.info(f"Garantia total liberada: {garantia_total:.2f} TC para prestador {prestador_id} (sem penalidade)")
-                
-                # Se ordem foi aceita, liberar tudo do cliente
-                if ordem.status == 'aceito' and ordem.cliente_id:
-                    # Calcular taxa de contestação que foi bloqueada
-                    taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
-                    taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
-                    valor_taxa_contestacao = valor_servico * taxa_contestacao
-                    
-                    # Cliente tinha bloqueado: valor_servico + taxa_contestacao
-                    total_bloqueado_cliente = valor_servico + valor_taxa_contestacao
-                    
-                    cliente_wallet = WalletService.get_user_wallet(ordem.cliente_id)
-                    WalletService.release_tokens_guarantee(
-                        cliente_wallet,
-                        total_bloqueado_cliente,
-                        f'Liberação total - cancelamento por prestador - OS #{ordem.id}',
-                        ordem.id
-                    )
-                
-                mensagem = f"Ordem cancelada. Penalidade de {tax_calculation.penalty_fee:.2f} tokens aplicada ao prestador."
-                
-            elif cancelled_by == 'cliente':
-                # Cliente cancela ordem aceita: também paga penalidade
-                cliente_id = ordem.cliente_id
-                
-                if ordem.status == 'aceito':
-                    # Cliente paga penalidade ao cancelar ordem aceita
-                    penalidade_cliente = tax_calculation.penalty_fee  # 10% do valor
-                    
-                    # Calcular taxa de contestação que foi bloqueada
-                    taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
-                    taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
-                    valor_taxa_contestacao = valor_servico * taxa_contestacao
-                    
-                    # Cobrar penalidade do cliente
-                    # Transferir para carteira admin (owner_id=0, não admin_user.id)
-                    admin_wallet = WalletService.get_admin_wallet()
-                    sucesso_penalidade, mensagem_penalidade = WalletService.transfer_tokens_from_guarantee(
-                        cliente_id,
-                        admin_wallet.owner_id,  # 0 para admin, não 1
-                        penalidade_cliente,
-                        f'Penalidade por cancelamento - OS #{ordem.id}'
-                    )
-                    
-                    if not sucesso_penalidade:
-                        # Se falhou a transferência da penalidade, abortar cancelamento
-                        return TransactionResult(False, f"Erro ao aplicar penalidade: {mensagem_penalidade}")
-                    
-                    logging.info(f"Penalidade aplicada com sucesso: {penalidade_cliente:.2f} TC transferidos do cliente {cliente_id} para admin")
-                    
-                    # Liberar o restante dos tokens do cliente
-                    # Cliente tinha bloqueado: valor_servico + taxa_contestacao
-                    # Deve liberar: (valor_servico + taxa_contestacao) - penalidade
-                    total_bloqueado = valor_servico + valor_taxa_contestacao
-                    tokens_restantes = total_bloqueado - penalidade_cliente
-                    
-                    if tokens_restantes > 0:
-                        cliente_wallet = WalletService.get_user_wallet(cliente_id)
-                        WalletService.release_tokens_guarantee(
-                            cliente_wallet,
-                            tokens_restantes,
-                            f'Liberação parcial - cancelamento com penalidade - OS #{ordem.id}',
-                            ordem.id
-                        )
-                        logging.info(f"Tokens restantes liberados: {tokens_restantes:.2f} TC para cliente {cliente_id}")
-                    
-                    mensagem = f"Ordem cancelada. Penalidade de {penalidade_cliente:.2f} tokens aplicada ao cliente."
-                else:
-                    # Se ordem não está aceita, libera tudo sem penalidade
-                    cliente_wallet = WalletService.get_user_wallet(cliente_id)
-                    WalletService.release_tokens_guarantee(
-                        cliente_wallet,
-                        valor_servico,
-                        f'Liberação - cancelamento por cliente - OS #{ordem.id}',
-                        ordem.id
-                    )
-                    mensagem = "Ordem cancelada pelo cliente. Todos os tokens foram liberados."
-                
-                # Liberar garantia completa do prestador (prestador não tem culpa)
-                # CORREÇÃO: Usar configuração real ao invés do cálculo teórico
-                taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
-                if taxa_bloqueio_config and taxa_bloqueio_config.valor:
-                    taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
-                    garantia_real_a_liberar = valor_servico * taxa_bloqueio
-                else:
-                    garantia_real_a_liberar = tax_calculation.guarantee_amount
-                
-                prestador_wallet = WalletService.get_user_wallet(ordem.prestador_id)
-                WalletService.release_tokens_guarantee(
-                    prestador_wallet,
-                    garantia_real_a_liberar,
-                    f'Liberação completa - cancelamento por cliente - OS #{ordem.id}',
-                    ordem.id
-                )
-            
-            else:
-                return TransactionResult(False, "Tipo de cancelamento inválido")
+            penalty_applied = 0
+            if (cancelled_by == 'prestador' and ordem.status in ['aceito', 'em_andamento', 'garantido']) or \
+               (cancelled_by == 'cliente' and ordem.status in ['aceito', 'em_andamento', 'garantido']):
+                penalty_applied = tax_calculation.penalty_fee
             
             # Atualizar ordem
             ordem.status = 'cancelado'
@@ -459,12 +266,9 @@ class TransactionProcessor:
             
             logging.info(f"TransactionProcessor.process_order_cancellation: Ordem {ordem_id} cancelada por {cancelled_by}")
             
-            # Calcular penalidade aplicada baseado no cenário
-            penalty_applied = 0
-            if cancelled_by == 'prestador':
-                penalty_applied = tax_calculation.penalty_fee
-            elif cancelled_by == 'cliente' and ordem.status == 'aceito':
-                penalty_applied = tax_calculation.penalty_fee
+            mensagem = f"Ordem cancelada por {cancelled_by}. Escrows processados automaticamente."
+            if penalty_applied > 0:
+                mensagem += f" Penalidade aplicada: {penalty_applied:.2f} TC."
             
             return TransactionResult(True, mensagem, {
                 'ordem_id': ordem.id,

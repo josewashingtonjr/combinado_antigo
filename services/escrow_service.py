@@ -123,6 +123,242 @@ class EscrowService:
             return False, str(e)
     
     @staticmethod
+    def resolve_escrows_for_completion(ordem_id: int):
+        """
+        Resolve todos os escrows de uma ordem quando ela é finalizada.
+        Distribui os valores conforme regras de negócio:
+        - PRINCIPAL: 95% prestador + 5% admin
+        - CONTESTATION_FEE: 100% devolvido ao cliente  
+        - GUARANTEE: 100% devolvido ao prestador
+        
+        Args:
+            ordem_id: ID da ordem finalizada
+            
+        Returns:
+            Tuple[bool, str]: (sucesso, mensagem)
+        """
+        try:
+            from models import OrdemServico
+            from typing import Tuple
+            
+            ordem = OrdemServico.query.get(ordem_id)
+            if not ordem:
+                return False, "Ordem não encontrada"
+            
+            # Buscar todos os escrows ativos desta ordem
+            escrows = EscrowWallet.query.filter_by(
+                ordem_id=ordem_id, 
+                status=EscrowStatus.ACTIVE
+            ).all()
+            
+            if not escrows:
+                return False, "Nenhum escrow ativo encontrado para esta ordem"
+            
+            from services.wallet_service import WalletService
+            
+            for escrow in escrows:
+                if escrow.escrow_type == EscrowType.PRINCIPAL:
+                    # 95% para prestador
+                    valor_prestador = escrow.amount * 0.95
+                    WalletService.mint_tokens(
+                        ordem.prestador_id,
+                        valor_prestador,
+                        f'Pagamento serviço finalizado (95%) - OS #{ordem_id}'
+                    )
+                    
+                    # 5% para admin
+                    valor_admin = escrow.amount * 0.05
+                    admin_wallet = WalletService.get_admin_wallet()
+                    WalletService.mint_tokens(
+                        admin_wallet.owner_id,
+                        valor_admin,
+                        f'Taxa plataforma (5%) - OS #{ordem_id}'
+                    )
+                    
+                    logger.info(f"PRINCIPAL resolvido: {valor_prestador:.2f} TC → prestador, {valor_admin:.2f} TC → admin")
+                    
+                elif escrow.escrow_type == EscrowType.CONTESTATION_FEE:
+                    # Devolver taxa de contestação para cliente
+                    WalletService.mint_tokens(
+                        ordem.cliente_id,
+                        escrow.amount,
+                        f'Devolução taxa contestação - OS #{ordem_id}'
+                    )
+                    logger.info(f"CONTESTATION_FEE resolvido: {escrow.amount:.2f} TC → cliente")
+                    
+                elif escrow.escrow_type == EscrowType.GUARANTEE:
+                    # Devolver garantia para prestador
+                    WalletService.mint_tokens(
+                        ordem.prestador_id,
+                        escrow.amount,
+                        f'Devolução garantia - OS #{ordem_id}'
+                    )
+                    logger.info(f"GUARANTEE resolvido: {escrow.amount:.2f} TC → prestador")
+                    
+                elif escrow.escrow_type == EscrowType.PLATFORM_FEE:
+                    # Taxa da plataforma para admin
+                    admin_wallet = WalletService.get_admin_wallet()
+                    WalletService.mint_tokens(
+                        admin_wallet.owner_id,
+                        escrow.amount,
+                        f'Taxa plataforma - OS #{ordem_id}'
+                    )
+                    logger.info(f"PLATFORM_FEE resolvido: {escrow.amount:.2f} TC → admin")
+                
+                # Marcar escrow como liberado
+                escrow.status = EscrowStatus.RELEASED
+                escrow.released_at = datetime.now()
+            
+            db.session.commit()
+            
+            total_processado = sum(e.amount for e in escrows)
+            logger.info(f"✅ Todos os escrows da ordem {ordem_id} resolvidos. Total: {total_processado:.2f} TC")
+            
+            return True, f"Escrows resolvidos com sucesso. Total processado: {total_processado:.2f} TC"
+            
+        except Exception as e:
+            db.session.rollback()
+            logger.error(f"❌ Erro ao resolver escrows da ordem {ordem_id}: {e}")
+            return False, f"Erro interno: {str(e)}"
+    
+    @staticmethod
+    def resolve_escrows_for_cancellation(ordem_id: int, cancelled_by: str):
+        """
+        Resolve escrows para cancelamento de ordem com penalidades.
+        
+        Args:
+            ordem_id: ID da ordem cancelada
+            cancelled_by: Quem cancelou ('prestador' ou 'cliente')
+            
+        Returns:
+            Tuple[bool, str]: (sucesso, mensagem)
+        """
+        try:
+            from models import OrdemServico
+            from services.tax_calculator import TaxCalculator
+            
+            ordem = OrdemServico.query.get(ordem_id)
+            if not ordem:
+                return False, "Ordem não encontrada"
+            
+            # Buscar escrows ativos
+            escrows = EscrowWallet.query.filter_by(
+                ordem_id=ordem_id, 
+                status=EscrowStatus.ACTIVE
+            ).all()
+            
+            if not escrows:
+                return False, "Nenhum escrow ativo encontrado"
+                
+            from services.wallet_service import WalletService
+            tax_calculation = TaxCalculator.calculate_service_taxes(float(ordem.valor))
+            
+            for escrow in escrows:
+                if escrow.escrow_type == EscrowType.PRINCIPAL:
+                    # Valor principal volta 100% para cliente (quem pagou)
+                    WalletService.mint_tokens(
+                        ordem.cliente_id,
+                        escrow.amount,
+                        f'Devolução por cancelamento - OS #{ordem_id}'
+                    )
+                    logger.info(f"PRINCIPAL devolvido: {escrow.amount:.2f} TC → cliente")
+                    
+                elif escrow.escrow_type == EscrowType.CONTESTATION_FEE:
+                    # Taxa de contestação também volta para cliente
+                    WalletService.mint_tokens(
+                        ordem.cliente_id,
+                        escrow.amount,
+                        f'Devolução taxa contestação por cancelamento - OS #{ordem_id}'
+                    )
+                    logger.info(f"CONTESTATION_FEE devolvido: {escrow.amount:.2f} TC → cliente")
+                    
+                elif escrow.escrow_type == EscrowType.GUARANTEE:
+                    # Garantia: se prestador cancelou ordem aceita, há penalidade
+                    if cancelled_by == 'prestador' and ordem.status in ['aceito', 'em_andamento', 'garantido']:
+                        # Aplicar penalidade (10% do valor do serviço)
+                        penalidade = tax_calculation.penalty_fee
+                        
+                        if escrow.amount >= penalidade:
+                            # Penalidade para admin
+                            admin_wallet = WalletService.get_admin_wallet()
+                            WalletService.mint_tokens(
+                                admin_wallet.owner_id,
+                                penalidade,
+                                f'Penalidade cancelamento prestador - OS #{ordem_id}'
+                            )
+                            
+                            # Resto da garantia volta para prestador
+                            resto = escrow.amount - penalidade
+                            if resto > 0:
+                                WalletService.mint_tokens(
+                                    ordem.prestador_id,
+                                    resto,
+                                    f'Devolução parcial garantia após penalidade - OS #{ordem_id}'
+                                )
+                            
+                            logger.info(f"GUARANTEE: penalidade {penalidade:.2f} TC → admin, resto {resto:.2f} TC → prestador")
+                        else:
+                            # Garantia toda vai para admin (penalidade maior que garantia)
+                            admin_wallet = WalletService.get_admin_wallet()
+                            WalletService.mint_tokens(
+                                admin_wallet.owner_id,
+                                escrow.amount,
+                                f'Penalidade cancelamento prestador - OS #{ordem_id}'
+                            )
+                            logger.info(f"GUARANTEE: toda garantia {escrow.amount:.2f} TC → admin (penalidade)")
+                    else:
+                        # Sem penalidade: garantia volta toda para prestador
+                        WalletService.mint_tokens(
+                            ordem.prestador_id,
+                            escrow.amount,
+                            f'Devolução garantia cancelamento - OS #{ordem_id}'
+                        )
+                        logger.info(f"GUARANTEE devolvido: {escrow.amount:.2f} TC → prestador")
+                        
+                elif escrow.escrow_type == EscrowType.PLATFORM_FEE:
+                    # Taxa da plataforma volta para cliente
+                    WalletService.mint_tokens(
+                        ordem.cliente_id,
+                        escrow.amount,
+                        f'Devolução taxa plataforma por cancelamento - OS #{ordem_id}'
+                    )
+                    logger.info(f"PLATFORM_FEE devolvido: {escrow.amount:.2f} TC → cliente")
+                
+                # Marcar escrow como liberado
+                escrow.status = EscrowStatus.RELEASED
+                escrow.released_at = datetime.now()
+            
+            # Aplicar penalidade adicional do cliente se ele cancelou ordem aceita
+            if cancelled_by == 'cliente' and ordem.status in ['aceito', 'em_andamento', 'garantido']:
+                # Cliente que cancela paga penalidade direto da carteira
+                penalidade_cliente = tax_calculation.penalty_fee
+                admin_wallet = WalletService.get_admin_wallet()
+                
+                sucesso_penalidade, msg_penalidade = WalletService.transfer_tokens(
+                    ordem.cliente_id,
+                    admin_wallet.owner_id,
+                    penalidade_cliente,
+                    f'Penalidade cancelamento cliente - OS #{ordem_id}'
+                )
+                
+                if not sucesso_penalidade:
+                    logger.warning(f"Falha ao aplicar penalidade de cliente: {msg_penalidade}")
+                else:
+                    logger.info(f"Penalidade adicional: {penalidade_cliente:.2f} TC cliente → admin")
+            
+            db.session.commit()
+            
+            total_processado = sum(e.amount for e in escrows)
+            logger.info(f"✅ Escrows de cancelamento resolvidos. Total: {total_processado:.2f} TC")
+            
+            return True, f"Cancelamento processado. Total liberado: {total_processado:.2f} TC"
+            
+        except Exception as e:
+            db.session.rollback()
+            logger.error(f"❌ Erro ao resolver escrows de cancelamento: {e}")
+            return False, f"Erro interno: {str(e)}"
+    
+    @staticmethod
     def deposit_to_escrow(escrow_wallet, from_wallet_address, amount, description=""):
         """
         Deposita fundos em uma carteira de escrow
