@@ -8,9 +8,11 @@
 ### 1. Verificação Inicial
 - [ ] Ler e consultar PROJECT_CHECKLIST.md
 - [ ] Verificar REGRAS_DO_SISTEMA.md
+- [ ] **⚠️ CONSULTAR IMPACT_ANALYSIS_CHECKLIST.md OBRIGATORIAMENTE**
 - [ ] Executar verify_system.py
 - [ ] Revisar últimas mudanças em replit.md
 - [ ] Verificar status atual do sistema
+- [ ] **Analisar se a mudança pode criar tokens fantasma ou dados inválidos**
 
 ### 2. Planejamento
 - [ ] Identificar funcionalidade a ser desenvolvida
