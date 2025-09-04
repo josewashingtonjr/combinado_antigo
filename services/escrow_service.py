@@ -148,7 +148,7 @@ class EscrowService:
             # Buscar todos os escrows ativos desta ordem
             escrows = EscrowWallet.query.filter_by(
                 ordem_id=ordem_id, 
-                status=EscrowStatus.ACTIVE
+                status=EscrowStatus.ATIVA
             ).all()
             
             if not escrows:
@@ -159,7 +159,7 @@ class EscrowService:
             for escrow in escrows:
                 if escrow.escrow_type == EscrowType.PRINCIPAL:
                     # 95% para prestador
-                    valor_prestador = escrow.amount * 0.95
+                    valor_prestador = float(escrow.amount) * 0.95
                     WalletService.mint_tokens(
                         ordem.prestador_id,
                         valor_prestador,
@@ -167,7 +167,7 @@ class EscrowService:
                     )
                     
                     # 5% para admin
-                    valor_admin = escrow.amount * 0.05
+                    valor_admin = float(escrow.amount) * 0.05
                     admin_wallet = WalletService.get_admin_wallet()
                     WalletService.mint_tokens(
                         admin_wallet.owner_id,
@@ -177,11 +177,11 @@ class EscrowService:
                     
                     logger.info(f"PRINCIPAL resolvido: {valor_prestador:.2f} TC → prestador, {valor_admin:.2f} TC → admin")
                     
-                elif escrow.escrow_type == EscrowType.CONTESTATION_FEE:
+                elif escrow.escrow_type == EscrowType.CONTESTATION:
                     # Devolver taxa de contestação para cliente
                     WalletService.mint_tokens(
                         ordem.cliente_id,
-                        escrow.amount,
+                        float(escrow.amount),
                         f'Devolução taxa contestação - OS #{ordem_id}'
                     )
                     logger.info(f"CONTESTATION_FEE resolvido: {escrow.amount:.2f} TC → cliente")
@@ -190,7 +190,7 @@ class EscrowService:
                     # Devolver garantia para prestador
                     WalletService.mint_tokens(
                         ordem.prestador_id,
-                        escrow.amount,
+                        float(escrow.amount),
                         f'Devolução garantia - OS #{ordem_id}'
                     )
                     logger.info(f"GUARANTEE resolvido: {escrow.amount:.2f} TC → prestador")
@@ -200,13 +200,13 @@ class EscrowService:
                     admin_wallet = WalletService.get_admin_wallet()
                     WalletService.mint_tokens(
                         admin_wallet.owner_id,
-                        escrow.amount,
+                        float(escrow.amount),
                         f'Taxa plataforma - OS #{ordem_id}'
                     )
                     logger.info(f"PLATFORM_FEE resolvido: {escrow.amount:.2f} TC → admin")
                 
                 # Marcar escrow como liberado
-                escrow.status = EscrowStatus.RELEASED
+                escrow.status = EscrowStatus.LIBERADA
                 escrow.released_at = datetime.now()
             
             db.session.commit()
@@ -244,7 +244,7 @@ class EscrowService:
             # Buscar escrows ativos
             escrows = EscrowWallet.query.filter_by(
                 ordem_id=ordem_id, 
-                status=EscrowStatus.ACTIVE
+                status=EscrowStatus.ATIVA
             ).all()
             
             if not escrows:
@@ -258,16 +258,16 @@ class EscrowService:
                     # Valor principal volta 100% para cliente (quem pagou)
                     WalletService.mint_tokens(
                         ordem.cliente_id,
-                        escrow.amount,
+                        float(escrow.amount),
                         f'Devolução por cancelamento - OS #{ordem_id}'
                     )
                     logger.info(f"PRINCIPAL devolvido: {escrow.amount:.2f} TC → cliente")
                     
-                elif escrow.escrow_type == EscrowType.CONTESTATION_FEE:
+                elif escrow.escrow_type == EscrowType.CONTESTATION:
                     # Taxa de contestação também volta para cliente
                     WalletService.mint_tokens(
                         ordem.cliente_id,
-                        escrow.amount,
+                        float(escrow.amount),
                         f'Devolução taxa contestação por cancelamento - OS #{ordem_id}'
                     )
                     logger.info(f"CONTESTATION_FEE devolvido: {escrow.amount:.2f} TC → cliente")
@@ -278,7 +278,7 @@ class EscrowService:
                         # Aplicar penalidade (10% do valor do serviço)
                         penalidade = tax_calculation.penalty_fee
                         
-                        if escrow.amount >= penalidade:
+                        if float(escrow.amount) >= penalidade:
                             # Penalidade para admin
                             admin_wallet = WalletService.get_admin_wallet()
                             WalletService.mint_tokens(
@@ -288,7 +288,7 @@ class EscrowService:
                             )
                             
                             # Resto da garantia volta para prestador
-                            resto = escrow.amount - penalidade
+                            resto = float(escrow.amount) - penalidade
                             if resto > 0:
                                 WalletService.mint_tokens(
                                     ordem.prestador_id,
@@ -302,7 +302,7 @@ class EscrowService:
                             admin_wallet = WalletService.get_admin_wallet()
                             WalletService.mint_tokens(
                                 admin_wallet.owner_id,
-                                escrow.amount,
+                                float(escrow.amount),
                                 f'Penalidade cancelamento prestador - OS #{ordem_id}'
                             )
                             logger.info(f"GUARANTEE: toda garantia {escrow.amount:.2f} TC → admin (penalidade)")
@@ -310,7 +310,7 @@ class EscrowService:
                         # Sem penalidade: garantia volta toda para prestador
                         WalletService.mint_tokens(
                             ordem.prestador_id,
-                            escrow.amount,
+                            float(escrow.amount),
                             f'Devolução garantia cancelamento - OS #{ordem_id}'
                         )
                         logger.info(f"GUARANTEE devolvido: {escrow.amount:.2f} TC → prestador")
@@ -319,13 +319,13 @@ class EscrowService:
                     # Taxa da plataforma volta para cliente
                     WalletService.mint_tokens(
                         ordem.cliente_id,
-                        escrow.amount,
+                        float(escrow.amount),
                         f'Devolução taxa plataforma por cancelamento - OS #{ordem_id}'
                     )
                     logger.info(f"PLATFORM_FEE devolvido: {escrow.amount:.2f} TC → cliente")
                 
                 # Marcar escrow como liberado
-                escrow.status = EscrowStatus.RELEASED
+                escrow.status = EscrowStatus.LIBERADA
                 escrow.released_at = datetime.now()
             
             # Aplicar penalidade adicional do cliente se ele cancelou ordem aceita
