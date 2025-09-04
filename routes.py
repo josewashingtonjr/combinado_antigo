@@ -1945,9 +1945,13 @@ def admin_dashboard():
         OrdemServico.taxa_paga.isnot(None)
     ).scalar() or 0
     
-    # Calcular penalidades de contestações (ordens canceladas com penalidade)
-    # NOTA: Penalidades agora são tokens, não valores em real
-    receitas_penalidades = 0  # Temporariamente zerado até implementar penalidades em tokens
+    # Calcular penalidades de cancelamentos das wallet_transactions
+    from wallet_models import WalletTransaction
+    receitas_penalidades = db.session.query(db.func.sum(WalletTransaction.amount)).filter(
+        WalletTransaction.description.like('%Penalidade por cancelamento%'),
+        WalletTransaction.to_wallet_id == 1,  # ADMIN-MASTER-WALLET
+        WalletTransaction.transaction_type == 'transfer_from_guarantee'
+    ).scalar() or 0
     
     # Total de receitas da plataforma
     receitas_totais = float(receitas_taxas) + float(receitas_penalidades)
