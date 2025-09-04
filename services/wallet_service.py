@@ -304,13 +304,13 @@ class WalletService:
             return False, str(e)
     
     @staticmethod
-    def mint_tokens(wallet_id: int, amount: float, description: str = "") -> Tuple[bool, str]:
+    def mint_tokens(owner_id: int, amount: float, description: str = "") -> Tuple[bool, str]:
         """
         Cria novos tokens e os adiciona à carteira especificada.
         SEMPRE use este método para criar tokens - nunca faça UPDATE direto!
         
         Args:
-            wallet_id: ID da carteira destinatária
+            owner_id: ID do proprietário da carteira (0 para admin master)
             amount: Quantidade de tokens a criar
             description: Descrição da criação
             
@@ -318,7 +318,13 @@ class WalletService:
             Tupla (sucesso, mensagem)
         """
         try:
-            wallet = Wallet.query.get(wallet_id)
+            # Buscar carteira por owner_id (não por wallet_id)
+            if owner_id == 0:
+                # Carteira master admin
+                wallet = WalletService.get_admin_wallet()
+            else:
+                # Carteira de usuário normal
+                wallet = WalletService.get_user_wallet(owner_id)
             if not wallet:
                 return False, "Carteira não encontrada"
             

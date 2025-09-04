@@ -2824,9 +2824,9 @@ def admin_criar_tokens():
             flash('❌ Carteira administrativa não encontrada', 'error')
             return redirect(url_for('admin_tokens'))
         
-        # Emitir tokens usando mint_tokens (usar ID da carteira admin)
+        # Emitir tokens usando mint_tokens (owner_id=0 para carteira master)
         sucesso, mensagem = WalletService.mint_tokens(
-            admin_wallet.id,  # ID correto da carteira admin
+            0,  # owner_id=0 para carteira master admin
             quantidade,
             descricao
         )
