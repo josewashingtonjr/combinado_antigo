@@ -83,12 +83,10 @@
                             <div class="step-number">1</div>
                             <div class="step-content">
                                 <strong>Pagamento Seguro:</strong>
-                                {% set valor_contestacao = ordem.valor|float * taxa_contestacao_rate %}
-                                {% set total_necessario = ordem.valor|float + valor_contestacao %}
-                                <p class="mb-0">Ao aceitar, <strong>{{ "%.2f"|format(total_necessario) }} Tokens Combinado</strong> serão bloqueados:</p>
+                                <p class="mb-0">Ao aceitar, <strong>{{ "%.2f"|format(client_calculation.total_needed) }} Tokens Combinado</strong> serão bloqueados:</p>
                                 <small class="text-muted">
-                                    • Serviço: R$ {{ "%.2f"|format(ordem.valor) }}<br>
-                                    • Taxa contestação ({{ "%.1f"|format(taxa_contestacao_rate * 100) }}%): R$ {{ "%.2f"|format(valor_contestacao) }}
+                                    • Serviço: R$ {{ "%.2f"|format(client_calculation.service_value) }}<br>
+                                    • Taxa contestação ({{ "%.1f"|format(client_calculation.contestation_rate * 100) }}%): R$ {{ "%.2f"|format(client_calculation.contestation_fee) }}
                                 </small>
                             </div>
                         </div>
@@ -131,13 +129,13 @@
                                 <small class="text-muted">(disponíveis)</small>
                             </div>
                             <div class="small">
-                                <div class="text-success">✓ Serviço: R$ {{ "%.2f"|format(ordem.valor) }}</div>
-                                <div class="text-warning">⚠ Seguro contestação: R$ {{ "%.2f"|format(valor_contestacao) }}</div>
-                                <div class="fw-bold text-dark border-top pt-1">Total necessário: R$ {{ "%.2f"|format(total_necessario) }}</div>
-                                {% if cliente.get_saldo_tokens() >= total_necessario %}
+                                <div class="text-success">✓ Serviço: R$ {{ "%.2f"|format(client_calculation.service_value) }}</div>
+                                <div class="text-warning">⚠ Seguro contestação: R$ {{ "%.2f"|format(client_calculation.contestation_fee) }}</div>
+                                <div class="fw-bold text-dark border-top pt-1">Total necessário: R$ {{ "%.2f"|format(client_calculation.total_needed) }}</div>
+                                {% if cliente.get_saldo_tokens() >= client_calculation.total_needed %}
                                     <div class="text-success small">✓ Saldo suficiente para aceitar</div>
                                 {% else %}
-                                    <div class="text-danger small">✗ Faltam R$ {{ "%.2f"|format(total_necessario - cliente.get_saldo_tokens()) }}</div>
+                                    <div class="text-danger small">✗ Faltam R$ {{ "%.2f"|format(client_calculation.total_needed - cliente.get_saldo_tokens()) }}</div>
                                 {% endif %}
                             </div>
                         </div>
@@ -151,17 +149,15 @@
             <!-- Action Buttons -->
             <div class="row g-3">
                 <div class="col-md-6">
-                    {% set valor_contestacao = ordem.valor|float * taxa_contestacao_rate %}
-                    {% set total_necessario = ordem.valor|float + valor_contestacao %}
-                    {% set saldo_suficiente = cliente.get_saldo_tokens() >= total_necessario %}
+                    {% set saldo_suficiente = cliente.get_saldo_tokens() >= client_calculation.total_needed %}
                     <form method="post" action="{{ url_for('process_order_acceptance') }}">
                         {% if saldo_suficiente %}
-                            <button type="submit" class="btn btn-success btn-lg w-100" onclick="return confirm('Confirma que deseja aceitar esta ordem? Serão bloqueados {{ "%.2f"|format(total_necessario) }} tokens do seu saldo (R$ {{ "%.2f"|format(ordem.valor) }} do serviço + R$ {{ "%.2f"|format(valor_contestacao) }} taxa contestação {{ "%.1f"|format(taxa_contestacao_rate * 100) }}%).')">
+                            <button type="submit" class="btn btn-success btn-lg w-100" onclick="return confirm('Confirma que deseja aceitar esta ordem? Serão bloqueados {{ "%.2f"|format(client_calculation.total_needed) }} tokens do seu saldo (R$ {{ "%.2f"|format(client_calculation.service_value) }} do serviço + R$ {{ "%.2f"|format(client_calculation.contestation_fee) }} taxa contestação {{ "%.1f"|format(client_calculation.contestation_rate * 100) }}%).')">
                                 <i class="fas fa-check-circle me-2"></i>Aceitar Ordem
                             </button>
                         {% else %}
                             <button type="button" class="btn btn-secondary btn-lg w-100" disabled title="Saldo insuficiente de tokens">
-                                <i class="fas fa-lock me-2"></i>Saldo Insuficiente ({{ "%.2f"|format((total_necessario - cliente.get_saldo_tokens()) if (total_necessario - cliente.get_saldo_tokens()) > 0 else 0) }} tokens faltando)
+                                <i class="fas fa-lock me-2"></i>Saldo Insuficiente ({{ "%.2f"|format((client_calculation.total_needed - cliente.get_saldo_tokens()) if (client_calculation.total_needed - cliente.get_saldo_tokens()) > 0 else 0) }} tokens faltando)
                             </button>
                         {% endif %}
                     </form>
@@ -187,9 +183,9 @@
                                 <i class="fas fa-exclamation-triangle me-2"></i>Saldo Insuficiente de Tokens
                             </h6>
                             <p class="card-text">
-                                Para aceitar esta ordem, você precisa de <strong>{{ "%.2f"|format((total_necessario - cliente.get_saldo_tokens()) if (total_necessario - cliente.get_saldo_tokens()) > 0 else 0) }} tokens</strong> adicionais.<br>
+                                Para aceitar esta ordem, você precisa de <strong>{{ "%.2f"|format((client_calculation.total_needed - cliente.get_saldo_tokens()) if (client_calculation.total_needed - cliente.get_saldo_tokens()) > 0 else 0) }} tokens</strong> adicionais.<br>
                                 <small class="text-muted">
-                                    Total necessário: {{ "%.2f"|format(total_necessario) }} tokens ({{ "%.2f"|format(ordem.valor|float) }} serviço + {{ "%.2f"|format(valor_contestacao) }} seguro contestação)
+                                    Total necessário: {{ "%.2f"|format(client_calculation.total_needed) }} tokens ({{ "%.2f"|format(client_calculation.service_value) }} serviço + {{ "%.2f"|format(client_calculation.contestation_fee) }} seguro contestação)
                                 </small>
                             </p>
                             <a href="{{ url_for('comprar_tokens', return_to='order_acceptance', link_id=ordem.link_id) }}" class="btn btn-warning btn-lg">

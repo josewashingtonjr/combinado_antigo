@@ -1583,11 +1583,15 @@ def order_acceptance_page():
     from services.tax_calculator import TaxCalculator
     rates = TaxCalculator.get_current_rates()
     
+    # Calcular total necessário usando TaxCalculator
+    client_needed = TaxCalculator.calculate_client_total_needed(float(ordem.valor))
+    
     return render_template('order_acceptance.html', 
                          ordem=ordem, 
                          prestador=prestador,
                          cliente=cliente,
-                         taxa_contestacao_rate=rates.contestation_rate)
+                         taxa_contestacao_rate=rates.contestation_rate,
+                         client_calculation=client_needed)
 
 @app.route('/process_order_acceptance', methods=['POST'])
 @require_login

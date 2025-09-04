@@ -273,3 +273,37 @@ class TaxCalculator:
         """
         percentage = rate * 100
         return f"{percentage:.1f}%"
+    
+    @classmethod
+    def calculate_client_total_needed(cls, service_value: float) -> Dict[str, float]:
+        """
+        Calcula o total que o cliente precisa ter para aceitar uma ordem
+        
+        Inclui:
+        - Valor do serviço 
+        - Taxa de contestação (garantia contra contestações indevidas)
+        
+        Args:
+            service_value: Valor do serviço
+            
+        Returns:
+            Dict com breakdown completo do que o cliente precisa
+        """
+        if service_value <= 0:
+            return {
+                'service_value': 0.0,
+                'contestation_fee': 0.0,
+                'total_needed': 0.0,
+                'contestation_rate': 0.0
+            }
+        
+        rates = cls.get_current_rates()
+        contestation_fee = service_value * rates.contestation_rate
+        total_needed = service_value + contestation_fee
+        
+        return {
+            'service_value': service_value,
+            'contestation_fee': contestation_fee,
+            'total_needed': total_needed,
+            'contestation_rate': rates.contestation_rate
+        }
