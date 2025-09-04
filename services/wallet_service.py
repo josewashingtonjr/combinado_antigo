@@ -706,7 +706,7 @@ class WalletService:
     @staticmethod
     def audit_system_balances() -> dict:
         """
-        Auditoria simplificada do sistema usando apenas WalletService
+        Auditoria melhorada com filtragem de tokens legítimos do admin
         
         Returns:
             dict: Relatório de auditoria
@@ -717,21 +717,48 @@ class WalletService:
                 'inconsistencias': [],
                 'resumo': {},
                 'usuarios_com_problemas': [],
-                'acoes_recomendadas': []
+                'acoes_recomendadas': [],
+                'tokens_legitimos_ignorados': []
             }
             
             # Verificar carteiras ativas
             from models import User
             wallets = Wallet.query.filter_by(is_active=True).all()
             total_sistema = 0
+            inconsistencias_reais = []
             
             for wallet in wallets:
                 total_wallet = float(wallet.balance_available + wallet.balance_locked)
                 total_sistema += total_wallet
                 
+                # Filtrar tokens legítimos do admin
+                if wallet.wallet_address == 'ADMIN-MASTER-WALLET':
+                    # Admin wallet é sempre legítimo - não auditar
+                    relatorio['tokens_legitimos_ignorados'].append({
+                        'tipo': 'admin_inicial',
+                        'valor': total_wallet,
+                        'motivo': 'Tokens administrativos iniciais - sempre legítimos'
+                    })
+                    continue
+                
                 if wallet.wallet_type == WalletType.USER and total_wallet > 0:
                     user = User.query.get(wallet.owner_id)
                     if user:
+                        # Calcular saldo esperado baseado em transações
+                        saldo_calculado = WalletService._calculate_expected_balance(wallet.id)
+                        diferenca = total_wallet - saldo_calculado
+                        
+                        # Só reportar se diferença significativa (> 0.01 TC)
+                        if abs(diferenca) > 0.01:
+                            inconsistencias_reais.append({
+                                'user_id': user.id,
+                                'nome': user.nome,
+                                'saldo_armazenado': total_wallet,
+                                'saldo_calculado': saldo_calculado,
+                                'diferenca': diferenca,
+                                'pode_corrigir': abs(diferenca) <= 10.0  # Só corrigir até 10 TC
+                            })
+                        
                         relatorio['resumo'][f'user_{user.id}'] = {
                             'nome': user.nome,
                             'saldo': total_wallet,
@@ -739,8 +766,17 @@ class WalletService:
                             'bloqueado': float(wallet.balance_locked)
                         }
             
+            relatorio['inconsistencias'] = inconsistencias_reais
             relatorio['resumo']['total_sistema'] = total_sistema
             relatorio['resumo']['total_carteiras'] = len(wallets)
+            
+            if inconsistencias_reais:
+                relatorio['status'] = 'INCONSISTENCIAS_DETECTADAS'
+                relatorio['acoes_recomendadas'] = [
+                    'Analise cada inconsistência antes de corrigir',
+                    'Verifique histórico de transações dos usuários afetados',
+                    'Só corrija valores pequenos (até 10 TC) automaticamente'
+                ]
             
             return relatorio
             
@@ -751,8 +787,44 @@ class WalletService:
                 'inconsistencias': [f'Erro na auditoria: {str(e)}'],
                 'resumo': {},
                 'usuarios_com_problemas': [],
-                'acoes_recomendadas': []
+                'acoes_recomendadas': [],
+                'tokens_legitimos_ignorados': []
             }
+    
+    @staticmethod
+    def _calculate_expected_balance(wallet_id: int) -> float:
+        """
+        Calcula saldo esperado baseado no histórico de transações
+        
+        Args:
+            wallet_id: ID da carteira
+            
+        Returns:
+            float: Saldo esperado
+        """
+        try:
+            # Somar entradas
+            entradas = WalletTransaction.query.filter(
+                WalletTransaction.to_wallet_id == wallet_id,
+                WalletTransaction.status == 'confirmed',
+                WalletTransaction.transaction_type.in_(['transfer', 'purchase', 'service_payment', 'unlock'])
+            ).with_entities(WalletTransaction.amount).all()
+            
+            # Somar saídas
+            saidas = WalletTransaction.query.filter(
+                WalletTransaction.from_wallet_id == wallet_id,
+                WalletTransaction.status == 'confirmed',
+                WalletTransaction.transaction_type.in_(['transfer', 'service_payment', 'lock'])
+            ).with_entities(WalletTransaction.amount).all()
+            
+            total_entradas = sum([float(t.amount) for t in entradas])
+            total_saidas = sum([float(t.amount) for t in saidas])
+            
+            return total_entradas - total_saidas
+            
+        except Exception as e:
+            logging.error(f"Erro ao calcular saldo esperado: {e}")
+            return 0.0
     
     @staticmethod
     def has_sufficient_balance(user_id: int, amount: float) -> bool:

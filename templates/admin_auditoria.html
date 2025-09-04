@@ -118,36 +118,58 @@
                             </table>
                         </div>
 
-                        <!-- Área de Análise e Decisão -->
+                        <!-- Área de Análise e Decisão Seletiva -->
                         <div class="card border-warning mt-3">
                             <div class="card-header bg-warning text-dark">
-                                <h6 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>ANÁLISE NECESSÁRIA - Não execute correção sem análise prévia!</h6>
+                                <h6 class="mb-0"><i class="fas fa-user-check me-2"></i>CORREÇÃO SELETIVA - Escolha quais problemas corrigir</h6>
                             </div>
                             <div class="card-body">
                                 <div class="alert alert-info mb-3">
-                                    <h6><i class="fas fa-lightbulb me-2"></i>Passos Recomendados:</h6>
-                                    <ol class="mb-0">
-                                        <li>📋 <strong>Analise cada inconsistência</strong> na tabela acima</li>
-                                        <li>🔍 <strong>Investigue a causa</strong> dos saldos incorretos</li>
-                                        <li>📊 <strong>Verifique transações</strong> dos usuários afetados</li>
-                                        <li>✅ <strong>Só então autorize</strong> a correção se apropriado</li>
-                                    </ol>
+                                    <h6><i class="fas fa-lightbulb me-2"></i>Correção Inteligente:</h6>
+                                    <ul class="mb-0">
+                                        <li>✅ <strong>Tokens do admin filtrados</strong> - não aparecem como erros</li>
+                                        <li>🎯 <strong>Escolha individual</strong> - marque apenas as correções desejadas</li>
+                                        <li>📝 <strong>Log detalhado</strong> - todas as ações ficam registradas</li>
+                                        <li>🔒 <strong>Limite de segurança</strong> - máximo 10 TC por correção</li>
+                                    </ul>
                                 </div>
                                 
-                                <!-- Formulário de Rebalanceamento -->
-                                <form method="POST" action="{{ url_for('admin_rebalanceamento') }}" id="form-rebalanceamento">
-                                    <div class="row align-items-center">
-                                        <div class="col-md-8">
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" id="aprovar_rebalanceamento" name="aprovar_rebalanceamento" value="true" required>
-                                                <label class="form-check-label fw-bold text-danger" for="aprovar_rebalanceamento">
-                                                    ✓ Eu analisei as inconsistências e autorizo a correção automática de {{ relatorio_pdr.inconsistencias|length }} problemas
-                                                </label>
-                                            </div>
+                                <!-- Formulário de Correção Seletiva -->
+                                <form method="POST" action="{{ url_for('admin_correcao_seletiva') }}" id="form-correcao-seletiva">
+                                    {% for inconsistencia in relatorio_pdr.inconsistencias %}
+                                    {% if inconsistencia.pode_corrigir %}
+                                    <div class="form-check mb-2 p-2 border rounded">
+                                        <input class="form-check-input" type="checkbox" name="corrigir_usuario" value="{{ inconsistencia.user_id }}" id="user_{{ inconsistencia.user_id }}">
+                                        <label class="form-check-label d-flex justify-content-between w-100" for="user_{{ inconsistencia.user_id }}">
+                                            <span>
+                                                <strong>{{ inconsistencia.nome }}</strong> 
+                                                {% if inconsistencia.diferenca > 0 %}
+                                                    <span class="badge bg-success">+{{ "%.2f"|format(inconsistencia.diferenca) }} TC</span>
+                                                {% else %}
+                                                    <span class="badge bg-danger">{{ "%.2f"|format(inconsistencia.diferenca) }} TC</span>
+                                                {% endif %}
+                                            </span>
+                                            <small class="text-muted">
+                                                Esperado: {{ "%.2f"|format(inconsistencia.saldo_calculado) }} TC | 
+                                                Atual: {{ "%.2f"|format(inconsistencia.saldo_armazenado) }} TC
+                                            </small>
+                                        </label>
+                                    </div>
+                                    {% endif %}
+                                    {% endfor %}
+                                    
+                                    <div class="row mt-3">
+                                        <div class="col-md-6">
+                                            <button type="button" class="btn btn-outline-secondary" onclick="selecionarTodos()">
+                                                <i class="fas fa-check-square me-2"></i>Selecionar Todos
+                                            </button>
+                                            <button type="button" class="btn btn-outline-secondary ms-2" onclick="deselecionarTodos()">
+                                                <i class="fas fa-square me-2"></i>Limpar Seleção
+                                            </button>
                                         </div>
-                                        <div class="col-md-4 text-end">
-                                            <button type="submit" class="btn btn-danger btn-lg" onclick="return confirmarRebalanceamentoDetalhado()">
-                                                <i class="fas fa-tools me-2"></i>EXECUTAR CORREÇÃO
+                                        <div class="col-md-6 text-end">
+                                            <button type="submit" class="btn btn-success btn-lg" onclick="return confirmarCorrecaoSeletiva()">
+                                                <i class="fas fa-tools me-2"></i>CORRIGIR SELECIONADOS
                                             </button>
                                         </div>
                                     </div>
@@ -458,6 +480,42 @@ function confirmarRebalanceamentoDetalhado() {
         'ESTA AÇÃO NÃO PODE SER DESFEITA!\n\n' +
         'Você confirma que analisou os problemas e deseja prosseguir?'
     );
+}
+
+function selecionarTodos() {
+    const checkboxes = document.querySelectorAll('input[name="corrigir_usuario"]');
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = true;
+    });
+}
+
+function deselecionarTodos() {
+    const checkboxes = document.querySelectorAll('input[name="corrigir_usuario"]');
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = false;
+    });
+}
+
+function confirmarCorrecaoSeletiva() {
+    const checkboxes = document.querySelectorAll('input[name="corrigir_usuario"]:checked');
+    
+    if (checkboxes.length === 0) {
+        alert('Selecione pelo menos um usuário para correção.');
+        return false;
+    }
+    
+    const usuarios = Array.from(checkboxes).map(cb => {
+        const label = cb.nextElementSibling;
+        return label.querySelector('strong').textContent;
+    });
+    
+    const confirmacao = confirm(
+        `Confirma a correção de ${checkboxes.length} usuário(s)?\n\n` +
+        `Usuários selecionados:\n${usuarios.join('\n')}\n\n` +
+        `Esta ação será registrada no log do sistema.`
+    );
+    
+    return confirmacao;
 }
 </script>
 {% endblock %}

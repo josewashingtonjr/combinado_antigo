@@ -178,6 +178,15 @@ def login():
                     user.first_login_completed = True
                     db.session.commit()
                 
+                # VERIFICAR SE VEIO DE ACEITAÇÃO DE ORDEM
+                redirect_after_login = session.get('redirect_after_login')
+                if redirect_after_login:
+                    # Limpar o redirecionamento e definir papel como cliente
+                    session.pop('redirect_after_login', None)
+                    session['current_role'] = 'cliente'
+                    logging.info(f"LOGIN: Redirecionando usuário {user.id} para aceitação de ordem")
+                    return redirect(redirect_after_login)
+                
                 # PROCESSAR CONVITE SE VEIO DE LINK DE CONVITE
                 if codigo_convite:
                     convite = ConvitePrestador.query.filter_by(codigo_convite=codigo_convite).first()
@@ -3500,5 +3509,121 @@ def api_admin_stats():
     except Exception as e:
         logging.error(f"Error fetching admin stats: {e}")
         return jsonify({'error': 'Erro interno do servidor'}), 500
+
+@app.route('/admin/correcao_seletiva', methods=['POST'])
+@admin_required  
+def admin_correcao_seletiva():
+    """Aplica correções seletivas baseadas na escolha do usuário"""
+    
+    try:
+        # Obter usuários selecionados para correção
+        usuarios_selecionados = request.form.getlist('corrigir_usuario')
+        
+        if not usuarios_selecionados:
+            flash('Nenhum usuário selecionado para correção', 'warning')
+            return redirect(url_for('admin_auditoria'))
+        
+        from services.wallet_service import WalletService
+        from wallet_models import WalletTransaction, Wallet
+        from decimal import Decimal
+        import uuid
+        
+        # Re-executar auditoria para obter dados atuais
+        relatorio = WalletService.audit_system_balances()
+        
+        correcoes_aplicadas = []
+        erros = []
+        
+        for user_id_str in usuarios_selecionados:
+            user_id = int(user_id_str)
+            
+            # Encontrar a inconsistência para este usuário
+            inconsistencia = None
+            for inc in relatorio['inconsistencias']:
+                if inc['user_id'] == user_id:
+                    inconsistencia = inc
+                    break
+            
+            if not inconsistencia:
+                erros.append(f'Usuário ID {user_id} não encontrado na auditoria')
+                continue
+            
+            if not inconsistencia.get('pode_corrigir', False):
+                erros.append(f'Usuário {inconsistencia["nome"]} não pode ser corrigido automaticamente')
+                continue
+            
+            # Aplicar correção
+            diferenca = float(inconsistencia['diferenca'])
+            nome_usuario = inconsistencia['nome']
+            
+            try:
+                wallet = WalletService.get_user_wallet(user_id)
+                if not wallet:
+                    erros.append(f'Carteira não encontrada para {nome_usuario}')
+                    continue
+                
+                # Gerar código único para rastreabilidade
+                codigo_correcao = str(uuid.uuid4())[:8].upper()
+                
+                if diferenca > 0:
+                    # Usuário tem mais tokens do que deveria - debitar excesso
+                    wallet.balance_available -= Decimal(str(diferenca))
+                    descricao = f'CORREÇÃO SELETIVA #{codigo_correcao}: Débito de excesso - {nome_usuario}'
+                    tipo_transacao = 'correction_debit'
+                else:
+                    # Usuário tem menos tokens do que deveria - creditar faltante
+                    wallet.balance_available += Decimal(str(abs(diferenca)))
+                    descricao = f'CORREÇÃO SELETIVA #{codigo_correcao}: Crédito de faltante - {nome_usuario}'
+                    tipo_transacao = 'correction_credit'
+                
+                # Registrar transação de correção
+                transacao_correcao = WalletTransaction(
+                    from_wallet_id=wallet.id if diferenca > 0 else None,
+                    to_wallet_id=wallet.id if diferenca < 0 else None,
+                    amount=Decimal(str(abs(diferenca))),
+                    description=descricao,
+                    transaction_type=tipo_transacao,
+                    transaction_hash=f'CORRECTION-{codigo_correcao}'
+                )
+                transacao_correcao.confirm()
+                
+                db.session.add(transacao_correcao)
+                
+                correcoes_aplicadas.append({
+                    'usuario': nome_usuario,
+                    'valor': abs(diferenca),
+                    'tipo': 'Débito' if diferenca > 0 else 'Crédito',
+                    'codigo': codigo_correcao
+                })
+                
+                logging.info(f"CORREÇÃO SELETIVA aplicada: {descricao} - Valor: {abs(diferenca)} TC")
+                
+            except Exception as e:
+                erros.append(f'Erro ao corrigir {nome_usuario}: {str(e)}')
+                logging.error(f"Erro na correção seletiva para usuário {user_id}: {e}")
+                continue
+        
+        db.session.commit()
+        
+        # Preparar mensagem de resultado
+        if correcoes_aplicadas:
+            detalhes = []
+            for correcao in correcoes_aplicadas:
+                detalhes.append(f"• {correcao['usuario']}: {correcao['tipo']} de {correcao['valor']:.2f} TC (#{correcao['codigo']})")
+            
+            mensagem = f"Correções aplicadas com sucesso em {len(correcoes_aplicadas)} usuário(s):\n" + "\n".join(detalhes)
+            flash(mensagem, 'success')
+        
+        if erros:
+            mensagem_erro = "Erros encontrados:\n" + "\n".join(erros)
+            flash(mensagem_erro, 'error')
+        
+        return redirect(url_for('admin_auditoria'))
+        
+    except Exception as e:
+        db.session.rollback()
+        logging.error(f"Erro na correção seletiva: {e}")
+        flash('Erro ao processar correção seletiva', 'error')
+        return redirect(url_for('admin_auditoria'))
 
 
