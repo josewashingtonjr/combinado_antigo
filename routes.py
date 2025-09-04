@@ -2818,30 +2818,17 @@ def admin_criar_tokens():
             flash('❌ Sessão administrativa inválida. Faça login novamente.', 'error')
             return redirect(url_for('admin_login'))
         
-        # Buscar admin e sua carteira
-        admin_user = User.query.filter_by(email='admin@combinado.com').first()
-        if not admin_user:
-            flash('❌ Usuário admin não encontrado', 'error')
-            return redirect(url_for('admin_tokens'))
-            
-        admin_wallet = WalletService.get_user_wallet(admin_user.id)
+        # Buscar carteira admin diretamente
+        admin_wallet = WalletService.get_admin_wallet()
         if not admin_wallet:
-            # Criar carteira se não existir
-            from wallet_models import WalletType
-            admin_wallet = WalletService.create_wallet(
-                WalletType.ADMIN,
-                admin_user.id,
-                admin_user.cpf or '00000000000'
-            )
-            if not admin_wallet:
-                flash('❌ Erro ao criar carteira administrativa', 'error')
-                return redirect(url_for('admin_tokens'))
+            flash('❌ Carteira administrativa não encontrada', 'error')
+            return redirect(url_for('admin_tokens'))
         
-        # Emitir tokens usando mint_tokens
+        # Emitir tokens usando mint_tokens (usar ID da carteira admin)
         sucesso, mensagem = WalletService.mint_tokens(
-            admin_wallet=admin_wallet,
-            amount=quantidade,
-            description=descricao
+            admin_wallet.id,  # ID correto da carteira admin
+            quantidade,
+            descricao
         )
         
         if sucesso:
