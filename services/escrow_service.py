@@ -140,6 +140,7 @@ class EscrowService:
         try:
             from models import OrdemServico
             from typing import Tuple
+            from decimal import Decimal
             
             ordem = OrdemServico.query.get(ordem_id)
             if not ordem:
@@ -179,7 +180,6 @@ class EscrowService:
                     valor_principal = float(escrow.amount)
                     
                     # Desbloquear do cliente (converter para Decimal)
-                    from decimal import Decimal
                     valor_principal_decimal = Decimal(str(valor_principal))
                     
                     if cliente_wallet.balance_locked >= valor_principal_decimal:
@@ -227,8 +227,6 @@ class EscrowService:
             
             # CORREÇÃO DEFINITIVA: Após processar escrows, qualquer token residual deve ser liberado
             # pois a ordem foi finalizada com sucesso
-            
-            from decimal import Decimal
             
             # Liberar qualquer token residual do cliente desta ordem
             if cliente_wallet.balance_locked > 0:
