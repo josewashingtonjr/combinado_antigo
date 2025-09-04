@@ -42,14 +42,14 @@
   - **TREINAMENTO**: Revisar regras de negócio completas do sistema de papéis
 
 ### 🔨 **MESTRE DE OBRAS**
-**Pontuação Atual: 80/100** ⚠️ **STATUS: PRECISA MELHORAR**
+**Pontuação Atual: 55/100** 🚨 **STATUS: CRÍTICO - PRECISA MELHORAR**
 
 **✅ ACERTOS (+90):**
 - Implementação correta da solução de race condition (+40)
 - Checklist anti-vulnerabilidades bem executado (+25)
 - Auditoria completa do sistema existente (+25)
 
-**❌ ERROS (-20):**
+**❌ ERROS (-45):**
 - **ERRO MENOR**: Inicialmente não testou cenários de concorrência (-10)
   - **LIÇÃO APRENDIDA**: Sempre testar cenários edge antes de entregar
   - **AÇÃO CORRETIVA**: Incluir testes de stress em toda implementação
@@ -58,6 +58,12 @@
   - **LIÇÃO APRENDIDA**: Sempre validar dados essenciais na inicialização
   - **AÇÃO CORRETIVA**: ✅ Conta admin criada e carteira master vinculada
   - **TREINAMENTO**: Verificar checklist de inicialização completa
+- **ERRO CRÍTICO - VIOLAÇÃO REGRA #0**: Criou usuário comum para admin (PROIBIDO) (-25)
+  - **IMPACTO**: Quebrou segregação absoluta entre admin e usuários comuns
+  - **REGRA VIOLADA**: "Admin NÃO É e NUNCA SERÁ um usuário comum"
+  - **LIÇÃO APRENDIDA**: Sempre verificar REGRAS_DO_SISTEMA.md antes de implementar
+  - **AÇÃO CORRETIVA**: ✅ Usuário admin removido, mantida apenas tabela AdminUser
+  - **TREINAMENTO**: Revisar arquitetura de segregação obrigatória
 
 ---
 
