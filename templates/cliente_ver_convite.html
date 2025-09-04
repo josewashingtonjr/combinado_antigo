@@ -18,30 +18,71 @@
                     </h5>
                 </div>
                 <div class="card-body p-4">
-                    <div class="input-group input-group-lg mb-3">
-                        <input type="text" class="form-control" id="linkConvite" value="{{ link_convite }}" readonly>
-                        <button class="btn btn-primary" type="button" onclick="copyLinkFromInput(this)">
-                            <i class="fas fa-copy"></i> Copiar
-                        </button>
-                    </div>
-                    
-                    <div class="row text-center">
-                        <div class="col-md-4 mb-2">
-                            <a href="https://wa.me/?text={{ link_convite | urlencode }}" target="_blank" class="btn btn-success w-100">
-                                <i class="fab fa-whatsapp me-2"></i>WhatsApp
-                            </a>
+                    {% if convite.status in ['usado', 'recusado', 'expirado'] %}
+                        <!-- Convite já foi processado - mostrar informação -->
+                        <div class="alert alert-info border-0 mb-3">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>Convite {{ convite.get_status_display() }}</strong>
+                            {% if convite.status == 'usado' %}
+                                - Este convite já foi aceito e não pode mais ser compartilhado.
+                            {% elif convite.status == 'recusado' %}
+                                - Este convite foi recusado pelo prestador.
+                            {% else %}
+                                - Este convite expirou e não está mais válido.
+                            {% endif %}
                         </div>
-                        <div class="col-md-4 mb-2">
-                            <a href="mailto:?subject=Convite para Prestador de Serviço&body={{ link_convite }}" class="btn btn-primary w-100">
-                                <i class="fas fa-envelope me-2"></i>E-mail
-                            </a>
+                        
+                        <div class="input-group input-group-lg mb-3">
+                            <input type="text" class="form-control" id="linkConvite" value="{{ link_convite }}" readonly disabled>
+                            <button class="btn btn-secondary" type="button" disabled>
+                                <i class="fas fa-ban"></i> Indisponível
+                            </button>
                         </div>
-                        <div class="col-md-4 mb-2">
-                            <a href="sms:?body={{ link_convite }}" class="btn btn-info w-100">
-                                <i class="fas fa-sms me-2"></i>SMS
-                            </a>
+                        
+                        <div class="row text-center">
+                            <div class="col-md-4 mb-2">
+                                <button class="btn btn-outline-secondary w-100" disabled>
+                                    <i class="fab fa-whatsapp me-2"></i>WhatsApp
+                                </button>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <button class="btn btn-outline-secondary w-100" disabled>
+                                    <i class="fas fa-envelope me-2"></i>E-mail
+                                </button>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <button class="btn btn-outline-secondary w-100" disabled>
+                                    <i class="fas fa-sms me-2"></i>SMS
+                                </button>
+                            </div>
                         </div>
-                    </div>
+                    {% else %}
+                        <!-- Convite ainda ativo - mostrar botões funcionais -->
+                        <div class="input-group input-group-lg mb-3">
+                            <input type="text" class="form-control" id="linkConvite" value="{{ link_convite }}" readonly>
+                            <button class="btn btn-primary" type="button" onclick="copyLinkFromInput(this)">
+                                <i class="fas fa-copy"></i> Copiar
+                            </button>
+                        </div>
+                        
+                        <div class="row text-center">
+                            <div class="col-md-4 mb-2">
+                                <a href="https://wa.me/?text={{ link_convite | urlencode }}" target="_blank" class="btn btn-success w-100">
+                                    <i class="fab fa-whatsapp me-2"></i>WhatsApp
+                                </a>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <a href="mailto:?subject=Convite para Prestador de Serviço&body={{ link_convite }}" class="btn btn-primary w-100">
+                                    <i class="fas fa-envelope me-2"></i>E-mail
+                                </a>
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <a href="sms:?body={{ link_convite }}" class="btn btn-info w-100">
+                                    <i class="fas fa-sms me-2"></i>SMS
+                                </a>
+                            </div>
+                        </div>
+                    {% endif %}
                 </div>
             </div>
             
@@ -75,7 +116,15 @@
                             <div class="mb-3">
                                 <label class="form-label fw-bold">Status</label>
                                 <p class="mb-0">
-                                    <span class="badge bg-success">{{ convite.get_status_display() }}</span>
+                                    {% if convite.status == 'ativo' %}
+                                        <span class="badge bg-success">{{ convite.get_status_display() }}</span>
+                                    {% elif convite.status == 'usado' %}
+                                        <span class="badge bg-primary">{{ convite.get_status_display() }}</span>
+                                    {% elif convite.status == 'recusado' %}
+                                        <span class="badge bg-danger">{{ convite.get_status_display() }}</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ convite.get_status_display() }}</span>
+                                    {% endif %}
                                 </p>
                             </div>
                             <div class="mb-3">
