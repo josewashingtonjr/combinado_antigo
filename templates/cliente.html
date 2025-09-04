@@ -25,8 +25,8 @@
                     <small class="text-white-50 ms-2">{{ user.telefone if user.telefone else user.email }}</small>
                 </div>
                 <div class="d-flex gap-2 justify-content-md-end">
-                    <a href="{{ url_for('switch_role') }}" class="modern-action-btn" title="Alternar para Prestador">
-                        <i class="fas fa-exchange-alt"></i>Virar Prestador
+                    <a href="{{ url_for('prestador') }}" class="modern-action-btn" title="Alternar para Prestador">
+                        <i class="fas fa-exchange-alt"></i>Área Prestador
                     </a>
                     <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">
                         <i class="fas fa-sign-out-alt me-1"></i>Sair
@@ -282,11 +282,11 @@
                 <p class="mb-0 small text-muted">Ver todas as transações realizadas</p>
             </a>
             
-            <a href="{{ url_for('switch_role') }}" class="quick-action-item">
+            <a href="{{ url_for('prestador') }}" class="quick-action-item">
                 <div class="quick-action-icon">
                     <i class="fas fa-exchange-alt"></i>
                 </div>
-                <h6 class="mb-2">Virar Prestador</h6>
+                <h6 class="mb-2">Área Prestador</h6>
                 <p class="mb-0 small text-muted">Alternar para oferecer serviços</p>
             </a>
         </div>
