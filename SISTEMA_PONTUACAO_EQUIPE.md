@@ -97,6 +97,13 @@
 - ✅ Arquivos críticos identificados
 - ✅ Metas de sucesso estabelecidas
 
+### 🔄 **POLÍTICA DE PONTUAÇÃO JUSTA**
+- ✅ **RESET COMPLETO**: Nova equipe inicia com 100/100 pontos
+- ✅ **ZERO PENALIZAÇÕES**: Não serão penalizados por erros da equipe anterior
+- ✅ **RESPONSABILIDADE FUTURA**: Pontuação só será afetada por ações futuras
+- ✅ **LIÇÕES COMO PREVENÇÃO**: Erros passados servem apenas como aprendizado
+- ✅ **FRESH START**: Histórico limpo para demonstrar competência real
+
 ---
 
 ## 🎯 CRITÉRIOS DE PONTUAÇÃO

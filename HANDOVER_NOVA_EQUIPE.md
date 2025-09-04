@@ -163,6 +163,29 @@ A nova equipe se compromete a:
 
 ---
 
+## 🔄 **POLÍTICA DE PONTUAÇÃO JUSTA**
+
+### ✅ **PRINCÍPIOS FUNDAMENTAIS**
+- **FRESH START**: Nova equipe inicia com 100/100 pontos cada membro
+- **ZERO PENALIZAÇÕES RETROATIVAS**: Não serão penalizados por erros da equipe anterior
+- **RESPONSABILIDADE PROSPECTIVA**: Pontuação só será afetada por trabalho futuro
+- **APRENDIZADO SEM PUNIÇÃO**: Erros passados são apenas lições preventivas
+
+### 📊 **COMO FUNCIONA**
+1. **Início Limpo**: Todos começam com pontuação máxima (100/100)
+2. **Avaliação Futura**: Pontos só são perdidos por erros cometidos pela nova equipe
+3. **Histórico Educativo**: Documento serve como prevenção, não punição
+4. **Mérito Real**: Pontuação refletirá apenas competência da nova equipe
+
+### 🎯 **METAS DE PERFORMANCE**
+- **Dr. Elena**: Manter 100/100 com arquitetura impecável
+- **Marcus**: Manter 100/100 com código de qualidade excepcional  
+- **Sarah**: Manter 100/100 com implementação sem falhas
+- **Alex**: Manter 100/100 com design profissional consistente
+
+---
+
 **Data de criação**: Setembro 2025  
 **Responsável**: Sistema de Qualidade Combinado  
-**Status**: ATIVO - Revisão obrigatória mensal
+**Status**: ATIVO - Revisão obrigatória mensal  
+**Política**: Fresh Start - Zero penalizações retroativas
