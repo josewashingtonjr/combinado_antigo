@@ -657,7 +657,7 @@ def admin_login():
         username = request.form.get('username')
         password = request.form.get('password')
         
-        admin = AdminUser.query.filter_by(username=username).first()
+        admin = AdminUser.query.filter_by(email=username).first()
         if admin and admin.check_password(password):
             session['admin_id'] = admin.id
             flash('Login administrativo realizado com sucesso!', 'success')
@@ -859,6 +859,37 @@ def admin_logs_rebalanceamento():
         logger.error(f"Erro ao carregar logs: {e}")
         return render_template('admin_logs_rebalanceamento.html',
                              logs=[])
+
+@app.route('/prestador/excluir_convite_aceito/<int:convite_id>', methods=['POST'])
+@require_prestador
+def excluir_convite_aceito(convite_id):
+    """Prestador exclui/recusa convite aceito"""
+    try:
+        user = SessionManager.get_current_user()
+        convite = ConvitePrestador.query.get_or_404(convite_id)
+        
+        # Verificar se é o prestador correto
+        if convite.nome_prestador != user.nome:
+            flash('Acesso negado', 'error')
+            return redirect(url_for('prestador'))
+        
+        # Verificar se convite pode ser excluído
+        if convite.status not in ['ativo', 'aceito']:
+            flash('Convite não pode ser excluído neste status', 'error')
+            return redirect(url_for('prestador'))
+        
+        # Excluir convite
+        db.session.delete(convite)
+        db.session.commit()
+        
+        flash('Convite excluído com sucesso', 'success')
+        
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Erro ao excluir convite: {e}")
+        flash('Erro ao excluir convite', 'error')
+    
+    return redirect(url_for('prestador'))
 
 # Wallet routes
 @app.route('/wallet')
