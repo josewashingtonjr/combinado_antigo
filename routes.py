@@ -730,11 +730,80 @@ def admin_logout():
     flash('Logout administrativo realizado', 'success')
     return redirect(url_for('index'))
 
-# Import wallet routes
-try:
-    import wallet_routes
-except ImportError:
-    logger.warning("wallet_routes.py não encontrado")
+# Wallet routes
+@app.route('/wallet/buy_tokens', methods=['GET', 'POST'])
+@require_login
+def wallet_buy_tokens():
+    user = User.query.get(session['user_id'])
+    
+    if request.method == 'POST':
+        try:
+            amount_str = request.form.get('token_amount', '0')
+            # Remove formatação brasileira
+            amount_str = amount_str.replace('.', '').replace(',', '.')
+            amount = float(amount_str)
+            
+            if amount <= 0:
+                flash('Valor inválido', 'error')
+            else:
+                wallet_service = WalletService()
+                success, message = wallet_service.buy_tokens(user.id, amount)
+                
+                if success:
+                    flash(f'Compra de {amount:.2f} tokens realizada com sucesso!', 'success')
+                else:
+                    flash(f'Erro na compra: {message}', 'error')
+                    
+        except Exception as e:
+            logger.error(f"Erro ao comprar tokens: {e}")
+            flash('Erro ao processar compra', 'error')
+        
+        # Retornar para onde o usuário estava
+        return_to = request.form.get('return_to')
+        if return_to:
+            return redirect(return_to)
+        return redirect(url_for('cliente' if user.role == 'cliente' else 'prestador'))
+    
+    # GET - mostrar formulário
+    admin_wallet = Wallet.get_or_create(wallet_type='admin', owner_id='ADMIN-MASTER-WALLET')
+    return render_template('comprar_tokens.html', 
+                         user=user,
+                         admin_balance=admin_wallet.balance,
+                         return_to=request.args.get('return_to'))
+
+@app.route('/wallet/sell_tokens', methods=['GET', 'POST'])
+@require_login
+def wallet_sell_tokens():
+    user = User.query.get(session['user_id'])
+    
+    if request.method == 'POST':
+        try:
+            amount_str = request.form.get('token_amount', '0')
+            # Remove formatação brasileira
+            amount_str = amount_str.replace('.', '').replace(',', '.')
+            amount = float(amount_str)
+            
+            if amount <= 0:
+                flash('Valor inválido', 'error')
+            elif amount > user.get_saldo_tokens():
+                flash('Saldo insuficiente', 'error')
+            else:
+                wallet_service = WalletService()
+                success, message = wallet_service.sell_tokens(user.id, amount)
+                
+                if success:
+                    flash(f'Saque de {amount:.2f} tokens solicitado com sucesso!', 'success')
+                else:
+                    flash(f'Erro no saque: {message}', 'error')
+                    
+        except Exception as e:
+            logger.error(f"Erro ao vender tokens: {e}")
+            flash('Erro ao processar saque', 'error')
+        
+        return redirect(url_for('cliente' if user.role == 'cliente' else 'prestador'))
+    
+    # GET - mostrar formulário
+    return render_template('vender_tokens.html', user=user)
 
 # Error handlers
 @app.errorhandler(404)
