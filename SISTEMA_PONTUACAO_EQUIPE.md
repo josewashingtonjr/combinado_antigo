@@ -114,6 +114,7 @@
 - ✅ **UX RESTAURADA**: Sarah restaurou exibição do nome de usuário no header
 - ✅ **DESIGN APRIMORADO**: Alex criou estilos elegantes para info do usuário
 - ✅ **FLUXO CONVITE CORRIGIDO**: Elena implementou redirecionamento automático para prestador
+- ✅ **GERAÇÃO AUTOMÁTICA**: Elena restaurou criação automática de ordens via convites
 
 ---
 

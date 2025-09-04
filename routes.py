@@ -421,7 +421,7 @@ def register():
                 flash(f'Erro ao criar carteira digital: {wallet_msg}', 'error')
                 return render_template('register.html')
             
-            # Se cadastrou via convite, processar convite
+            # Se cadastrou via convite, processar convite e gerar ordem automaticamente
             if codigo_convite:
                 convite = ConvitePrestador.query.filter_by(codigo_convite=codigo_convite).first()
                 if convite and convite.is_valid():
@@ -430,7 +430,43 @@ def register():
                     convite.prestador_cadastrado_id = user.id
                     convite.used_at = datetime.now()
                     
-                    flash(f'Convite aceito! Para gerar a ordem de serviço solicitada por {convite.cliente.nome}, você precisa primeiro adquirir tokens suficientes.', 'info')
+                    # GERAR ORDEM AUTOMATICAMENTE se cliente especificou valor
+                    if convite.valor_estimado and convite.valor_estimado > 0:
+                        try:
+                            # Calcular tokens de garantia necessários
+                            taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
+                            if taxa_bloqueio_config and taxa_bloqueio_config.valor:
+                                taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
+                                tokens_garantia_necessarios = float(convite.valor_estimado) * taxa_bloqueio
+                            else:
+                                tokens_garantia_necessarios = float(convite.valor_estimado) * 0.15  # 15% padrão
+                            
+                            # Criar ordem automaticamente
+                            ordem = OrdemServico(
+                                prestador_id=user.id,
+                                cliente_id=convite.cliente_id,
+                                descricao=convite.servico_solicitado or "Serviço solicitado via convite",
+                                valor=convite.valor_estimado,
+                                data_agendada=convite.data_agendada,
+                                tokens_garantia=tokens_garantia_necessarios,
+                                status='criada'
+                            )
+                            
+                            # Gerar código único para a ordem
+                            ordem.generate_unique_code()
+                            db.session.add(ordem)
+                            db.session.flush()  # Para obter o ID da ordem
+                            
+                            # Associar ordem ao convite
+                            convite.ordem_gerada_id = ordem.id
+                            
+                            flash(f'Convite aceito e ordem criada automaticamente! Cliente: {convite.cliente.nome}. Você precisa de {tokens_garantia_necessarios:.2f} tokens para aceitar esta ordem.', 'success')
+                            
+                        except Exception as e:
+                            logging.error(f"Erro ao criar ordem automática do convite: {e}")
+                            flash(f'Convite aceito! Para gerar a ordem de serviço solicitada por {convite.cliente.nome}, acesse sua área do prestador.', 'info')
+                    else:
+                        flash(f'Convite aceito! O cliente {convite.cliente.nome} não especificou valor. Você pode definir o valor na área do prestador.', 'info')
             
             db.session.commit()
             
