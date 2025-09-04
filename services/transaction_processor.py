@@ -303,7 +303,7 @@ class TransactionProcessor:
                     # CORREÇÃO: Usar saldo REAL bloqueado, não o calculado
                     # Verificar quanto o prestador tem bloqueado na carteira
                     prestador_wallet = WalletService.get_user_wallet(prestador_id)
-                    garantia_real_bloqueada = prestador_wallet.balance_locked
+                    garantia_real_bloqueada = float(prestador_wallet.balance_locked)
                     
                     # Liberar o restante da garantia do prestador
                     tokens_restantes_garantia = garantia_real_bloqueada - penalidade_prestador
@@ -321,7 +321,7 @@ class TransactionProcessor:
                 else:
                     # Se ordem não está aceita, liberar toda a garantia sem penalidade
                     prestador_wallet = WalletService.get_user_wallet(prestador_id)
-                    garantia_total = prestador_wallet.balance_locked
+                    garantia_total = float(prestador_wallet.balance_locked)
                     if garantia_total > 0:
                         WalletService.release_tokens_guarantee(
                             prestador_wallet,
