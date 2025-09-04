@@ -405,8 +405,8 @@ def confirmar_ordem_convite(convite_id):
         data_execucao = convite.data_esperada or datetime.now()
     
     # Verificar saldo do prestador para garantia
-    config = Configuracao.get_config()
-    taxa_garantia = float(config.taxa_garantia) if config and config.taxa_garantia else 0.1
+    taxa_garantia_str = Configuracao.get_config('taxa_garantia', '0.1')
+    taxa_garantia = float(taxa_garantia_str)
     valor_garantia = valor_final * taxa_garantia
     
     saldo_prestador = user.get_saldo_tokens()
@@ -712,10 +712,9 @@ def admin_configuracoes():
         taxa_plataforma = request.form.get('taxa_plataforma')
         
         try:
-            config = Configuracao.get_config()
-            config.taxa_garantia = float(taxa_garantia) / 100
-            config.taxa_plataforma = float(taxa_plataforma) / 100
-            db.session.commit()
+            # Atualizar configurações individuais
+            Configuracao.set_config('taxa_garantia', str(float(taxa_garantia) / 100))
+            Configuracao.set_config('taxa_plataforma', str(float(taxa_plataforma) / 100))
             
             flash('Configurações atualizadas com sucesso!', 'success')
         except Exception as e:
@@ -723,7 +722,15 @@ def admin_configuracoes():
             logger.error(f"Erro ao atualizar configurações: {e}")
             flash('Erro ao atualizar configurações', 'error')
     
-    config = Configuracao.get_config()
+    # Buscar configurações principais
+    taxa_garantia = Configuracao.get_config('taxa_garantia', '0.1')
+    taxa_plataforma = Configuracao.get_config('taxa_plataforma', '0.05')
+    
+    config = {
+        'taxa_garantia': float(taxa_garantia) * 100,  # Converter para porcentagem para exibição
+        'taxa_plataforma': float(taxa_plataforma) * 100
+    }
+    
     return render_template('admin_configuracoes.html', config=config)
 
 @app.route('/admin/logout')
