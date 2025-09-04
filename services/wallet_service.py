@@ -625,7 +625,7 @@ class WalletService:
             return False, f"Erro interno: {str(e)}"
     
     @staticmethod
-    def lock_tokens(wallet: Wallet, amount: float, description: str = "") -> Tuple[bool, str]:
+    def lock_tokens(wallet: Wallet, amount: float, description: str = "", order_id: int = None) -> Tuple[bool, str]:
         """
         Bloqueia tokens em uma carteira (move de disponível para bloqueado)
         
@@ -633,6 +633,7 @@ class WalletService:
             wallet: Carteira do usuário
             amount: Quantidade a bloquear
             description: Descrição da operação
+            order_id: ID da ordem associada (opcional)
             
         Returns:
             Tupla (sucesso, mensagem)
@@ -650,7 +651,8 @@ class WalletService:
                 to_wallet_id=wallet.id,  # Mesma carteira
                 amount=amount,
                 description=description,
-                transaction_type='lock'
+                transaction_type='lock',
+                order_id=order_id  # Associar à ordem quando fornecido
             )
             
             # Atualizar saldos
@@ -672,7 +674,7 @@ class WalletService:
             return False, str(e)
     
     @staticmethod
-    def unlock_tokens(wallet: Wallet, amount: float, description: str = "") -> Tuple[bool, str]:
+    def unlock_tokens(wallet: Wallet, amount: float, description: str = "", order_id: int = None) -> Tuple[bool, str]:
         """
         Desbloqueia tokens em uma carteira (move de bloqueado para disponível)
         
@@ -680,6 +682,7 @@ class WalletService:
             wallet: Carteira do usuário
             amount: Quantidade a desbloquear
             description: Descrição da operação
+            order_id: ID da ordem associada (opcional)
             
         Returns:
             Tupla (sucesso, mensagem)
@@ -697,7 +700,8 @@ class WalletService:
                 to_wallet_id=wallet.id,  # Mesma carteira
                 amount=amount,
                 description=description,
-                transaction_type='unlock'
+                transaction_type='unlock',
+                order_id=order_id  # Associar à ordem quando fornecido
             )
             
             # Atualizar saldos
@@ -737,7 +741,7 @@ class WalletService:
             if not wallet:
                 return False, "Carteira não encontrada"
             
-            success, msg = WalletService.lock_tokens(wallet, amount, description or f"Garantia - OS #{order_id}")
+            success, msg = WalletService.lock_tokens(wallet, amount, description or f"Garantia - OS #{order_id}", order_id)
             
             if success:
                 logging.info(f"TokenService.block_tokens_guarantee: {amount} tokens bloqueados para usuário {user_id}. Saldo disponível: {wallet.balance_available}")
