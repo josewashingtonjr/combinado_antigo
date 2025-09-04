@@ -306,8 +306,40 @@ def register():
             flash('CPF deve ter 11 dígitos', 'error')
             return render_template('register.html')
         
-        # Basic CPF validation (check if all digits are the same)
-        if len(set(cpf_clean)) == 1:
+        # Validação completa de CPF com cálculo dos dígitos verificadores
+        def validate_cpf(cpf_num):
+            # Verifica se todos os dígitos são iguais
+            if len(set(cpf_num)) == 1:
+                return False
+            
+            # Calcula o primeiro dígito verificador
+            sum_digit = 0
+            for i in range(9):
+                sum_digit += int(cpf_num[i]) * (10 - i)
+            
+            digit1 = 11 - (sum_digit % 11)
+            if digit1 >= 10:
+                digit1 = 0
+                
+            if digit1 != int(cpf_num[9]):
+                return False
+            
+            # Calcula o segundo dígito verificador
+            sum_digit = 0
+            for i in range(10):
+                sum_digit += int(cpf_num[i]) * (11 - i)
+            
+            digit2 = 11 - (sum_digit % 11)
+            if digit2 >= 10:
+                digit2 = 0
+                
+            if digit2 != int(cpf_num[10]):
+                return False
+            
+            return True
+        
+        # Validar CPF com algoritmo completo
+        if not validate_cpf(cpf_clean):
             flash('CPF inválido', 'error')
             return render_template('register.html')
         
