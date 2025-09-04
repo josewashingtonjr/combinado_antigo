@@ -391,10 +391,17 @@ class TransactionProcessor:
             
             logging.info(f"TransactionProcessor.process_order_cancellation: Ordem {ordem_id} cancelada por {cancelled_by}")
             
+            # Calcular penalidade aplicada baseado no cenário
+            penalty_applied = 0
+            if cancelled_by == 'prestador':
+                penalty_applied = tax_calculation.penalty_fee
+            elif cancelled_by == 'cliente' and ordem.status == 'aceito':
+                penalty_applied = tax_calculation.penalty_fee
+            
             return TransactionResult(True, mensagem, {
                 'ordem_id': ordem.id,
                 'cancelled_by': cancelled_by,
-                'penalty_applied': tax_calculation.penalty_fee if cancelled_by == 'prestador' else 0
+                'penalty_applied': penalty_applied
             })
             
         except Exception as e:
