@@ -202,7 +202,7 @@ def login():
                                 valor=valor_ordem,
                                 data_agendada=data_agendada,
                                 plataforma_envio='manual',
-                                status='pendente',
+                                status='rascunho',  # PRÉ-ORDEM modificável pelo prestador
                                 link_id=str(uuid.uuid4())[:8].upper()
                             )
                             
@@ -213,7 +213,7 @@ def login():
                             db.session.commit()
                             
                             session['current_role'] = 'prestador'
-                            flash(f'Convite aceito automaticamente! Ordem #{ordem.id} criada para o cliente {convite.cliente.nome}.', 'success')
+                            flash(f'Convite aceito! Pré-ordem #{ordem.id} criada. Você pode modificar os detalhes antes de enviar ao cliente {convite.cliente.nome}.', 'success')
                             return redirect(url_for('prestador'))
                             
                         except Exception as e:
@@ -501,7 +501,7 @@ def register():
                             valor=valor_ordem,
                             data_agendada=data_agendada,
                             plataforma_envio='manual',  # Ordem gerada por convite
-                            status='pendente',  # Status padrão conforme modelo
+                            status='rascunho',  # PRÉ-ORDEM modificável pelo prestador
                             link_id=str(uuid.uuid4())[:8].upper()  # Gerar ID único
                         )
                         
@@ -514,9 +514,9 @@ def register():
                         
                         ordem_criada = True
                         if convite.valor_estimado and convite.valor_estimado > 0:
-                            flash(f'Convite aceito e ordem criada automaticamente! Cliente: {convite.cliente.nome}. Ordem #{ordem.id} criada com valor R$ {valor_ordem:.2f}.', 'success')
+                            flash(f'Convite aceito! Pré-ordem #{ordem.id} criada para cliente {convite.cliente.nome}. Você pode modificar os detalhes antes de enviar (valor atual: R$ {valor_ordem:.2f}).', 'success')
                         else:
-                            flash(f'Convite aceito e ordem criada! Cliente: {convite.cliente.nome}. Ordem #{ordem.id} criada - você pode editar o valor conforme necessário.', 'success')
+                            flash(f'Convite aceito! Pré-ordem #{ordem.id} criada para cliente {convite.cliente.nome}. Defina o valor e modifique conforme necessário antes de enviar.', 'success')
                         
                     except Exception as e:
                         logging.error(f"Erro ao criar ordem automática do convite: {e}")
@@ -671,7 +671,9 @@ def prestador():
     user = SessionManager.get_current_user()
     user_id = user.id
     
-    orders = OrdemServico.query.filter_by(prestador_id=user_id).order_by(OrdemServico.created_at.desc()).all()
+    # Separar pré-ordens (rascunho) das ordens enviadas
+    pre_ordens = OrdemServico.query.filter_by(prestador_id=user_id, status='rascunho').order_by(OrdemServico.created_at.desc()).all()
+    orders = OrdemServico.query.filter_by(prestador_id=user_id).filter(OrdemServico.status != 'rascunho').order_by(OrdemServico.created_at.desc()).all()
     
     # Get accepted invitations that haven't generated orders yet
     convites_aceitos = ConvitePrestador.query.filter_by(
@@ -709,9 +711,44 @@ def prestador():
             (WalletTransaction.to_wallet_id == wallet.id)
         ).order_by(WalletTransaction.created_at.desc()).limit(20).all()
     
-    return render_template('prestador.html', orders=orders, user=user, financial_data=financial_data, 
+    return render_template('prestador.html', orders=orders, pre_ordens=pre_ordens, user=user, financial_data=financial_data, 
                          saldo_tokens=saldo_tokens, saldo_garantia=saldo_garantia, total_tokens=total_tokens,
                          token_transactions=token_transactions, convites_aceitos=convites_aceitos)
+
+@app.route('/enviar_ordem_cliente/<int:ordem_id>', methods=['POST'])
+@require_prestador
+def enviar_ordem_cliente(ordem_id):
+    """Prestador finaliza pré-ordem e envia ao cliente"""
+    user = SessionManager.get_current_user()
+    
+    # Verificar se ordem existe e é do prestador
+    ordem = OrdemServico.query.filter_by(
+        id=ordem_id,
+        prestador_id=user.id,
+        status='rascunho'
+    ).first()
+    
+    if not ordem:
+        flash('Pré-ordem não encontrada ou já foi enviada', 'error')
+        return redirect(url_for('prestador'))
+    
+    try:
+        # Mudar status de rascunho para pendente (aguardando cliente)
+        ordem.status = 'pendente'
+        db.session.commit()
+        
+        # TODO: Aqui seria ideal enviar notificação ao cliente (WhatsApp, email, etc)
+        
+        cliente = ordem.cliente
+        flash(f'Ordem #{ordem.id} enviada para o cliente {cliente.nome}! Aguardando aceitação.', 'success')
+        
+        return redirect(url_for('prestador'))
+        
+    except Exception as e:
+        logging.error(f"Erro ao enviar ordem ao cliente: {e}")
+        db.session.rollback()
+        flash('Erro ao enviar ordem ao cliente', 'error')
+        return redirect(url_for('prestador'))
 
 @app.route('/gerar_ordem_convite/<int:convite_id>', methods=['POST'])
 @require_prestador

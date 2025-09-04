@@ -443,6 +443,67 @@
         {% endif %}
     {% endfor %}
 
+    <!-- Pré-Ordens (Rascunhos) Section -->
+    {% if pre_ordens %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm border-info">
+                <div class="card-header bg-info bg-opacity-10">
+                    <h5 class="card-title mb-0 text-info">
+                        <i class="fas fa-edit me-2"></i>Pré-Ordens em Rascunho
+                        <span class="badge bg-info ms-2">{{ pre_ordens|length }}</span>
+                    </h5>
+                    <small class="text-muted">Ordens criadas a partir de convites. Você pode modificar antes de enviar ao cliente.</small>
+                </div>
+                <div class="card-body">
+                    {% for ordem in pre_ordens %}
+                    <div class="card mb-3 border-info">
+                        <div class="card-body">
+                            <div class="row align-items-center">
+                                <div class="col-md-8">
+                                    <h6 class="mb-1">
+                                        <span class="text-info">#{{ ordem.id }}</span> - {{ ordem.descricao }}
+                                    </h6>
+                                    <p class="text-muted mb-2">
+                                        <i class="fas fa-user me-1"></i>Cliente: {{ ordem.cliente.nome }}<br>
+                                        <i class="fas fa-dollar-sign me-1"></i>Valor atual: R$ {{ "%.2f"|format(ordem.valor) }}<br>
+                                        <i class="fas fa-calendar me-1"></i>Agendado para: {{ ordem.data_agendada.strftime('%d/%m/%Y às %H:%M') }}
+                                    </p>
+                                    <small class="text-muted">
+                                        <i class="fas fa-clock me-1"></i>
+                                        Criado em {{ ordem.created_at.strftime('%d/%m/%Y %H:%M') }}
+                                    </small>
+                                </div>
+                                <div class="col-md-4 text-end">
+                                    <div class="d-flex flex-column gap-2">
+                                        <a href="{{ url_for('editar_os', id=ordem.id) }}" class="btn btn-warning btn-sm">
+                                            <i class="fas fa-edit me-1"></i>Modificar Detalhes
+                                        </a>
+                                        <form method="POST" action="{{ url_for('enviar_ordem_cliente', ordem_id=ordem.id) }}" style="display: inline;">
+                                            <button type="submit" class="btn btn-success btn-sm w-100" 
+                                                    onclick="return confirm('Enviar ordem para o cliente {{ ordem.cliente.nome }}? Após enviar, não será mais possível modificar.')">
+                                                <i class="fas fa-paper-plane me-1"></i>Enviar ao Cliente
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="{{ url_for('excluir_os') }}" style="display: inline;" 
+                                              onsubmit="return confirm('Tem certeza que deseja excluir esta pré-ordem?')">
+                                            <input type="hidden" name="ordem_id" value="{{ ordem.id }}">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                                                <i class="fas fa-trash me-1"></i>Excluir
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Orders List -->
     <div class="row">
         <div class="col-12">
