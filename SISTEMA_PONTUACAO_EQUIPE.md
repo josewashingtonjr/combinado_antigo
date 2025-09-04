@@ -121,6 +121,8 @@
 - ✅ **ORDEM DE OPERAÇÕES**: Elena corrigiu sequência commit ANTES de criar ordem
 - ✅ **CENÁRIO LOGIN**: Elena implementou processamento de convites via login (usuário existente)
 - ✅ **FLUXO COMPLETO**: Sistema agora funciona para registro E login com convites
+- ✅ **BUG FRONTEND CRÍTICO**: Marcus identificou que template não enviava parâmetro convite
+- ✅ **TEMPLATE CORRIGIDO**: Sarah adicionou campo hidden e visual feedback no login
 
 ---
 

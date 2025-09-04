@@ -15,7 +15,19 @@
                 </div>
                 
                 <div class="card-body p-4">
+                    {% if codigo_convite %}
+                    <div class="alert alert-info">
+                        <i class="fas fa-gift me-2"></i>
+                        <strong>Convite de Prestador</strong><br>
+                        Após fazer login, você será automaticamente associado ao convite e uma ordem de serviço será criada.
+                    </div>
+                    {% endif %}
+                    
                     <form method="POST">
+                        {% if codigo_convite %}
+                        <input type="hidden" name="convite" value="{{ codigo_convite }}">
+                        {% endif %}
+                        
                         <div class="mb-3">
                             <label for="email" class="form-label">
                                 <i class="fas fa-envelope me-2"></i>Email

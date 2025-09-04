@@ -156,6 +156,8 @@ def login():
     if request.method == 'POST':
         email = request.form.get('email')
         password = request.form.get('password')
+        # Verificar se convite veio via POST (prioritário) ou GET
+        codigo_convite = request.form.get('convite') or request.args.get('convite')
         
         # Try regular user login first
         user = User.query.filter_by(email=email, active=True).first()
