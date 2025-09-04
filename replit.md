@@ -62,34 +62,6 @@ Authentication uses Flask sessions with Werkzeug for password hashing. Separate 
 
 # Recent Changes
 
-## Setembro 2025 - Versão 1.9 (Recuperação Total do Sistema)
-- **RECUPERAÇÃO 100% BEM-SUCEDIDA**: Sistema completamente restaurado após problemas de templates
-- **CORREÇÃO DE TEMPLATES**: Ajustadas referências incorretas em admin_wallets, admin_configuracoes e admin_users
-- **VARIÁVEIS CORRIGIDAS**: Resolvidos problemas de variáveis `stats`, `configs` e dashboard indefinidas
-- **ROTAS FUNCIONAIS**: Todas as 14 funcionalidades principais testadas e operacionais
-- **VALIDAÇÃO COMPLETA**: Homepage, Login, Admin completo, Cliente, Prestador, Carteiras - tudo funcionando
-- **SEGURANÇA MANTIDA**: Sistema de autenticação e proteção de rotas totalmente operacional
-- **BANCO CONECTADO**: Database tables criadas e sistema de dados íntegro
-- **RESULTADO FINAL**: 14/14 funcionalidades funcionando (100% de sucesso)
-
-## Setembro 2025 - Versão 1.8 (Restauração Completa do Sistema)
-- **CORRUPÇÃO CRÍTICA DETECTADA**: Arquivo routes.py foi corrompido perdendo múltiplas rotas essenciais
-- **DIAGNÓSTICO SISTEMÁTICO**: Análise de templates revelou 15+ rotas inexistentes causando erros 500
-- **RESTAURAÇÃO COMPLETA EXECUTADA**: Reconstrução total do routes.py consultando toda estrutura do projeto
-- **ROTAS CRÍTICAS RESTAURADAS**: 
-  * Wallet: `wallet_view`, `wallet_buy_tokens`, `wallet_sell_tokens`
-  * Cliente: `cliente_criar_convite`, `cliente_listar_convites`, `cliente_ver_convite`
-  * Ordens: `editar_os`, `excluir_os`, `cancelar_ordem`, `recusar_os`, `contestar_servico`
-  * Admin: `admin_tokens`, `admin_auditoria`, `admin_disputas`, `admin_wallets`, `admin_logs_rebalanceamento`
-  * Geral: `visualizar_os`, `delete_prestador_account`
-- **PROCEDIMENTO DE RECUPERAÇÃO DOCUMENTADO**:
-  1. Identificar rotas faltantes via análise de templates (`grep url_for templates/`)
-  2. Consultar estrutura completa do projeto para entender arquitetura
-  3. Reconstruir rotas baseado em funcionalidades existentes
-  4. Testar sistematicamente todas as páginas principais
-- **SISTEMA 100% RESTAURADO**: Todas as 7 páginas principais funcionando perfeitamente
-- **INTEGRIDADE VALIDADA**: Cliente, Prestador, Admin e sistema de convites operacionais
-
 ## Setembro 2025 - Versão 1.7 (Correção Crítica de Race Condition)
 - **VULNERABILIDADE CRÍTICA DETECTADA**: Compra simultânea de tokens criava tokens fantasma
 - **TESTE DE CONCORRÊNCIA CRIADO**: test_race_condition.py prova a vulnerabilidade

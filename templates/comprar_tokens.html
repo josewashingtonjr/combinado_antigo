@@ -32,7 +32,7 @@
                 </div>
                 
                 <div class="card-body p-4">
-                    <form method="post" action="{{ url_for('wallet_buy_tokens') }}">
+                    <form method="post" action="{{ url_for('buy_tokens') }}">
                         <!-- Hidden fields for redirect -->
                         <input type="hidden" name="return_to" value="{{ return_to or '' }}">
                         <input type="hidden" name="link_id" value="{{ link_id or '' }}">

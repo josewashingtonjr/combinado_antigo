@@ -49,7 +49,7 @@
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <div class="card role-card h-100 border-0 shadow-sm">
-                                <a href="{{ url_for('prestador') }}" class="text-decoration-none">
+                                <a href="{{ url_for('switch_role', role='prestador') }}" class="text-decoration-none">
                                     <div class="card-body text-center p-4">
                                         <div class="mb-3 role-icon">
                                             <i class="fas fa-tools text-success" style="font-size: 4rem;"></i>
@@ -66,7 +66,7 @@
                         
                         <div class="col-md-6 mb-3">
                             <div class="card role-card h-100 border-0 shadow-sm">
-                                <a href="{{ url_for('cliente') }}" class="text-decoration-none">
+                                <a href="{{ url_for('switch_role', role='cliente') }}" class="text-decoration-none">
                                     <div class="card-body text-center p-4">
                                         <div class="mb-3 role-icon">
                                             <i class="fas fa-shopping-cart text-info" style="font-size: 4rem;"></i>

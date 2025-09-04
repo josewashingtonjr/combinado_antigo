@@ -106,11 +106,11 @@
                                 <hr class="dropdown-divider">
                                 <h6 class="dropdown-header">Alternar Papel</h6>
                                 {% if session.current_role == 'prestador' %}
-                                    <a class="dropdown-item" href="{{ url_for('cliente') }}">
+                                    <a class="dropdown-item" href="{{ url_for('switch_role', role='cliente') }}">
                                         <i class="fas fa-shopping-cart me-2 text-info"></i>Modo Cliente
                                     </a>
                                 {% else %}
-                                    <a class="dropdown-item" href="{{ url_for('prestador') }}">
+                                    <a class="dropdown-item" href="{{ url_for('switch_role', role='prestador') }}">
                                         <i class="fas fa-tools me-2 text-success"></i>Modo Prestador
                                     </a>
                                 {% endif %}
