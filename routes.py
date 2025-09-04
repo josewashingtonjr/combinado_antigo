@@ -696,16 +696,26 @@ def prestador():
     total_faturamento = sum([float(o.valor) for o in orders if o.status == 'finalizado'])
     total_taxas_pagas = sum([float(o.taxa_paga or 0) for o in orders if o.status == 'finalizado'])
     
-    # Adicionar penalidades de cancelamento pagas por este prestador
+    # Adicionar penalidades pagas por este prestador (cancelamento + contestação)
     from wallet_models import WalletTransaction
     prestador_wallet = WalletService.get_user_wallet(user_id)
     if prestador_wallet:
-        penalidades_pagas = db.session.query(db.func.sum(WalletTransaction.amount)).filter(
+        # Penalidades de cancelamento
+        penalidades_cancelamento = db.session.query(db.func.sum(WalletTransaction.amount)).filter(
             WalletTransaction.from_wallet_id == prestador_wallet.id,
             WalletTransaction.description.like('%Penalidade por cancelamento%'),
             WalletTransaction.transaction_type == 'transfer_from_guarantee'
         ).scalar() or 0
-        total_taxas_pagas += float(penalidades_pagas)
+        
+        # Penalidades de contestação perdida
+        penalidades_contestacao = db.session.query(db.func.sum(WalletTransaction.amount)).filter(
+            WalletTransaction.from_wallet_id == prestador_wallet.id,
+            WalletTransaction.description.like('%Penalidade por contestação%'),
+            WalletTransaction.transaction_type == 'transfer_from_guarantee'
+        ).scalar() or 0
+        
+        total_penalidades = float(penalidades_cancelamento) + float(penalidades_contestacao)
+        total_taxas_pagas += total_penalidades
     
     total_recebido = sum([float(o.valor_recebido or 0) for o in orders if o.status == 'finalizado'])
     

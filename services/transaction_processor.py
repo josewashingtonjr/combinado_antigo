@@ -102,6 +102,17 @@ class TransactionProcessor:
             garantia_necessaria = tax_calculation.guarantee_amount
             logging.info(f"TransactionProcessor.process_order_acceptance: Prestador {ordem.prestador_id} tem {garantia_necessaria:.2f} tokens em garantia para ordem {ordem.id}")
             
+            # CRIAR ESCROWS para segregação de fundos
+            from services.escrow_service import EscrowService
+            
+            escrow_success, escrow_msg = EscrowService.create_escrow_for_order(ordem.id)
+            if not escrow_success:
+                # Se falhou a criação de escrows, reverter bloqueios
+                db.session.rollback()
+                return TransactionResult(False, f"Erro ao criar escrows: {escrow_msg}")
+            
+            logging.info(f"Escrows criados com sucesso para ordem {ordem.id}")
+            
             # Atualizar ordem
             ordem.status = 'aceito'
             ordem.cliente_id = cliente_id
@@ -505,9 +516,8 @@ class TransactionProcessor:
             escrows = EscrowWallet.query.filter_by(ordem_id=ordem_id).all()
             
             if not escrows:
-                logging.warning(f"Nenhuma carteira de escrow encontrada para ordem {ordem_id} - usando sistema wallet_transactions")
-                # Fallback: usar sistema de wallet_transactions para ordens sem escrow
-                return cls._resolve_contestation_wallet_system(ordem_id, decisao, admin_id, motivo)
+                logging.error(f"ERRO CRÍTICO: Nenhuma carteira de escrow encontrada para ordem {ordem_id}")
+                return TransactionResult(False, f"Escrows não encontrados. Ordem {ordem_id} não foi processada corretamente na aceitação.")
             
             # Mapear escrows por tipo
             escrow_map = {escrow.escrow_type: escrow for escrow in escrows}
@@ -617,87 +627,6 @@ class TransactionProcessor:
             logging.error(f"TransactionProcessor.process_contestation_resolution error: {e}")
             return TransactionResult(False, f"Erro interno: {str(e)}")
     
-    @staticmethod
-    def _resolve_contestation_wallet_system(ordem_id: int, decisao: str, admin_id: int, motivo: str) -> TransactionResult:
-        """
-        Resolve contestação usando sistema de wallet_transactions (fallback quando não há escrows)
-        """
-        try:
-            from models import OrdemServico, Configuracao
-            from services.wallet_service import WalletService
-            
-            ordem = OrdemServico.query.get(ordem_id)
-            if not ordem:
-                return TransactionResult(False, "Ordem não encontrada")
-            
-            valor_servico = float(ordem.valor)
-            cliente_id = ordem.cliente_id
-            prestador_id = ordem.prestador_id
-            
-            cliente_wallet = WalletService.get_user_wallet(cliente_id)
-            prestador_wallet = WalletService.get_user_wallet(prestador_id)
-            admin_wallet = WalletService.get_admin_wallet()
-            
-            if decisao == 'cliente':
-                # Cliente ganha contestação
-                
-                # 1. Devolver todo o pagamento para o cliente (valor + taxa contestação)
-                taxa_contestacao_config = Configuracao.query.filter_by(chave='taxa_contestacao').first()
-                taxa_contestacao = float(taxa_contestacao_config.valor) / 100 if taxa_contestacao_config else 0.15
-                valor_taxa_contestacao = valor_servico * taxa_contestacao
-                total_devolver_cliente = valor_servico + valor_taxa_contestacao
-                
-                sucesso_cliente, msg_cliente = WalletService.release_tokens_guarantee(
-                    cliente_wallet,
-                    total_devolver_cliente,
-                    f'Devolução total por ganhar contestação - OS #{ordem_id}',
-                    ordem_id
-                )
-                
-                if sucesso_cliente:
-                    logging.info(f"Tokens {total_devolver_cliente} devolvidos para cliente {cliente_id} - ordem contestada ganha")
-                
-                # 2. Confiscar garantia do prestador como penalidade
-                taxa_bloqueio_config = Configuracao.query.filter_by(chave='taxa_bloqueio_garantia').first()
-                if taxa_bloqueio_config and taxa_bloqueio_config.valor:
-                    taxa_bloqueio = float(taxa_bloqueio_config.valor) / 100
-                    penalidade_prestador = valor_servico * taxa_bloqueio
-                else:
-                    penalidade_prestador = valor_servico * 0.15  # 15% fallback
-                
-                sucesso_penalidade, msg_penalidade = WalletService.transfer_tokens_from_guarantee(
-                    prestador_id,
-                    admin_wallet.owner_id,
-                    penalidade_prestador,
-                    f'Penalidade por contestação perdida - OS #{ordem_id}'
-                )
-                
-                if sucesso_penalidade:
-                    logging.info(f"Penalidade de {penalidade_prestador} tokens aplicada ao prestador")
-                
-                resultado_msg = f"Contestação resolvida a favor do CLIENTE. Prestador penalizado com {penalidade_prestador:.2f} TC."
-                
-            else:  # prestador ganha
-                # Prestador ganha contestação - implementar se necessário
-                resultado_msg = f"Contestação resolvida a favor do PRESTADOR."
-            
-            # Atualizar ordem
-            ordem.status = 'resolvido'
-            ordem.data_resolucao = datetime.now()
-            db.session.commit()
-            
-            logging.info(f"TransactionProcessor: Contestação da ordem {ordem_id} resolvida a favor de {decisao}")
-            
-            return TransactionResult(True, resultado_msg, {
-                'ordem_id': ordem.id,
-                'decisao': decisao,
-                'resolved_at': datetime.now()
-            })
-            
-        except Exception as e:
-            db.session.rollback()
-            logging.error(f"Erro ao resolver contestação (wallet system): {e}")
-            return TransactionResult(False, f"Erro interno: {str(e)}")
     
     @staticmethod
     def process_token_sale(user_id: int, amount: float, admin_id: int = None) -> TransactionResult:
