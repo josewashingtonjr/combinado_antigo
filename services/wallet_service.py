@@ -868,14 +868,15 @@ class WalletService:
             if not cliente_wallet or not prestador_wallet or not admin_wallet:
                 return False, "Uma das carteiras não foi encontrada"
             
-            # Calcular valores
-            valor_prestador = valor_servico * 0.95  # 95%
-            taxa_admin = valor_servico * 0.05       # 5%
-            taxa_contestacao = valor_servico * 0.15  # 15% - será liberada para cliente
+            # Calcular valores (converter para Decimal)
+            valor_servico_decimal = Decimal(str(valor_servico))
+            valor_prestador = valor_servico_decimal * Decimal('0.95')  # 95%
+            taxa_admin = valor_servico_decimal * Decimal('0.05')       # 5%
+            taxa_contestacao = valor_servico_decimal * Decimal('0.15')  # 15% - será liberada para cliente
             
             # Verificar se cliente tem saldo bloqueado suficiente
             total_necessario = valor_prestador + taxa_admin + taxa_contestacao
-            if cliente_wallet.balance_locked < total_necessario:
+            if Decimal(str(cliente_wallet.balance_locked)) < total_necessario:
                 return False, f"Saldo bloqueado insuficiente. Necessário: {total_necessario:.2f}, Disponível: {cliente_wallet.balance_locked:.2f}"
             
             # Executar distribuição atomicamente (sem nested transaction)

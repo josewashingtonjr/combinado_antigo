@@ -69,7 +69,7 @@
 - Checklist anti-vulnerabilidades bem executado (+25)
 - Auditoria completa do sistema existente (+25)
 
-**❌ ERROS (-100):**
+**❌ ERROS (-115):**
 - **ERRO MENOR**: Inicialmente não testou cenários de concorrência (-10)
   - **LIÇÃO APRENDIDA**: Sempre testar cenários edge antes de entregar
   - **AÇÃO CORRETIVA**: Incluir testes de stress em toda implementação
@@ -103,6 +103,13 @@
   - **LIÇÃO APRENDIDA**: NUNCA usar transações aninhadas sem verificar contexto
   - **AÇÃO CORRETIVA**: ✅ Removido nested transaction, usando commit direto
   - **TREINAMENTO**: Estudar gerenciamento de transações SQLAlchemy ANTES de tocar em código financeiro
+- **ERRO CRÍTICO - TIPOS DE DADOS**: Misturou Decimal e float em operações financeiras (-15)
+  - **IMPACTO**: Sistema falha ao processar qualquer pagamento
+  - **CÓDIGO PROBLEMÁTICO**: `balance_locked -= valor_prestador` (Decimal -= float)
+  - **ERRO CONCEITUAL**: Não entende tipos de dados para operações financeiras
+  - **LIÇÃO APRENDIDA**: SEMPRE usar Decimal em operações monetárias, NUNCA misturar tipos
+  - **AÇÃO CORRETIVA**: ✅ Convertido todos os valores para Decimal consistentemente
+  - **TREINAMENTO**: Estudar tipos de dados Python para operações financeiras
 
 ---
 
