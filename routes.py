@@ -843,13 +843,13 @@ def admin_wallets():
         total_wallets = len(wallets)
         total_balance = sum(w.balance_available + w.balance_locked for w in wallets)
         
-        return render_template('admin_wallets.html',
+        return render_template('admin/wallets_dashboard.html',
                              wallets=wallets,
                              total_wallets=total_wallets,
                              total_balance=total_balance)
     except Exception as e:
         logger.error(f"Erro ao carregar carteiras: {e}")
-        return render_template('admin_wallets.html',
+        return render_template('admin/wallets_dashboard.html',
                              wallets=[],
                              total_wallets=0,
                              total_balance=0)
