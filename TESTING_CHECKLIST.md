@@ -183,6 +183,7 @@
 - [ ] CSRF tokens funcionam
 - [ ] File upload seguro
 - [ ] Rate limiting ativo
+- [ ] **Campos NULL verificados antes de usar métodos (ex: .strftime())**
 
 ### Autenticação
 - [ ] Senhas hasheadas

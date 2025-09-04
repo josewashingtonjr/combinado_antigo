@@ -54,8 +54,8 @@
                             <p><strong>CPF Hash:</strong></p>
                             <small class="text-muted d-block mb-3">{{ wallet.owner_cpf_hash if wallet.owner_cpf_hash else 'N/A' }}</small>
                             
-                            <p><strong>Criada em:</strong> {{ wallet.created_at.strftime('%d/%m/%Y %H:%M:%S') }}</p>
-                            <p><strong>Última atualização:</strong> {{ wallet.updated_at.strftime('%d/%m/%Y %H:%M:%S') }}</p>
+                            <p><strong>Criada em:</strong> {% if wallet.created_at %}{{ wallet.created_at.strftime('%d/%m/%Y %H:%M:%S') }}{% else %}N/A{% endif %}</p>
+                            <p><strong>Última atualização:</strong> {% if wallet.updated_at %}{{ wallet.updated_at.strftime('%d/%m/%Y %H:%M:%S') }}{% else %}N/A{% endif %}</p>
                         </div>
                     </div>
                 </div>
@@ -173,7 +173,7 @@
                                 {% for tx in transactions %}
                                 <tr>
                                     <td>
-                                        <small>{{ tx.created_at.strftime('%d/%m/%Y %H:%M:%S') }}</small>
+                                        <small>{% if tx.created_at %}{{ tx.created_at.strftime('%d/%m/%Y %H:%M:%S') }}{% else %}N/A{% endif %}</small>
                                     </td>
                                     <td>
                                         {% if tx.transaction_type == 'credit' %}

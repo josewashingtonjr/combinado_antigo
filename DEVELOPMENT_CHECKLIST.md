@@ -44,6 +44,7 @@
 - [ ] Transações atômicas (commit/rollback)
 - [ ] Validações de foreign keys
 - [ ] Índices para queries frequentes
+- [ ] **SEMPRE verificar se campos podem ser NULL antes de usar métodos como .strftime()**
 
 ### 3. Padrões de Frontend
 - [ ] HTML5 semântico

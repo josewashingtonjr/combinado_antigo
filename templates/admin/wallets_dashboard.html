@@ -138,7 +138,11 @@
                                         {{ "{:,.2f}".format(wallet.get_total_balance()) }} TC
                                     </td>
                                     <td>
-                                        {{ wallet.created_at.strftime('%d/%m/%Y %H:%M') }}
+                                        {% if wallet.created_at %}
+                                            {{ wallet.created_at.strftime('%d/%m/%Y %H:%M') }}
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
                                     </td>
                                     <td>
                                         <button class="btn btn-sm btn-outline-primary" 
