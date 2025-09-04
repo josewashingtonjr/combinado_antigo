@@ -46,6 +46,38 @@ Este documento contém as regras fundamentais que **DEVEM** ser respeitadas em t
 ❌ **ANTES**: `transfer_tokens()` debitava saldo livre para pagamentos finais
 ✅ **AGORA**: `transfer_tokens_from_guarantee()` debita saldo garantia
 
+### REGRA CRÍTICA #0: SEPARAÇÃO ABSOLUTA ADMIN vs USUÁRIOS
+**🔴 REGRA FUNDAMENTAL**: Admin NÃO É e NUNCA SERÁ um usuário comum
+
+**ARQUITETURA OBRIGATÓRIA:**
+1. **AdminUser** → Tabela separada para login e controle administrativo
+2. **ADMIN-MASTER-WALLET** → Carteira única para todo o sistema financeiro admin
+3. **User** → Tabela apenas para clientes e prestadores
+
+**❌ PROIBIDO:**
+- Criar usuário comum para admin
+- Admin ter perfil de cliente ou prestador
+- Misturar credenciais de admin com usuários
+- Admin participar de ordens de serviço como cliente/prestador
+
+**✅ CORRETO:**
+- Admin gerencia o sistema via dashboard administrativa
+- Todas as taxas vão para ADMIN-MASTER-WALLET
+- Admin vende/recompra tokens via wallet master
+- Segregação total entre administração e usuários
+
+**IMPLEMENTAÇÃO:**
+```python
+# ❌ ERRADO - NUNCA FAZER:
+admin_user = User.query.filter_by(email=admin.email).first()
+if not admin_user:
+    admin_user = User(email=admin.email, ...)  # PROIBIDO!
+
+# ✅ CORRETO - SEMPRE FAZER:
+admin_wallet = Wallet.query.filter_by(wallet_address='ADMIN-MASTER-WALLET').first()
+# Usar diretamente a wallet master para operações administrativas
+```
+
 ### REGRA CRÍTICA #1: CIRCULAÇÃO DE TOKENS (COMO CRIPTOMOEDA)
 **💰 NOVA REGRA DE CIRCULAÇÃO**: Tokens circulam como criptomoeda entre carteiras
 

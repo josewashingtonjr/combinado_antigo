@@ -11,6 +11,17 @@
 3. **Isso pode quebrar a integridade financeira?**
 4. **Isso pode causar inconsistência de dados?**
 5. **Isso pode afetar a rastreabilidade?**
+6. **Isso mistura admin com usuários comuns?**
+
+## 🔴 REGRA ZERO - SEPARAÇÃO ADMIN vs USUÁRIOS
+**NUNCA VIOLAR**: Admin é master, não é usuário comum!
+
+### Verificar Antes de Qualquer Mudança:
+- [ ] A mudança cria usuário comum para admin? **PROIBIDO**
+- [ ] A mudança mistura tabelas AdminUser com User? **PROIBIDO**
+- [ ] A mudança permite admin ser cliente/prestador? **PROIBIDO**
+- [ ] As taxas vão para ADMIN-MASTER-WALLET? **OBRIGATÓRIO**
+- [ ] A segregação admin/usuário está preservada? **OBRIGATÓRIO**
 
 ---
 
