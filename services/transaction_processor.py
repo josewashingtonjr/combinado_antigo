@@ -338,9 +338,11 @@ class TransactionProcessor:
                     valor_taxa_contestacao = valor_servico * taxa_contestacao
                     
                     # Cobrar penalidade do cliente
+                    # Transferir para carteira admin (owner_id=0, não admin_user.id)
+                    admin_wallet = WalletService.get_admin_wallet()
                     sucesso_penalidade, mensagem_penalidade = WalletService.transfer_tokens_from_guarantee(
                         cliente_id,
-                        admin_user.id if admin_user else 1,
+                        admin_wallet.owner_id,  # 0 para admin, não 1
                         penalidade_cliente,
                         f'Penalidade por cancelamento - OS #{ordem.id}'
                     )
