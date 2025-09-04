@@ -117,6 +117,8 @@
 - ✅ **GERAÇÃO AUTOMÁTICA**: Elena restaurou criação automática de ordens via convites
 - ✅ **DEBUGGING PROFUNDO**: Marcus identificou métodos inexistentes e campos incorretos
 - ✅ **CORREÇÃO ESTRUTURAL**: Elena ajustou código para usar schema correto do banco
+- ✅ **FOREIGN KEY FIX**: Marcus diagnosticou violação de foreign key (usuário inexistente)
+- ✅ **ORDEM DE OPERAÇÕES**: Elena corrigiu sequência commit ANTES de criar ordem
 
 ---
 

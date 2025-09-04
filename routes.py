@@ -421,29 +421,33 @@ def register():
                 flash(f'Erro ao criar carteira digital: {wallet_msg}', 'error')
                 return render_template('register.html')
             
-            # Se cadastrou via convite, processar convite e gerar ordem automaticamente
+            # COMMIT USUÁRIO PRIMEIRO - CRÍTICO para foreign keys
+            db.session.commit()
+            
+            # Processar convite APÓS usuário estar commitado
+            ordem_criada = False
             if codigo_convite:
                 convite = ConvitePrestador.query.filter_by(codigo_convite=codigo_convite).first()
                 if convite and convite.is_valid():
-                    # Marcar convite como usado
-                    convite.status = 'usado'
-                    convite.prestador_cadastrado_id = user.id
-                    convite.used_at = datetime.now()
-                    
-                    # GERAR ORDEM AUTOMATICAMENTE - SEMPRE criar ordem, com ou sem valor
                     try:
+                        # Marcar convite como usado
+                        convite.status = 'usado'
+                        convite.prestador_cadastrado_id = user.id
+                        convite.used_at = datetime.now()
+                        
+                        # GERAR ORDEM AUTOMATICAMENTE - SEMPRE criar ordem, com ou sem valor
                         import uuid
+                        from datetime import timedelta
                         
                         # Se cliente especificou valor, usar ele. Senão, usar 1.00 como padrão mínimo
                         valor_ordem = float(convite.valor_estimado) if convite.valor_estimado and convite.valor_estimado > 0 else 1.00
                         
                         # Data agendada padrão se não especificada
-                        from datetime import timedelta
                         data_agendada = convite.data_agendada or (datetime.now() + timedelta(days=7))
                         
                         # Criar ordem automaticamente com campos corretos
                         ordem = OrdemServico(
-                            prestador_id=user.id,
+                            prestador_id=user.id,  # Usuário já existe no banco
                             cliente_id=convite.cliente_id,
                             descricao=convite.servico_solicitado or "Serviço solicitado via convite",
                             valor=valor_ordem,
@@ -458,7 +462,9 @@ def register():
                         
                         # Associar ordem ao convite
                         convite.ordem_gerada_id = ordem.id
+                        db.session.commit()
                         
+                        ordem_criada = True
                         if convite.valor_estimado and convite.valor_estimado > 0:
                             flash(f'Convite aceito e ordem criada automaticamente! Cliente: {convite.cliente.nome}. Ordem #{ordem.id} criada com valor R$ {valor_ordem:.2f}.', 'success')
                         else:
@@ -468,9 +474,8 @@ def register():
                         logging.error(f"Erro ao criar ordem automática do convite: {e}")
                         import traceback
                         traceback.print_exc()
+                        db.session.rollback()
                         flash(f'Convite aceito! Para gerar a ordem de serviço solicitada por {convite.cliente.nome}, acesse sua área do prestador.', 'info')
-            
-            db.session.commit()
             
             session['user_id'] = user.id
             session['user_type'] = user.user_type
