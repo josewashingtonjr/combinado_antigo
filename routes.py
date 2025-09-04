@@ -720,9 +720,13 @@ def prestador():
             (WalletTransaction.to_wallet_id == wallet.id)
         ).order_by(WalletTransaction.created_at.desc()).limit(20).all()
     
+    # Adicionar informações de taxas para cálculos corretos
+    from services.tax_calculator import TaxCalculator
+    tax_rates = TaxCalculator.get_current_rates()
+    
     return render_template('prestador.html', orders=orders, pre_ordens=pre_ordens, user=user, financial_data=financial_data, 
                          saldo_tokens=saldo_tokens, saldo_garantia=saldo_garantia, total_tokens=total_tokens,
-                         token_transactions=token_transactions, convites_aceitos=convites_aceitos)
+                         token_transactions=token_transactions, convites_aceitos=convites_aceitos, tax_rates=tax_rates)
 
 @app.route('/enviar_ordem_cliente/<int:ordem_id>', methods=['POST'])
 @require_prestador

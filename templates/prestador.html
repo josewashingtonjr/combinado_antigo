@@ -339,7 +339,7 @@
                                 </div>
                                 <div class="col-md-4 text-end">
                                     {% if convite.valor_estimado and convite.valor_estimado > 0 %}
-                                        {% set taxa_necessaria = (convite.valor_estimado|float) * 0.05 %}
+                                        {% set taxa_necessaria = (convite.valor_estimado|float) * tax_rates.transaction_rate %}
                                         {% if saldo_tokens >= taxa_necessaria %}
                                             <form method="POST" action="{{ url_for('gerar_ordem_convite', convite_id=convite.id) }}" style="display: inline;">
                                                 <button type="submit" class="btn btn-success btn-sm">
