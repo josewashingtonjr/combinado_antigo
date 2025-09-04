@@ -155,7 +155,7 @@
                 <i class="fas fa-money-bill-wave"></i>
                 Sacar Tokens
             </button>
-            <button class="wallet-action-btn info" data-bs-toggle="modal" data-bs-target="#transactionHistoryModal">
+            <button class="wallet-action-btn info" onclick="alert('Histórico em desenvolvimento')">
                 <i class="fas fa-history"></i>
                 Histórico
             </button>
@@ -246,60 +246,6 @@
         </div>
     </div>
 
-    <!-- Transaction History Modal -->
-    <div class="modal fade" id="transactionHistoryModal" tabindex="-1">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header bg-info text-white">
-                    <h5 class="modal-title"><i class="fas fa-history me-2"></i>Histórico de Transações</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    {% set transactions = user.get_token_transactions(limit=20) %}
-                    {% if transactions %}
-                        <div class="table-responsive">
-                            <table class="table table-sm">
-                                <thead>
-                                    <tr>
-                                        <th>Data</th>
-                                        <th>Tipo</th>
-                                        <th>Descrição</th>
-                                        <th class="text-end">Valor</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for tx in transactions %}
-                                    <tr>
-                                        <td>{{ tx.created_at.strftime('%d/%m/%Y %H:%M') if tx.created_at else 'N/A' }}</td>
-                                        <td>
-                                            {% if tx.type == 'purchase' %}
-                                                <span class="badge bg-success">Compra</span>
-                                            {% elif tx.type == 'withdrawal' %}
-                                                <span class="badge bg-warning">Saque</span>
-                                            {% elif tx.type == 'payment' %}
-                                                <span class="badge bg-danger">Pagamento</span>
-                                            {% elif tx.type == 'refund' %}
-                                                <span class="badge bg-info">Reembolso</span>
-                                            {% else %}
-                                                <span class="badge bg-secondary">{{ tx.type }}</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>{{ tx.description or '-' }}</td>
-                                        <td class="text-end fw-bold {{ 'text-success' if tx.amount > 0 else 'text-danger' }}">
-                                            {{ "+" if tx.amount > 0 else "" }}{{ "%.2f"|format(tx.amount) }}
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    {% else %}
-                        <p class="text-muted text-center">Nenhuma transação registrada</p>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
     
     <!-- Quick Actions -->
     <div class="quick-actions">
