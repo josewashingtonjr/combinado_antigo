@@ -178,16 +178,19 @@ class EscrowService:
                     # CORRIGIDO: Transferir do saldo bloqueado do cliente
                     valor_principal = float(escrow.amount)
                     
-                    # Desbloquear do cliente
-                    if cliente_wallet.balance_locked >= valor_principal:
-                        cliente_wallet.balance_locked -= valor_principal
+                    # Desbloquear do cliente (converter para Decimal)
+                    from decimal import Decimal
+                    valor_principal_decimal = Decimal(str(valor_principal))
+                    
+                    if cliente_wallet.balance_locked >= valor_principal_decimal:
+                        cliente_wallet.balance_locked -= valor_principal_decimal
                         
                         # 95% para prestador
-                        valor_prestador = valor_principal * 0.95
+                        valor_prestador = Decimal(str(valor_principal * 0.95))
                         prestador_wallet.balance_available += valor_prestador
                         
                         # 5% para admin  
-                        valor_admin = valor_principal * 0.05
+                        valor_admin = Decimal(str(valor_principal * 0.05))
                         admin_wallet.balance_available += valor_admin
                         
                         logger.info(f"PRINCIPAL: {valor_principal:.2f} TC desbloqueado cliente → {valor_prestador:.2f} TC prestador + {valor_admin:.2f} TC admin")
@@ -203,9 +206,12 @@ class EscrowService:
                     # CORRIGIDO: Desbloquear garantia do prestador
                     valor_garantia = float(escrow.amount)
                     
-                    if prestador_wallet.balance_locked >= valor_garantia:
-                        prestador_wallet.balance_locked -= valor_garantia
-                        prestador_wallet.balance_available += valor_garantia
+                    # Converter para Decimal para compatibilidade
+                    valor_garantia_decimal = Decimal(str(valor_garantia))
+                    
+                    if prestador_wallet.balance_locked >= valor_garantia_decimal:
+                        prestador_wallet.balance_locked -= valor_garantia_decimal
+                        prestador_wallet.balance_available += valor_garantia_decimal
                         logger.info(f"GUARANTEE: {valor_garantia:.2f} TC desbloqueado e liberado para prestador")
                     else:
                         logger.error(f"Saldo garantia insuficiente no prestador: {prestador_wallet.balance_locked} < {valor_garantia}")
