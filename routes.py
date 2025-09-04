@@ -150,6 +150,9 @@ def index():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    # Verificar se veio de um convite
+    codigo_convite = request.args.get('convite')
+    
     if request.method == 'POST':
         email = request.form.get('email')
         password = request.form.get('password')
@@ -173,7 +176,50 @@ def login():
                     user.first_login_completed = True
                     db.session.commit()
                 
-                # VERIFICAR SE USUÁRIO TEM CONVITE PRESTADOR ACEITO
+                # PROCESSAR CONVITE SE VEIO DE LINK DE CONVITE
+                if codigo_convite:
+                    convite = ConvitePrestador.query.filter_by(codigo_convite=codigo_convite).first()
+                    if convite and convite.is_valid() and convite.status == 'ativo':
+                        try:
+                            # Aceitar convite automaticamente para usuário existente
+                            convite.status = 'usado'
+                            convite.prestador_cadastrado_id = user.id
+                            convite.used_at = datetime.now()
+                            
+                            # GERAR ORDEM AUTOMATICAMENTE
+                            import uuid
+                            from datetime import timedelta
+                            
+                            valor_ordem = float(convite.valor_estimado) if convite.valor_estimado and convite.valor_estimado > 0 else 1.00
+                            data_agendada = convite.data_agendada or (datetime.now() + timedelta(days=7))
+                            
+                            ordem = OrdemServico(
+                                prestador_id=user.id,
+                                cliente_id=convite.cliente_id,
+                                descricao=convite.servico_solicitado or "Serviço solicitado via convite",
+                                valor=valor_ordem,
+                                data_agendada=data_agendada,
+                                plataforma_envio='manual',
+                                status='pendente',
+                                link_id=str(uuid.uuid4())[:8].upper()
+                            )
+                            
+                            db.session.add(ordem)
+                            db.session.flush()
+                            
+                            convite.ordem_gerada_id = ordem.id
+                            db.session.commit()
+                            
+                            session['current_role'] = 'prestador'
+                            flash(f'Convite aceito automaticamente! Ordem #{ordem.id} criada para o cliente {convite.cliente.nome}.', 'success')
+                            return redirect(url_for('prestador'))
+                            
+                        except Exception as e:
+                            logging.error(f"Erro ao processar convite no login: {e}")
+                            db.session.rollback()
+                            flash('Erro ao processar convite, mas login realizado com sucesso.', 'warning')
+                
+                # VERIFICAR SE USUÁRIO TEM CONVITE PRESTADOR ACEITO ANTERIORMENTE
                 convite_ativo = ConvitePrestador.query.filter_by(
                     prestador_cadastrado_id=user.id,
                     status='usado'
@@ -206,7 +252,7 @@ def login():
         else:
             flash('Email não cadastrado. Verifique o email ou faça seu cadastro primeiro.', 'error')
     
-    return render_template('login.html')
+    return render_template('login.html', codigo_convite=codigo_convite)
 
 @app.route('/admin_login', methods=['GET', 'POST'])
 def admin_login():
