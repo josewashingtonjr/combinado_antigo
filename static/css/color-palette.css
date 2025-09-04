@@ -1,0 +1,308 @@
+/* ======================================
+   PALETA DE CORES OFICIAL - COMBINADO
+   Design System v3.0
+   ====================================== */
+
+:root {
+  /* ====================================== 
+     CORES PRIMÁRIAS
+     ====================================== */
+  --primary-50: #eef2ff;
+  --primary-100: #e0e7ff;
+  --primary-200: #c7d2fe;
+  --primary-300: #a5b4fc;
+  --primary-400: #818cf8;
+  --primary-500: #6366f1;  /* Principal */
+  --primary-600: #4f46e5;
+  --primary-700: #4338ca;
+  --primary-800: #3730a3;
+  --primary-900: #312e81;
+
+  /* ====================================== 
+     CORES SECUNDÁRIAS
+     ====================================== */
+  --secondary-50: #fdf4ff;
+  --secondary-100: #fae8ff;
+  --secondary-200: #f5d0fe;
+  --secondary-300: #f0abfc;
+  --secondary-400: #e879f9;
+  --secondary-500: #d946ef;  /* Principal */
+  --secondary-600: #c026d3;
+  --secondary-700: #a21caf;
+  --secondary-800: #86198f;
+  --secondary-900: #701a75;
+
+  /* ====================================== 
+     CORES DE SUCESSO
+     ====================================== */
+  --success-50: #ecfdf5;
+  --success-100: #d1fae5;
+  --success-200: #a7f3d0;
+  --success-300: #6ee7b7;
+  --success-400: #34d399;
+  --success-500: #10b981;  /* Principal */
+  --success-600: #059669;
+  --success-700: #047857;
+  --success-800: #065f46;
+  --success-900: #064e3b;
+
+  /* ====================================== 
+     CORES DE PERIGO
+     ====================================== */
+  --danger-50: #fef2f2;
+  --danger-100: #fee2e2;
+  --danger-200: #fecaca;
+  --danger-300: #fca5a5;
+  --danger-400: #f87171;
+  --danger-500: #ef4444;  /* Principal */
+  --danger-600: #dc2626;
+  --danger-700: #b91c1c;
+  --danger-800: #991b1b;
+  --danger-900: #7f1d1d;
+
+  /* ====================================== 
+     CORES DE ALERTA
+     ====================================== */
+  --warning-50: #fffbeb;
+  --warning-100: #fef3c7;
+  --warning-200: #fde68a;
+  --warning-300: #fcd34d;
+  --warning-400: #fbbf24;
+  --warning-500: #f59e0b;  /* Principal */
+  --warning-600: #d97706;
+  --warning-700: #b45309;
+  --warning-800: #92400e;
+  --warning-900: #78350f;
+
+  /* ====================================== 
+     CORES DE INFORMAÇÃO
+     ====================================== */
+  --info-50: #ecfeff;
+  --info-100: #cffafe;
+  --info-200: #a5f3fc;
+  --info-300: #67e8f9;
+  --info-400: #22d3ee;
+  --info-500: #06b6d4;  /* Principal */
+  --info-600: #0891b2;
+  --info-700: #0e7490;
+  --info-800: #155e75;
+  --info-900: #164e63;
+
+  /* ====================================== 
+     CORES NEUTRAS
+     ====================================== */
+  --gray-50: #f9fafb;
+  --gray-100: #f3f4f6;
+  --gray-200: #e5e7eb;
+  --gray-300: #d1d5db;
+  --gray-400: #9ca3af;
+  --gray-500: #6b7280;
+  --gray-600: #4b5563;
+  --gray-700: #374151;
+  --gray-800: #1f2937;
+  --gray-900: #111827;
+
+  /* ====================================== 
+     CORES DE BACKGROUND
+     ====================================== */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f9fafb;
+  --bg-tertiary: #f3f4f6;
+  --bg-dark: #111827;
+  --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  --bg-gradient-light: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+
+  /* ====================================== 
+     CORES DE TEXTO
+     ====================================== */
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-tertiary: #6b7280;
+  --text-disabled: #9ca3af;
+  --text-inverse: #ffffff;
+
+  /* ====================================== 
+     CORES DE BORDA
+     ====================================== */
+  --border-light: #e5e7eb;
+  --border-default: #d1d5db;
+  --border-dark: #9ca3af;
+  --border-focus: var(--primary-500);
+
+  /* ====================================== 
+     SOMBRAS PADRONIZADAS
+     ====================================== */
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  --shadow-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06);
+
+  /* ====================================== 
+     EFEITOS ESPECIAIS
+     ====================================== */
+  --glow-primary: 0 0 30px rgba(99, 102, 241, 0.5);
+  --glow-success: 0 0 30px rgba(16, 185, 129, 0.5);
+  --glow-danger: 0 0 30px rgba(239, 68, 68, 0.5);
+  
+  /* ====================================== 
+     TRANSIÇÕES
+     ====================================== */
+  --transition-fast: 150ms ease;
+  --transition-base: 250ms ease;
+  --transition-slow: 350ms ease;
+  
+  /* ====================================== 
+     ESPAÇAMENTOS
+     ====================================== */
+  --spacing-xs: 0.25rem;  /* 4px */
+  --spacing-sm: 0.5rem;   /* 8px */
+  --spacing-md: 1rem;     /* 16px */
+  --spacing-lg: 1.5rem;   /* 24px */
+  --spacing-xl: 2rem;     /* 32px */
+  --spacing-2xl: 3rem;    /* 48px */
+  --spacing-3xl: 4rem;    /* 64px */
+  
+  /* ====================================== 
+     TAMANHOS DE FONTE
+     ====================================== */
+  --text-xs: 0.75rem;     /* 12px */
+  --text-sm: 0.875rem;    /* 14px */
+  --text-base: 1rem;      /* 16px */
+  --text-lg: 1.125rem;    /* 18px */
+  --text-xl: 1.25rem;     /* 20px */
+  --text-2xl: 1.5rem;     /* 24px */
+  --text-3xl: 1.875rem;   /* 30px */
+  --text-4xl: 2.25rem;    /* 36px */
+  
+  /* ====================================== 
+     BORDER RADIUS
+     ====================================== */
+  --radius-sm: 0.25rem;   /* 4px */
+  --radius-md: 0.5rem;    /* 8px */
+  --radius-lg: 0.75rem;   /* 12px */
+  --radius-xl: 1rem;      /* 16px */
+  --radius-2xl: 1.5rem;   /* 24px */
+  --radius-full: 9999px;  /* Círculo */
+}
+
+/* ====================================== 
+   CLASSES UTILITÁRIAS DE COR
+   ====================================== */
+
+/* Backgrounds */
+.bg-primary { background-color: var(--primary-500) !important; }
+.bg-secondary { background-color: var(--secondary-500) !important; }
+.bg-success { background-color: var(--success-500) !important; }
+.bg-danger { background-color: var(--danger-500) !important; }
+.bg-warning { background-color: var(--warning-500) !important; }
+.bg-info { background-color: var(--info-500) !important; }
+
+/* Textos */
+.text-primary { color: var(--primary-500) !important; }
+.text-secondary { color: var(--secondary-500) !important; }
+.text-success { color: var(--success-500) !important; }
+.text-danger { color: var(--danger-500) !important; }
+.text-warning { color: var(--warning-500) !important; }
+.text-info { color: var(--info-500) !important; }
+
+/* Bordas */
+.border-primary { border-color: var(--primary-500) !important; }
+.border-secondary { border-color: var(--secondary-500) !important; }
+.border-success { border-color: var(--success-500) !important; }
+.border-danger { border-color: var(--danger-500) !important; }
+.border-warning { border-color: var(--warning-500) !important; }
+.border-info { border-color: var(--info-500) !important; }
+
+/* ====================================== 
+   TEMA CLARO (PADRÃO)
+   ====================================== */
+body {
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+/* ====================================== 
+   TEMA ESCURO (FUTURO)
+   ====================================== */
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Sobrescrever cores para tema escuro quando implementado */
+  }
+}
+
+/* ====================================== 
+   APLICAÇÃO DAS CORES NO SISTEMA
+   ====================================== */
+
+/* Cards e containers */
+.card, .stat-card, .dashboard-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-md);
+}
+
+/* Headers e navegação */
+.navbar, .admin-header {
+  background: linear-gradient(135deg, var(--primary-600), var(--primary-700));
+}
+
+/* Sidebar */
+.sidebar, .admin-sidebar {
+  background: var(--bg-primary);
+  border-right: 1px solid var(--border-light);
+}
+
+/* Formulários */
+.form-control, .form-select {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+/* Tabelas */
+.table {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.table thead {
+  background: var(--bg-tertiary);
+  border-bottom: 2px solid var(--border-default);
+}
+
+.table-striped tbody tr:nth-of-type(odd) {
+  background-color: var(--bg-secondary);
+}
+
+/* Alerts e notificações */
+.alert-success {
+  background: var(--success-100);
+  border: 1px solid var(--success-300);
+  color: var(--success-800);
+}
+
+.alert-danger {
+  background: var(--danger-100);
+  border: 1px solid var(--danger-300);
+  color: var(--danger-800);
+}
+
+.alert-warning {
+  background: var(--warning-100);
+  border: 1px solid var(--warning-300);
+  color: var(--warning-800);
+}
+
+.alert-info {
+  background: var(--info-100);
+  border: 1px solid var(--info-300);
+  color: var(--info-800);
+}

@@ -154,3 +154,13 @@ O projeto agora possui um sistema rigoroso de controle de qualidade com:
 - **ATUALIZAÇÃO DE INTERFACES**: Dashboard administrativo e todas as interfaces usam Wallet Digital
 - **COMPATIBILIDADE MANTIDA**: Tabela CarteiraToken mantida apenas para compatibilidade de banco
 - **FUNCIONALIDADES MIGRADAS**: Transferências, bloqueios, emissões e auditorias usando Wallet Digital
+
+## Setembro 2025 - Versão 1.2 (Design System Completo)
+- **PALETA DE CORES OFICIAL**: Sistema de cores completo com 10 tons para cada cor
+- **BOTÕES PADRONIZADOS**: Todos os botões com tamanhos consistentes (sm: 32px, md: 40px, lg: 48px)
+- **CORREÇÃO DE TEXTO CORTADO**: Botões agora expandem para acomodar texto longo
+- **DASHBOARDS UNIFICADOS**: Cards, grids e tabelas com design consistente
+- **CSS MODULAR**: Separação em arquivos específicos (color-palette, buttons-fixed, dashboard-standard)
+- **CHECKLISTS CRIADOS**: 5 checklists completos (Design, Desenvolvimento, Testes, Qualidade, Cores)
+- **RESPONSIVIDADE MELHORADA**: Breakpoints padronizados e comportamento mobile-first
+- **DOCUMENTAÇÃO DE DESIGN**: Guia visual completo da paleta de cores com exemplos práticos
