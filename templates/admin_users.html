@@ -79,20 +79,14 @@
                                                         onclick="changeUserPassword({{ user.id }}, '{{ user.nome }}')">
                                                     <i class="fas fa-key"></i> Senha
                                                 </button>
-                                                <form method="post" action="{{ url_for('admin_toggle_user') }}" style="display: inline;">
-                                                    <input type="hidden" name="user_id" value="{{ user.id }}">
-                                                    <button type="submit" class="btn btn-outline-{% if user.active %}danger{% else %}success{% endif %} btn-sm" 
-                                                            onclick="return confirm('Tem certeza que deseja {% if user.active %}desativar{% else %}ativar{% endif %} este usuário?')">
-                                                        <i class="fas fa-{% if user.active %}ban{% else %}check{% endif %}"></i> {% if user.active %}Desativar{% else %}Ativar{% endif %}
-                                                    </button>
-                                                </form>
-                                                <form method="post" action="{{ url_for('admin_delete_user') }}" style="display: inline;">
-                                                    <input type="hidden" name="user_id" value="{{ user.id }}">
-                                                    <button type="submit" class="btn btn-danger btn-sm" 
-                                                            onclick="return confirm('ATENÇÃO: Esta ação irá excluir PERMANENTEMENTE o usuário e todas as suas ordens de serviço. Tem certeza?')">
-                                                        <i class="fas fa-trash"></i> Excluir
-                                                    </button>
-                                                </form>
+                                                <button class="btn btn-outline-{% if user.active %}danger{% else %}success{% endif %} btn-sm" 
+                                                        onclick="alert('Funcionalidade em desenvolvimento')">
+                                                    <i class="fas fa-{% if user.active %}ban{% else %}check{% endif %}"></i> {% if user.active %}Desativar{% else %}Ativar{% endif %}
+                                                </button>
+                                                <button class="btn btn-danger btn-sm" 
+                                                        onclick="alert('Funcionalidade em desenvolvimento - Use com cuidado')">
+                                                    <i class="fas fa-trash"></i> Excluir
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
