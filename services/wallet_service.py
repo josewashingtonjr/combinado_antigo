@@ -878,61 +878,60 @@ class WalletService:
             if cliente_wallet.balance_locked < total_necessario:
                 return False, f"Saldo bloqueado insuficiente. Necessário: {total_necessario:.2f}, Disponível: {cliente_wallet.balance_locked:.2f}"
             
-            # Executar distribuição atomicamente
-            with db.session.begin():
-                # 1. Transferir 95% para prestador (do bloqueado do cliente)
-                cliente_wallet.balance_locked -= valor_prestador
-                prestador_wallet.balance_available += valor_prestador
-                
-                # 2. Transferir 5% para admin (do bloqueado do cliente)
-                cliente_wallet.balance_locked -= taxa_admin
-                admin_wallet.balance_available += taxa_admin
-                
-                # 3. Liberar taxa de contestação para cliente (do bloqueado para disponível)
-                cliente_wallet.balance_locked -= taxa_contestacao
-                cliente_wallet.balance_available += taxa_contestacao
-                
-                # Criar transações para auditoria
-                transactions = [
-                    WalletTransaction(
-                        from_wallet_id=cliente_wallet.id,
-                        to_wallet_id=prestador_wallet.id,
-                        amount=valor_prestador,
-                        description=f'Pagamento líquido (95%) - OS #{order_id}',
-                        transaction_type='service_payment',
-                        order_id=order_id
-                    ),
-                    WalletTransaction(
-                        from_wallet_id=cliente_wallet.id,
-                        to_wallet_id=admin_wallet.id,
-                        amount=taxa_admin,
-                        description=f'Taxa plataforma (5%) - OS #{order_id}',
-                        transaction_type='platform_fee',
-                        order_id=order_id
-                    ),
-                    WalletTransaction(
-                        from_wallet_id=cliente_wallet.id,
-                        to_wallet_id=cliente_wallet.id,
-                        amount=taxa_contestacao,
-                        description=f'Liberação taxa contestação (15%) - OS #{order_id}',
-                        transaction_type='unlock',
-                        order_id=order_id
-                    )
-                ]
-                
-                # Confirmar e adicionar transações
-                for tx in transactions:
-                    tx.confirm()
-                    db.session.add(tx)
-                
-                db.session.commit()
-                
-                logging.info(f"Distribuição de pagamento concluída para OS #{order_id}:")
-                logging.info(f"  Prestador recebeu: {valor_prestador:.2f} TC (95%)")
-                logging.info(f"  Admin recebeu: {taxa_admin:.2f} TC (5%)")
-                logging.info(f"  Cliente recuperou: {taxa_contestacao:.2f} TC (15% taxa contestação)")
-                
-                return True, f"Pagamento distribuído com sucesso. Prestador: {valor_prestador:.2f} TC, Taxa: {taxa_admin:.2f} TC"
+            # Executar distribuição atomicamente (sem nested transaction)
+            # 1. Transferir 95% para prestador (do bloqueado do cliente)
+            cliente_wallet.balance_locked -= valor_prestador
+            prestador_wallet.balance_available += valor_prestador
+            
+            # 2. Transferir 5% para admin (do bloqueado do cliente)
+            cliente_wallet.balance_locked -= taxa_admin
+            admin_wallet.balance_available += taxa_admin
+            
+            # 3. Liberar taxa de contestação para cliente (do bloqueado para disponível)
+            cliente_wallet.balance_locked -= taxa_contestacao
+            cliente_wallet.balance_available += taxa_contestacao
+            
+            # Criar transações para auditoria
+            transactions = [
+                WalletTransaction(
+                    from_wallet_id=cliente_wallet.id,
+                    to_wallet_id=prestador_wallet.id,
+                    amount=valor_prestador,
+                    description=f'Pagamento líquido (95%) - OS #{order_id}',
+                    transaction_type='service_payment',
+                    order_id=order_id
+                ),
+                WalletTransaction(
+                    from_wallet_id=cliente_wallet.id,
+                    to_wallet_id=admin_wallet.id,
+                    amount=taxa_admin,
+                    description=f'Taxa plataforma (5%) - OS #{order_id}',
+                    transaction_type='platform_fee',
+                    order_id=order_id
+                ),
+                WalletTransaction(
+                    from_wallet_id=cliente_wallet.id,
+                    to_wallet_id=cliente_wallet.id,
+                    amount=taxa_contestacao,
+                    description=f'Liberação taxa contestação (15%) - OS #{order_id}',
+                    transaction_type='unlock',
+                    order_id=order_id
+                )
+            ]
+            
+            # Confirmar e adicionar transações
+            for tx in transactions:
+                tx.confirm()
+                db.session.add(tx)
+            
+            db.session.commit()
+            
+            logging.info(f"Distribuição de pagamento concluída para OS #{order_id}:")
+            logging.info(f"  Prestador recebeu: {valor_prestador:.2f} TC (95%)")
+            logging.info(f"  Admin recebeu: {taxa_admin:.2f} TC (5%)")
+            logging.info(f"  Cliente recuperou: {taxa_contestacao:.2f} TC (15% taxa contestação)")
+            
+            return True, f"Pagamento distribuído com sucesso. Prestador: {valor_prestador:.2f} TC, Taxa: {taxa_admin:.2f} TC"
                 
         except Exception as e:
             db.session.rollback()

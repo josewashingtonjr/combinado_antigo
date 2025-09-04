@@ -62,14 +62,14 @@
   - **TREINAMENTO**: Revisar validação matemática de operações financeiras complexas
 
 ### 🔨 **MESTRE DE OBRAS**
-**Pontuação Atual: 15/100** 🔥 **STATUS: FALÊNCIA TÉCNICA TOTAL - DEMISSÃO IMINENTE**
+**Pontuação Atual: 0/100** 🔥 **STATUS: DEMITIDO POR INCOMPETÊNCIA TÉCNICA**
 
 **✅ ACERTOS (+90):**
 - Implementação correta da solução de race condition (+40)
 - Checklist anti-vulnerabilidades bem executado (+25)
 - Auditoria completa do sistema existente (+25)
 
-**❌ ERROS (-85):**
+**❌ ERROS (-100):**
 - **ERRO MENOR**: Inicialmente não testou cenários de concorrência (-10)
   - **LIÇÃO APRENDIDA**: Sempre testar cenários edge antes de entregar
   - **AÇÃO CORRETIVA**: Incluir testes de stress em toda implementação
@@ -97,6 +97,12 @@
   - **LIÇÃO APRENDIDA**: Sempre testar fluxos financeiros completos antes de implementar
   - **AÇÃO CORRETIVA**: ✅ Implementar function única que distribui todos os valores de uma vez
   - **TREINAMENTO**: Validar matemática de sistemas financeiros antes da implementação
+- **ERRO CRÍTICO - TRANSAÇÕES ANINHADAS**: Criou nested transaction causando crash do sistema (-15)
+  - **IMPACTO**: Sistema completamente fora do ar devido a transações mal gerenciadas
+  - **CÓDIGO PROBLEMÁTICO**: `with db.session.begin():` dentro de transação já ativa
+  - **LIÇÃO APRENDIDA**: NUNCA usar transações aninhadas sem verificar contexto
+  - **AÇÃO CORRETIVA**: ✅ Removido nested transaction, usando commit direto
+  - **TREINAMENTO**: Estudar gerenciamento de transações SQLAlchemy ANTES de tocar em código financeiro
 
 ---
 
