@@ -264,7 +264,7 @@ def cliente():
 # Convites Routes
 @app.route('/cliente/criar_convite', methods=['GET', 'POST'])
 @require_cliente
-def criar_convite():
+def cliente_criar_convite():
     """Cliente cria convite para prestador específico"""
     if request.method == 'POST':
         user = SessionManager.get_current_user()
@@ -729,6 +729,136 @@ def admin_logout():
     session.pop('admin_id', None)
     flash('Logout administrativo realizado', 'success')
     return redirect(url_for('index'))
+
+# Admin Routes Adicionais
+@app.route('/admin/tokens', methods=['GET', 'POST'])
+@admin_required
+def admin_tokens():
+    """Gestão de tokens - mint e burn"""
+    if request.method == 'POST':
+        action = request.form.get('action')
+        amount = float(request.form.get('amount', 0))
+        description = request.form.get('description', '')
+        
+        try:
+            from services.wallet_service import WalletService
+            wallet_service = WalletService()
+            
+            if action == 'mint':
+                success, message = wallet_service.mint_tokens(amount, description)
+            elif action == 'burn':
+                success, message = wallet_service.burn_tokens(amount, description)
+            else:
+                flash('Ação inválida', 'error')
+                return redirect(url_for('admin_tokens'))
+            
+            if success:
+                flash(message, 'success')
+            else:
+                flash(f'Erro: {message}', 'error')
+                
+        except Exception as e:
+            logger.error(f"Erro na gestão de tokens: {e}")
+            flash('Erro ao processar operação', 'error')
+    
+    # Buscar estatísticas
+    try:
+        total_supply = db.session.query(db.func.sum(Wallet.balance_available + Wallet.balance_locked)).scalar() or 0
+        admin_wallet = Wallet.query.filter_by(wallet_type=WalletType.ADMIN).first()
+        admin_balance = admin_wallet.balance_available if admin_wallet else 0
+        
+        recent_transactions = WalletTransaction.query.filter(
+            WalletTransaction.transaction_type.in_(['mint', 'burn'])
+        ).order_by(WalletTransaction.created_at.desc()).limit(10).all()
+        
+        return render_template('admin_tokens.html',
+                             total_supply=total_supply,
+                             admin_balance=admin_balance,
+                             recent_transactions=recent_transactions)
+    except Exception as e:
+        logger.error(f"Erro ao carregar admin tokens: {e}")
+        return render_template('admin_tokens.html',
+                             total_supply=0,
+                             admin_balance=0,
+                             recent_transactions=[])
+
+@app.route('/admin/auditoria')
+@admin_required
+def admin_auditoria():
+    """Auditoria do sistema"""
+    try:
+        # Buscar transações recentes
+        transactions = WalletTransaction.query.order_by(
+            WalletTransaction.created_at.desc()
+        ).limit(100).all()
+        
+        # Estatísticas de auditoria
+        total_transactions = WalletTransaction.query.count()
+        total_amount = db.session.query(db.func.sum(WalletTransaction.amount)).scalar() or 0
+        
+        return render_template('admin_auditoria.html',
+                             transactions=transactions,
+                             total_transactions=total_transactions,
+                             total_amount=total_amount)
+    except Exception as e:
+        logger.error(f"Erro ao carregar auditoria: {e}")
+        return render_template('admin_auditoria.html',
+                             transactions=[],
+                             total_transactions=0,
+                             total_amount=0)
+
+@app.route('/admin/disputas')
+@admin_required
+def admin_disputas():
+    """Gestão de disputas"""
+    try:
+        # Buscar ordens em disputa
+        disputed_orders = OrdemServico.query.filter_by(status='em_disputa').all()
+        
+        return render_template('admin_disputas.html',
+                             disputed_orders=disputed_orders)
+    except Exception as e:
+        logger.error(f"Erro ao carregar disputas: {e}")
+        return render_template('admin_disputas.html',
+                             disputed_orders=[])
+
+@app.route('/admin/wallets')
+@admin_required
+def admin_wallets():
+    """Gestão de carteiras"""
+    try:
+        # Buscar todas as carteiras
+        wallets = Wallet.query.order_by(Wallet.created_at.desc()).all()
+        
+        # Estatísticas
+        total_wallets = len(wallets)
+        total_balance = sum(w.balance_available + w.balance_locked for w in wallets)
+        
+        return render_template('admin_wallets.html',
+                             wallets=wallets,
+                             total_wallets=total_wallets,
+                             total_balance=total_balance)
+    except Exception as e:
+        logger.error(f"Erro ao carregar carteiras: {e}")
+        return render_template('admin_wallets.html',
+                             wallets=[],
+                             total_wallets=0,
+                             total_balance=0)
+
+@app.route('/admin/logs_rebalanceamento')
+@admin_required
+def admin_logs_rebalanceamento():
+    """Logs de rebalanceamento"""
+    try:
+        # Buscar logs de rebalanceamento (implementar conforme necessário)
+        logs = []  # Placeholder
+        
+        return render_template('admin_logs_rebalanceamento.html',
+                             logs=logs)
+    except Exception as e:
+        logger.error(f"Erro ao carregar logs: {e}")
+        return render_template('admin_logs_rebalanceamento.html',
+                             logs=[])
 
 # Wallet routes
 @app.route('/wallet')
