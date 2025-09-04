@@ -9,6 +9,7 @@ from models import User, OrdemServico, AdminUser, Configuracao
 from services.wallet_service import WalletService
 from services.tax_calculator import TaxCalculator
 from escrow_models import EscrowWallet, EscrowType
+from wallet_models import Wallet, WalletTransaction
 
 @dataclass
 class TransactionResult:

@@ -48,14 +48,14 @@
   - **TREINAMENTO**: Revisar Regra #0 e arquitetura de segregação obrigatória
 
 ### 🔨 **MESTRE DE OBRAS**
-**Pontuação Atual: 55/100** 🚨 **STATUS: CRÍTICO - PRECISA MELHORAR**
+**Pontuação Atual: 40/100** 🔥 **STATUS: FALÊNCIA TÉCNICA - REVISÃO OBRIGATÓRIA**
 
 **✅ ACERTOS (+90):**
 - Implementação correta da solução de race condition (+40)
 - Checklist anti-vulnerabilidades bem executado (+25)
 - Auditoria completa do sistema existente (+25)
 
-**❌ ERROS (-45):**
+**❌ ERROS (-60):**
 - **ERRO MENOR**: Inicialmente não testou cenários de concorrência (-10)
   - **LIÇÃO APRENDIDA**: Sempre testar cenários edge antes de entregar
   - **AÇÃO CORRETIVA**: Incluir testes de stress em toda implementação
@@ -70,6 +70,12 @@
   - **LIÇÃO APRENDIDA**: Sempre verificar REGRAS_DO_SISTEMA.md antes de implementar
   - **AÇÃO CORRETIVA**: ✅ Usuário admin removido, mantida apenas tabela AdminUser
   - **TREINAMENTO**: Revisar arquitetura de segregação obrigatória
+- **ERRO MÉDIO - IMPORT FALTANDO**: Não importou Wallet no TransactionProcessor (-15)
+  - **IMPACTO**: Sistema falha ao processar finalização de serviços
+  - **ARQUIVO AFETADO**: services/transaction_processor.py
+  - **LIÇÃO APRENDIDA**: Sempre verificar todos os imports necessários antes de entregar código
+  - **AÇÃO CORRETIVA**: ✅ Import de Wallet e WalletTransaction adicionados
+  - **TREINAMENTO**: Verificar dependências e imports em todos os arquivos
 
 ---
 
