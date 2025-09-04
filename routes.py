@@ -389,6 +389,40 @@ def aceitar_convite(codigo):
     session['convite_codigo'] = codigo
     return redirect(url_for('register'))
 
+@app.route('/recusar_convite/<codigo>', methods=['POST'])
+def recusar_convite(codigo):
+    """Prestador recusa convite"""
+    convite = ConvitePrestador.query.filter_by(codigo_convite=codigo).first()
+    
+    if not convite:
+        flash('Convite não encontrado', 'error')
+        return redirect(url_for('index'))
+    
+    # Verificar validade
+    if convite.data_expiracao < datetime.now():
+        flash('Este convite expirou', 'error')
+        return redirect(url_for('index'))
+    
+    # Verificar se já foi usado
+    if convite.status == 'usado':
+        flash('Este convite já foi utilizado', 'info')
+        return redirect(url_for('index'))
+    
+    try:
+        # Atualizar status para recusado
+        convite.status = 'recusado'
+        convite.used_at = datetime.now()
+        db.session.commit()
+        
+        flash('Convite recusado com sucesso', 'info')
+        return redirect(url_for('index'))
+        
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Erro ao recusar convite: {e}")
+        flash('Erro ao recusar convite', 'error')
+        return redirect(url_for('index'))
+
 @app.route('/confirmar_ordem_convite/<int:convite_id>', methods=['POST'])
 @require_prestador
 def confirmar_ordem_convite(convite_id):
@@ -414,6 +448,16 @@ def confirmar_ordem_convite(convite_id):
         data_execucao = datetime.strptime(data_execucao, '%Y-%m-%d')
     else:
         data_execucao = convite.data_esperada or datetime.now()
+    
+    # Verificar saldo do prestador para garantia
+    config = Configuracao.get_config()
+    taxa_garantia = float(config.taxa_garantia) if config and config.taxa_garantia else 0.1
+    valor_garantia = valor_final * taxa_garantia
+    
+    saldo_prestador = user.get_saldo_tokens()
+    if saldo_prestador < valor_garantia:
+        flash(f'Você precisa ter {valor_garantia:.2f} TC para garantia. Saldo atual: {saldo_prestador:.2f} TC. Compre tokens primeiro.', 'warning')
+        return redirect(url_for('wallet_view'))
     
     # Verificar saldo do cliente
     cliente = User.query.get(convite.cliente_id)
@@ -446,6 +490,9 @@ def confirmar_ordem_convite(convite_id):
         db.session.add(ordem)
         
         # Atualizar convite
+        convite.status = 'usado'
+        convite.used_at = datetime.now()
+        convite.prestador_cadastrado_id = user.id
         convite.ordem_gerada_id = ordem.id
         convite.valor_final = valor_final
         convite.modificado_prestador = True
