@@ -42,17 +42,22 @@
   - **TREINAMENTO**: Revisar regras de negócio completas do sistema de papéis
 
 ### 🔨 **MESTRE DE OBRAS**
-**Pontuação Atual: 90/100** ✅
+**Pontuação Atual: 80/100** ⚠️ **STATUS: PRECISA MELHORAR**
 
 **✅ ACERTOS (+90):**
 - Implementação correta da solução de race condition (+40)
 - Checklist anti-vulnerabilidades bem executado (+25)
 - Auditoria completa do sistema existente (+25)
 
-**❌ ERROS (-10):**
+**❌ ERROS (-20):**
 - **ERRO MENOR**: Inicialmente não testou cenários de concorrência (-10)
   - **LIÇÃO APRENDIDA**: Sempre testar cenários edge antes de entregar
   - **AÇÃO CORRETIVA**: Incluir testes de stress em toda implementação
+- **ERRO MENOR - DADOS ESSENCIAIS**: Sistema sem conta admin configurada (-10)
+  - **IMPACTO**: Sistema não funcionava sem conta administrador principal
+  - **LIÇÃO APRENDIDA**: Sempre validar dados essenciais na inicialização
+  - **AÇÃO CORRETIVA**: ✅ Conta admin criada e carteira master vinculada
+  - **TREINAMENTO**: Verificar checklist de inicialização completa
 
 ---
 
