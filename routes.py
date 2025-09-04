@@ -1201,9 +1201,9 @@ def editar_os(id):
         flash('Acesso negado', 'error')
         return redirect(url_for('prestador'))
     
-    # Only allow editing pending orders
-    if ordem.status != 'pendente':
-        flash('Apenas ordens pendentes podem ser editadas', 'error')
+    # Allow editing draft orders (rascunho) and pending orders
+    if ordem.status not in ['pendente', 'rascunho']:
+        flash('Apenas ordens pendentes ou em rascunho podem ser editadas', 'error')
         return redirect(url_for('prestador'))
     
     if request.method == 'POST':
