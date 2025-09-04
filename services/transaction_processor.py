@@ -166,13 +166,6 @@ class TransactionProcessor:
             # Calcular taxas
             tax_calculation = TaxCalculator.calculate_service_taxes(valor_servico)
             
-            # Obter admin para receber taxas
-            admin = AdminUser.query.filter_by(papel='admin').first()
-            admin_user = User.query.filter_by(email=admin.email).first() if admin else None
-            
-            if not admin_user:
-                return TransactionResult(False, "Erro: administrador não encontrado")
-            
             # FLUXO CORRIGIDO - Taxa descontada do valor do serviço
             
             # 1. Transferir valor líquido (95%) do cliente para o prestador
@@ -187,13 +180,23 @@ class TransactionProcessor:
             if not sucesso_pagamento:
                 return TransactionResult(False, f"Erro ao transferir pagamento: {msg}")
             
-            # 2. Transferir taxa da plataforma (5%) do cliente para admin
-            sucesso_taxa, msg = WalletService.transfer_tokens_from_guarantee(
-                cliente_id,
-                admin_user.id,
-                tax_calculation.platform_fee,
-                f'Taxa da plataforma (5%) - OS #{ordem.id}'
-            )
+            # 2. Transferir taxa da plataforma (5%) do cliente para wallet ADMIN
+            # Buscar wallets envolvidas
+            cliente_wallet = WalletService.get_user_wallet(cliente_id)
+            admin_wallet = Wallet.query.filter_by(wallet_address='ADMIN-MASTER-WALLET').first()
+            
+            if admin_wallet and cliente_wallet:
+                # Transferir direto do bloqueado do cliente para o admin
+                sucesso_taxa, msg = WalletService.transfer_from_locked(
+                    cliente_wallet,
+                    admin_wallet,
+                    tax_calculation.platform_fee,
+                    f'Taxa da plataforma (5%) - OS #{ordem.id}',
+                    ordem.id
+                )
+            else:
+                sucesso_taxa = False
+                msg = "Wallet administrativa não encontrada"
             
             if not sucesso_taxa:
                 logging.error(f"Erro ao cobrar taxa da plataforma: {msg}")
