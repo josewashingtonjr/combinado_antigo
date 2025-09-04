@@ -218,11 +218,13 @@ class TransactionProcessor:
             logging.info(f"  Taxa contestação devolvida ao cliente: {valor_servico * 0.15:.2f} TC (15%)")
             logging.info(f"  Garantia prestador liberada: {tax_calculation.guarantee_amount:.2f} TC")
             
-            # 4. Atualizar ordem
+            # 4. Atualizar ordem com valores financeiros
             ordem.status = 'finalizado'
             ordem.nota_cliente = nota_cliente
             ordem.comentario_avaliacao = comentario
             ordem.data_finalizacao = datetime.now()
+            ordem.taxa_paga = tax_calculation.platform_fee  # Taxa da plataforma (5%)
+            ordem.valor_recebido = tax_calculation.net_amount  # Valor líquido do prestador (95%)
             
             db.session.commit()
             
