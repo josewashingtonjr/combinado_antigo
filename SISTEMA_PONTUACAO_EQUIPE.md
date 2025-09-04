@@ -18,14 +18,14 @@
   - **TREINAMENTO**: Estudar padrões de atomicidade em sistemas distribuídos
 
 ### 🔧 **ENGENHEIRO DE SOFTWARE**  
-**Pontuação Atual: 55/100** 🚨 **STATUS: CRÍTICO - PRECISA MELHORAR**
+**Pontuação Atual: 30/100** 🔥 **STATUS: FALÊNCIA TÉCNICA - REVISÃO OBRIGATÓRIA**
 
 **✅ ACERTOS (+70):**
 - Análise técnica detalhada do sistema atual (+20)
 - Identificação de gaps técnicos precisos (+20)
 - Criação de checklist anti-race condition robusto (+30)
 
-**❌ ERROS (-45):**
+**❌ ERROS (-70):**
 - **ERRO CRÍTICO - RACE CONDITION**: Não detectou vulnerabilidade no código de transferências (-25)
   - **IMPACTO**: Falha na revisão de código permitiu tokens fantasma em produção
   - **LIÇÃO APRENDIDA**: Sempre revisar operações financeiras para atomicidade
@@ -40,6 +40,12 @@
   - **LIÇÃO APRENDIDA**: Verificar TODAS as regras de negócio antes de implementar autorização
   - **AÇÃO CORRETIVA**: ✅ Corrigido - agora todos os usuários podem alternar entre cliente/prestador
   - **TREINAMENTO**: Revisar regras de negócio completas do sistema de papéis
+- **ERRO CRÍTICO - VIOLAÇÃO REGRA #0 NO CÓDIGO**: Código buscava admin como User comum (-25)
+  - **IMPACTO**: Sistema não funcionava porque código misturava admin com usuário comum
+  - **LINHAS AFETADAS**: routes.py:3033-3036 e 3121-3124
+  - **LIÇÃO APRENDIDA**: Sempre seguir segregação admin vs usuários no código
+  - **AÇÃO CORRETIVA**: ✅ Código corrigido para usar ADMIN-MASTER-WALLET diretamente
+  - **TREINAMENTO**: Revisar Regra #0 e arquitetura de segregação obrigatória
 
 ### 🔨 **MESTRE DE OBRAS**
 **Pontuação Atual: 55/100** 🚨 **STATUS: CRÍTICO - PRECISA MELHORAR**

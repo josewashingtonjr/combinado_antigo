@@ -3023,16 +3023,12 @@ def buy_tokens():
         
         user = User.query.get(user_id)
         
-        # Get admin user to check token availability
-        admin = AdminUser.query.filter_by(papel='admin').first()
-        if not admin:
-            flash('Erro do sistema: administrador não encontrado', 'error')
-            return handle_redirect_after_purchase(return_to, link_id, current_role)
-        
-        # Get admin's user account (where admin tokens are stored)
-        admin_user = User.query.filter_by(email=admin.email).first()
-        if not admin_user:
-            flash('Erro: conta de administrador não encontrada', 'error')
+        # CORREÇÃO: Usar ADMIN-MASTER-WALLET diretamente (Regra #0)
+        # Admin NÃO É usuário comum - usar carteira master
+        from services.wallet_service import WalletService
+        admin_wallet = WalletService.get_admin_wallet()
+        if not admin_wallet:
+            flash('Erro do sistema: carteira administrativa não encontrada', 'error')
             return handle_redirect_after_purchase(return_to, link_id, current_role)
         
         # PDR v3 - RF044: Usar sistema oficial de venda de tokens
@@ -3112,25 +3108,18 @@ def sell_tokens():
             flash(f'Saldo insuficiente! Você possui apenas {user_balance:.2f} tokens disponíveis', 'error')
             return redirect(url_for('vender_tokens'))
         
-        # Get admin user
-        admin = AdminUser.query.filter_by(papel='admin').first()
-        if not admin:
-            flash('Erro do sistema: administrador não encontrado', 'error')
-            return redirect(url_for('vender_tokens'))
-        
-        admin_user = User.query.filter_by(email=admin.email).first()
-        if not admin_user:
-            flash('Erro: conta de administrador não encontrada', 'error')
-            return redirect(url_for('vender_tokens'))
-        
-        # Process token buyback - user to admin (CIRCULAÇÃO)
-        # Use WalletService to transfer tokens correctly
+        # CORREÇÃO: Usar ADMIN-MASTER-WALLET diretamente (Regra #0)
+        # Admin NÃO É usuário comum - usar carteira master
         from services.wallet_service import WalletService
         from wallet_models import Wallet
         
-        # Get wallets using WalletService (mais confiável)
+        # Get wallets using WalletService
         user_wallet = WalletService.get_user_wallet(user_id)
-        admin_wallet = WalletService.get_user_wallet(admin_user.id)
+        admin_wallet = WalletService.get_admin_wallet()  # Usar carteira master diretamente
+        
+        if not admin_wallet:
+            flash('Erro do sistema: carteira administrativa não encontrada', 'error')
+            return redirect(url_for('vender_tokens'))
         
         # Se usuário não tem carteira, criar uma
         if not user_wallet:
@@ -3144,21 +3133,8 @@ def sell_tokens():
                 flash('Erro: não foi possível criar carteira para o usuário', 'error')
                 return redirect(url_for('vender_tokens'))
         
-        # Se admin não tem carteira, criar uma
-        if not admin_wallet:
-            from wallet_models import WalletType
-            admin_wallet = WalletService.create_wallet(
-                WalletType.USER,
-                admin_user.id,
-                admin_user.cpf or '00000000000'
-            )
-            if admin_wallet:
-                # Emitir tokens iniciais para admin se necessário
-                from services.transaction_processor import TransactionProcessor
-                TransactionProcessor.mint_tokens_to_admin(5000.0, 'Emissão inicial para administrador')
-            if not admin_wallet:
-                flash('Erro: não foi possível criar carteira para o administrador', 'error')
-                return redirect(url_for('vender_tokens'))
+        # Admin wallet já deve existir (ADMIN-MASTER-WALLET)
+        # Se não existe, é problema de inicialização do sistema
         
         # Verificação final (não deveria mais dar erro)
         if not user_wallet or not admin_wallet:
