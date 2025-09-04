@@ -304,6 +304,52 @@ class WalletService:
             return False, str(e)
     
     @staticmethod
+    def mint_tokens(wallet_id: int, amount: float, description: str = "") -> Tuple[bool, str]:
+        """
+        Cria novos tokens e os adiciona à carteira especificada.
+        SEMPRE use este método para criar tokens - nunca faça UPDATE direto!
+        
+        Args:
+            wallet_id: ID da carteira destinatária
+            amount: Quantidade de tokens a criar
+            description: Descrição da criação
+            
+        Returns:
+            Tupla (sucesso, mensagem)
+        """
+        try:
+            wallet = Wallet.query.get(wallet_id)
+            if not wallet:
+                return False, "Carteira não encontrada"
+            
+            amount = Decimal(str(amount))
+            
+            # Adicionar tokens à carteira
+            wallet.balance_available += amount
+            
+            # Registrar transação de mint
+            transaction = WalletTransaction(
+                from_wallet_id=None,  # Mint não tem origem
+                to_wallet_id=wallet.id,
+                amount=amount,
+                description=description or f"Mint de tokens para {wallet.wallet_address}",
+                transaction_type='mint',
+                previous_hash='GENESIS-BLOCK' if amount == 1000 else WalletService._get_last_hash()
+            )
+            transaction.confirm()
+            
+            db.session.add(transaction)
+            db.session.commit()
+            
+            logging.info(f"MINT: {amount} TC criados para carteira {wallet.wallet_address}")
+            return True, f"{amount} tokens criados com sucesso"
+            
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"Erro no mint de tokens: {e}")
+            return False, str(e)
+    
+    @staticmethod
     def transfer_from_locked(from_wallet: Wallet, to_wallet: Wallet, amount: float,
                            description: str = "", order_id: int = None) -> Tuple[bool, str]:
         """

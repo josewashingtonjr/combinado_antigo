@@ -62,6 +62,14 @@ Authentication uses Flask sessions with Werkzeug for password hashing. Separate 
 
 # Recent Changes
 
+## Setembro 2025 - Versão 1.8 (Correção de Discrepâncias e Menu Admin)
+- **PROBLEMA REDIRECIONAMENTO**: Usuários vindos de links de ordem eram direcionados incorretamente após login
+- **CORREÇÃO LOGIN**: Adicionada verificação de redirect_after_login para direcionar para aba cliente
+- **AUDITORIA MELHORADA**: Sistema de correção seletiva implementado com filtragem de tokens admin legítimos
+- **MENU ADMIN CORRIGIDO**: Menu lateral em telas menores agora funciona corretamente com z-index e pointer-events otimizados
+- **MÉTODO MINT TOKENS**: Implementado WalletService.mint_tokens() para evitar discrepâncias futuras
+- **REGRA CRÍTICA**: NUNCA usar UPDATE direto nas carteiras - SEMPRE usar WalletService.mint_tokens()
+
 ## Setembro 2025 - Versão 1.7 (Correção Crítica de Race Condition)
 - **VULNERABILIDADE CRÍTICA DETECTADA**: Compra simultânea de tokens criava tokens fantasma
 - **TESTE DE CONCORRÊNCIA CRIADO**: test_race_condition.py prova a vulnerabilidade
