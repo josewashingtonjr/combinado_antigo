@@ -181,3 +181,10 @@ O projeto agora possui um sistema rigoroso de controle de qualidade com:
 - **CHECKLIST DE DESIGN MELHORADO**: Adicionada seção crítica sobre ordem de carregamento de CSS
 - **REGRA DE CSS ESTABELECIDA**: Sempre verificar conflitos de CSS antes de adicionar novos estilos
 - **PRIORIDADE DE CARREGAMENTO**: Extra_css deve vir APÓS CSS padrões no base.html
+
+## Setembro 2025 - Versão 1.5 (Correção Wallet Admin e Checklist de Limpeza)
+- **BUG WALLET ADMIN CORRIGIDO**: Saldo do admin agora busca de ADMIN-MASTER-WALLET
+- **CHECKLIST DE LIMPEZA CRIADO**: Seção sobre limpeza segura de banco de dados
+- **REGRA CRÍTICA ESTABELECIDA**: Sempre recriar wallet admin após limpar banco
+- **PROCEDIMENTO DOCUMENTADO**: SQL e passos para restaurar wallet administrativa
+- **PREVENÇÃO IMPLEMENTADA**: Código agora cria wallet admin automaticamente se não existir

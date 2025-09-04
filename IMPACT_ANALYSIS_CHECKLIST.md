@@ -37,6 +37,37 @@ Tokens que existem no sistema mas não têm respaldo financeiro real ou foram cr
 
 ---
 
+## 🔄 ANÁLISE DE RISCO - LIMPEZA DE BANCO DE DADOS
+
+### Antes de Limpar o Banco para Testes, Verificar:
+- [ ] **CRÍTICO:** Ao limpar admin_users, SEMPRE criar wallet ADMIN-MASTER-WALLET
+- [ ] **CRÍTICO:** Verificar se existe wallet administrativa após limpeza
+- [ ] **CRÍTICO:** Garantir saldo inicial correto (1.000.000 tokens)
+- [ ] A limpeza pode deixar referências órfãs?
+- [ ] A limpeza pode quebrar integridade referencial?
+- [ ] As configurações do sistema foram preservadas?
+
+### Procedimento Correto de Limpeza:
+1. **SEMPRE** fazer backup antes de limpar
+2. **SEMPRE** recriar wallet do admin após limpeza
+3. **SEMPRE** verificar saldo da wallet administrativa
+4. **NUNCA** deletar configurações do sistema
+5. **SEMPRE** testar login do admin após limpeza
+
+### SQL para Restaurar Wallet Admin:
+```sql
+INSERT INTO wallets (
+    wallet_address, wallet_type, owner_id, 
+    balance_available, balance_locked, is_active
+) VALUES (
+    'ADMIN-MASTER-WALLET', 'ADMIN', 0,
+    1000000.00, 0.00, true
+) ON CONFLICT (wallet_address) DO UPDATE 
+SET balance_available = 1000000.00;
+```
+
+---
+
 ## 💔 ANÁLISE DE RISCO - DADOS INVÁLIDOS
 
 ### Antes de Mudar Validações, Verificar:
