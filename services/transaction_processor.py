@@ -180,14 +180,36 @@ class TransactionProcessor:
             if not sucesso_pagamento:
                 return TransactionResult(False, f"Erro ao distribuir pagamento: {msg}")
             
-            # 2. Liberar garantia do prestador (10 TC retornam para o prestador)
+            # 2. Liberar TODA a garantia realmente bloqueada do prestador
             prestador_wallet = WalletService.get_user_wallet(prestador_id)
-            WalletService.release_tokens_guarantee(
-                prestador_wallet,
-                tax_calculation.guarantee_amount,
-                f'Liberação da garantia - serviço concluído - OS #{ordem.id}',
-                ordem_id
-            )
+            
+            # Calcular total real de tokens bloqueados em garantia para esta ordem
+            from wallet_models import WalletTransaction
+            total_bloqueado = db.session.query(
+                db.func.sum(WalletTransaction.amount)
+            ).filter(
+                WalletTransaction.from_wallet_id == prestador_wallet.id,
+                WalletTransaction.transaction_type == 'guarantee_lock', 
+                WalletTransaction.order_id == ordem_id
+            ).scalar() or 0
+            
+            total_liberado = db.session.query(
+                db.func.sum(WalletTransaction.amount)
+            ).filter(
+                WalletTransaction.from_wallet_id == prestador_wallet.id,
+                WalletTransaction.transaction_type == 'guarantee_unlock',
+                WalletTransaction.order_id == ordem_id  
+            ).scalar() or 0
+            
+            garantia_restante = total_bloqueado - total_liberado
+            
+            if garantia_restante > 0:
+                WalletService.release_tokens_guarantee(
+                    prestador_wallet,
+                    garantia_restante,
+                    f'Liberação TOTAL da garantia - serviço concluído - OS #{ordem.id}',
+                    ordem_id
+                )
             
             logging.info(f"Pagamento concluído para ordem {ordem_id}:")
             logging.info(f"  Cliente pagou: {valor_servico:.2f} TC")
