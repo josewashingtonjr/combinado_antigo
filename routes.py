@@ -849,6 +849,208 @@ def visualizar_os(link_id):
     
     return render_template('ordem_detail.html', ordem=ordem)
 
+@app.route('/editar_os/<int:id>', methods=['GET', 'POST'])
+@require_prestador
+def editar_os(id):
+    """Editar ordem de serviço"""
+    user = SessionManager.get_current_user()
+    ordem = OrdemServico.query.get(id)
+    
+    if not ordem:
+        flash('Ordem não encontrada', 'error')
+        return redirect(url_for('prestador'))
+    
+    if ordem.prestador_id != user.id:
+        flash('Você não pode editar esta ordem', 'error')
+        return redirect(url_for('prestador'))
+    
+    if ordem.status not in ['pendente', 'rascunho']:
+        flash('Esta ordem não pode mais ser editada', 'error')
+        return redirect(url_for('ver_ordem', ordem_id=ordem.id))
+    
+    if request.method == 'POST':
+        try:
+            ordem.descricao = request.form.get('descricao')
+            ordem.valor = float(request.form.get('valor', 0))
+            ordem.data_servico = datetime.strptime(request.form.get('data_servico'), '%Y-%m-%d')
+            db.session.commit()
+            flash('Ordem atualizada com sucesso!', 'success')
+            return redirect(url_for('ver_ordem', ordem_id=ordem.id))
+        except Exception as e:
+            db.session.rollback()
+            logger.error(f"Erro ao editar ordem: {e}")
+            flash('Erro ao atualizar ordem', 'error')
+    
+    return render_template('editar_os.html', ordem=ordem)
+
+@app.route('/excluir_os', methods=['POST'])
+@require_prestador
+def excluir_os():
+    """Excluir ordem de serviço"""
+    user = SessionManager.get_current_user()
+    ordem_id = request.form.get('ordem_id')
+    ordem = OrdemServico.query.get(ordem_id)
+    
+    if not ordem:
+        flash('Ordem não encontrada', 'error')
+        return redirect(url_for('prestador'))
+    
+    if ordem.prestador_id != user.id:
+        flash('Você não pode excluir esta ordem', 'error')
+        return redirect(url_for('prestador'))
+    
+    if ordem.status not in ['pendente', 'rascunho']:
+        flash('Esta ordem não pode ser excluída', 'error')
+        return redirect(url_for('prestador'))
+    
+    try:
+        db.session.delete(ordem)
+        db.session.commit()
+        flash('Ordem excluída com sucesso!', 'success')
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Erro ao excluir ordem: {e}")
+        flash('Erro ao excluir ordem', 'error')
+    
+    return redirect(url_for('prestador'))
+
+@app.route('/cancelar_ordem', methods=['POST'])
+@require_login
+def cancelar_ordem():
+    """Cancelar ordem de serviço"""
+    user = SessionManager.get_current_user()
+    ordem_id = request.form.get('ordem_id')
+    ordem = OrdemServico.query.get(ordem_id)
+    
+    if not ordem:
+        flash('Ordem não encontrada', 'error')
+        return redirect(url_for('dashboard'))
+    
+    # Verificar permissão
+    if ordem.cliente_id != user.id and ordem.prestador_id != user.id:
+        flash('Você não pode cancelar esta ordem', 'error')
+        return redirect(url_for('dashboard'))
+    
+    if ordem.status in ['finalizada', 'cancelada']:
+        flash('Esta ordem não pode ser cancelada', 'error')
+        return redirect(url_for('ver_ordem', ordem_id=ordem.id))
+    
+    try:
+        ordem.status = 'cancelada'
+        ordem.data_cancelamento = datetime.now()
+        db.session.commit()
+        flash('Ordem cancelada com sucesso!', 'success')
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Erro ao cancelar ordem: {e}")
+        flash('Erro ao cancelar ordem', 'error')
+    
+    return redirect(url_for('ver_ordem', ordem_id=ordem.id))
+
+@app.route('/recusar_os', methods=['POST'])
+@require_cliente
+def recusar_os():
+    """Cliente recusar ordem de serviço"""
+    user = SessionManager.get_current_user()
+    ordem_id = request.form.get('ordem_id')
+    motivo = request.form.get('motivo', '')
+    
+    ordem = OrdemServico.query.get(ordem_id)
+    
+    if not ordem:
+        flash('Ordem não encontrada', 'error')
+        return redirect(url_for('cliente'))
+    
+    if ordem.cliente_id != user.id:
+        flash('Você não pode recusar esta ordem', 'error')
+        return redirect(url_for('cliente'))
+    
+    if ordem.status != 'aguardando_aprovacao':
+        flash('Esta ordem não pode ser recusada', 'error')
+        return redirect(url_for('ver_ordem', ordem_id=ordem.id))
+    
+    try:
+        ordem.status = 'recusada'
+        ordem.motivo_recusa = motivo
+        ordem.data_recusa = datetime.now()
+        db.session.commit()
+        flash('Ordem recusada!', 'info')
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Erro ao recusar ordem: {e}")
+        flash('Erro ao recusar ordem', 'error')
+    
+    return redirect(url_for('cliente'))
+
+@app.route('/contestar_servico/<int:ordem_id>', methods=['POST'])
+@require_cliente
+def contestar_servico(ordem_id):
+    """Cliente contestar serviço finalizado"""
+    user = SessionManager.get_current_user()
+    motivo = request.form.get('motivo', '')
+    
+    ordem = OrdemServico.query.get(ordem_id)
+    
+    if not ordem:
+        flash('Ordem não encontrada', 'error')
+        return redirect(url_for('cliente'))
+    
+    if ordem.cliente_id != user.id:
+        flash('Você não pode contestar esta ordem', 'error')
+        return redirect(url_for('ver_ordem', ordem_id=ordem_id))
+    
+    if ordem.status != 'aguardando_confirmacao':
+        flash('Esta ordem não pode ser contestada', 'error')
+        return redirect(url_for('ver_ordem', ordem_id=ordem_id))
+    
+    try:
+        ordem.status = 'em_disputa'
+        ordem.motivo_contestacao = motivo
+        ordem.data_contestacao = datetime.now()
+        db.session.commit()
+        flash('Contestação registrada! Nossa equipe irá analisar.', 'info')
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Erro ao contestar serviço: {e}")
+        flash('Erro ao registrar contestação', 'error')
+    
+    return redirect(url_for('ver_ordem', ordem_id=ordem_id))
+
+@app.route('/delete_prestador_account', methods=['POST'])
+@require_prestador
+def delete_prestador_account():
+    """Deletar conta de prestador"""
+    user = SessionManager.get_current_user()
+    password = request.form.get('password')
+    
+    if not user.check_password(password):
+        flash('Senha incorreta', 'error')
+        return redirect(url_for('prestador'))
+    
+    try:
+        # Verificar se há ordens pendentes
+        ordens_pendentes = OrdemServico.query.filter_by(
+            prestador_id=user.id,
+            status='em_andamento'
+        ).count()
+        
+        if ordens_pendentes > 0:
+            flash('Não é possível excluir conta com ordens em andamento', 'error')
+            return redirect(url_for('prestador'))
+        
+        # Deletar conta
+        db.session.delete(user)
+        db.session.commit()
+        session.clear()
+        flash('Conta excluída com sucesso', 'success')
+        return redirect(url_for('index'))
+        
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Erro ao deletar conta: {e}")
+        flash('Erro ao excluir conta', 'error')
+        return redirect(url_for('prestador'))
+
 # Error handlers
 @app.errorhandler(404)
 def not_found(error):
