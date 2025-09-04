@@ -89,6 +89,8 @@ Wallet.query.order_by(db.desc(db.func.coalesce(Wallet.created_at, db.func.now())
 - [ ] A mudança pode criar IDs duplicados?
 - [ ] A mudança pode violar constraints?
 - [ ] A mudança pode afetar índices?
+- [ ] **Valores DEFAULT estão funcionando para INSERT manual?**
+- [ ] **Campos com datetime.now() podem ficar NULL em INSERT direto?**
 
 ### Tabelas Críticas (NUNCA modificar sem análise completa):
 1. **wallets** - Contém todos os saldos

@@ -139,7 +139,7 @@
                                     </td>
                                     <td class="text-primary fw-bold">
                                         {% if wallet %}
-                                            {{ "{:,.2f}".format(wallet.get_total_balance() if hasattr(wallet, 'get_total_balance') else 0) }} TC
+                                            {{ "{:,.2f}".format((wallet.balance_available if wallet.balance_available else 0) + (wallet.balance_locked if wallet.balance_locked else 0)) }} TC
                                         {% else %}
                                             0.00 TC
                                         {% endif %}
