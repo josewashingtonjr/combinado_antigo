@@ -136,20 +136,8 @@ def dashboard():
     elif user.user_type == 'cliente':
         return redirect(url_for('cliente'))
     elif user.user_type == 'dual':
-        return render_template('prestador.html', 
-                             user=user,
-                             total_os=total_os,
-                             os_ativas=os_ativas,
-                             os_finalizadas=os_finalizadas,
-                             os_canceladas=os_canceladas,
-                             wallet_balance=wallet_balance,
-                             recent_orders=recent_orders,
-                             convites_recebidos=convites_recebidos)
-    return render_template('cliente.html',
-                         user=user,
-                         recent_orders=recent_orders,
-                         wallet_balance=wallet_balance,
-                         convites_enviados=convites_enviados)
+        return redirect(url_for('prestador'))
+    return redirect(url_for('cliente'))
 
 @app.route('/prestador')
 @require_prestador
@@ -743,7 +731,7 @@ def admin_configuracoes():
         'taxa_plataforma': float(taxa_plataforma) * 100
     }
     
-    return render_template('admin_configuracoes.html', config=config)
+    return render_template('admin_configuracoes.html', configs=config, config=config)
 
 @app.route('/admin/logout')
 def admin_logout():
@@ -855,16 +843,21 @@ def admin_wallets():
         total_wallets = len(wallets)
         total_balance = sum(w.balance_available + w.balance_locked for w in wallets)
         
+        stats = {
+            'total_wallets': total_wallets,
+            'total_balance': total_balance,
+            'total_locked': sum(w.balance_locked for w in wallets),
+            'total_in_escrow': 0  # Placeholder
+        }
         return render_template('admin/wallets_dashboard.html',
                              wallets=wallets,
-                             total_wallets=total_wallets,
-                             total_balance=total_balance)
+                             stats=stats)
     except Exception as e:
         logger.error(f"Erro ao carregar carteiras: {e}")
+        stats = {'total_wallets': 0, 'total_balance': 0, 'total_locked': 0, 'total_in_escrow': 0}
         return render_template('admin/wallets_dashboard.html',
                              wallets=[],
-                             total_wallets=0,
-                             total_balance=0)
+                             stats=stats)
 
 @app.route('/admin/logs_rebalanceamento')
 @admin_required
