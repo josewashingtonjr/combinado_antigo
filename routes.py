@@ -396,6 +396,12 @@ def register():
             session['last_activity'] = datetime.now().isoformat()
             session.permanent = True
             
+            # Definir papel inicial baseado no contexto
+            if preferred_role:
+                SessionManager.switch_role(preferred_role)
+            else:
+                SessionManager.switch_role('cliente')  # Padrão
+            
             # Auto-associar ordens pendentes criadas para este telefone
             auto_associate_pending_orders(user)
             
@@ -435,8 +441,9 @@ def logout():
     return redirect(url_for('index'))
 
 @app.route('/switch_role')
+@app.route('/switch_role/<role>')
 @require_login
-def switch_role():
+def switch_role(role=None):
     """Alternar entre papéis de cliente e prestador"""
     user = SessionManager.get_current_user()
     
@@ -445,10 +452,23 @@ def switch_role():
         flash('Usuário não encontrado', 'error')
         return redirect(url_for('dashboard'))
     
-    # Obter papel atual
+    # Se o papel foi especificado na URL
+    if role:
+        if role == 'prestador':
+            SessionManager.switch_role('prestador')
+            flash('Agora você está atuando como Prestador de Serviço!', 'success')
+            return redirect(url_for('prestador'))
+        elif role == 'cliente':
+            SessionManager.switch_role('cliente')
+            flash('Agora você está atuando como Cliente!', 'success')
+            return redirect(url_for('cliente'))
+        else:
+            flash('Papel inválido', 'error')
+            return redirect(url_for('select_role'))
+    
+    # Se não foi especificado, alternar para o oposto do atual
     current_role = SessionManager.get_current_role()
     
-    # Alternar o papel usando SessionManager
     if current_role == 'cliente':
         new_role = 'prestador'
         SessionManager.switch_role('prestador')

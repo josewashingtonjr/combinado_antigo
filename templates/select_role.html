@@ -3,6 +3,39 @@
 {% block title %}Selecionar Papel - Combinado{% endblock %}
 
 {% block content %}
+<style>
+    .role-card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        cursor: pointer;
+        min-height: 280px;
+    }
+    
+    .role-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.15) !important;
+    }
+    
+    .role-card a {
+        display: block;
+        height: 100%;
+    }
+    
+    .role-icon {
+        transition: transform 0.3s ease;
+    }
+    
+    .role-card:hover .role-icon {
+        transform: scale(1.1);
+    }
+    
+    .role-card .btn {
+        transition: all 0.3s ease;
+    }
+    
+    .role-card:hover .btn {
+        transform: scale(1.05);
+    }
+</style>
 <div class="container mt-5">
     <div class="row justify-content-center">
         <div class="col-md-8">
@@ -15,19 +48,37 @@
                     
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <a href="{{ url_for('switch_role', role='prestador') }}" class="btn btn-success btn-lg w-100 h-100 d-flex flex-column align-items-center justify-content-center py-4">
-                                <i class="fas fa-tools fa-3x mb-3"></i>
-                                <h5>Prestador de Serviços</h5>
-                                <small class="text-light">Criar ordens de serviço, gerenciar tokens e receber pagamentos</small>
-                            </a>
+                            <div class="card role-card h-100 border-0 shadow-sm">
+                                <a href="{{ url_for('switch_role', role='prestador') }}" class="text-decoration-none">
+                                    <div class="card-body text-center p-4">
+                                        <div class="mb-3 role-icon">
+                                            <i class="fas fa-tools text-success" style="font-size: 4rem;"></i>
+                                        </div>
+                                        <h5 class="card-title text-success mb-3">Prestador de Serviços</h5>
+                                        <p class="card-text text-muted small">Criar ordens de serviço, gerenciar tokens e receber pagamentos</p>
+                                        <div class="mt-4">
+                                            <span class="btn btn-success btn-lg px-5">Acessar como Prestador</span>
+                                        </div>
+                                    </div>
+                                </a>
+                            </div>
                         </div>
                         
                         <div class="col-md-6 mb-3">
-                            <a href="{{ url_for('switch_role', role='cliente') }}" class="btn btn-info btn-lg w-100 h-100 d-flex flex-column align-items-center justify-content-center py-4">
-                                <i class="fas fa-shopping-cart fa-3x mb-3"></i>
-                                <h5>Cliente</h5>
-                                <small class="text-light">Contratar serviços, fazer pagamentos e avaliar prestadores</small>
-                            </a>
+                            <div class="card role-card h-100 border-0 shadow-sm">
+                                <a href="{{ url_for('switch_role', role='cliente') }}" class="text-decoration-none">
+                                    <div class="card-body text-center p-4">
+                                        <div class="mb-3 role-icon">
+                                            <i class="fas fa-shopping-cart text-info" style="font-size: 4rem;"></i>
+                                        </div>
+                                        <h5 class="card-title text-info mb-3">Cliente</h5>
+                                        <p class="card-text text-muted small">Contratar serviços, fazer pagamentos e avaliar prestadores</p>
+                                        <div class="mt-4">
+                                            <span class="btn btn-info btn-lg px-5">Acessar como Cliente</span>
+                                        </div>
+                                    </div>
+                                </a>
+                            </div>
                         </div>
                     </div>
                     
