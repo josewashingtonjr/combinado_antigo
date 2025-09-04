@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <meta name="description" content="Combinado - Plataforma segura de garantia de pagamentos com blockchain e escrow inteligente">
+    <meta name="theme-color" content="#6366f1">
+    
+    <title>{% block title %}Combinado - Garantia Inteligente de Pagamentos{% endblock %}</title>
+    
+    <!-- Preload Critical Resources -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    
+    <!-- Modern Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Pro -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Modern CSS Framework (Minimal Bootstrap) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap-utilities.min.css" rel="stylesheet">
+    
+    <!-- Modern Design System -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern-design.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    <!-- Custom Styles Block -->
+    {% block styles %}{% endblock %}
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='75' font-size='75'>🤝</text></svg>">
+</head>
+<body>
+    <!-- Skip Link for Accessibility -->
+    <a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
+    
+    <!-- Modern Navigation -->
+    <nav class="navbar-modern" role="navigation" aria-label="Navegação principal">
+        <div class="navbar-container">
+            <!-- Brand -->
+            <a class="navbar-brand" href="{{ url_for('index') }}" aria-label="Combinado - Página inicial">
+                <i class="fas fa-handshake"></i>
+                <span>Combinado</span>
+            </a>
+            
+            <!-- Mobile Menu Button -->
+            <button class="mobile-menu-btn" aria-label="Menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            
+            <!-- Navigation Menu -->
+            <ul class="navbar-menu">
+                {% if session.user_id %}
+                    <li class="navbar-item">
+                        <a class="navbar-link {{ 'active' if request.endpoint == 'dashboard' }}" href="{{ url_for('dashboard') }}">
+                            <i class="fas fa-home"></i>
+                            <span class="d-none d-lg-inline ms-1">Dashboard</span>
+                        </a>
+                    </li>
+                    
+                    <li class="navbar-item">
+                        <a class="navbar-link {{ 'active' if 'wallet' in request.endpoint }}" href="{{ url_for('wallet_view') }}">
+                            <i class="fas fa-wallet"></i>
+                            <span class="d-none d-lg-inline ms-1">Carteira</span>
+                        </a>
+                    </li>
+                    
+                    {% if session.current_role == 'prestador' %}
+                    <li class="navbar-item">
+                        <a class="navbar-link {{ 'active' if 'criar_os' in request.endpoint }}" href="{{ url_for('criar_os') }}">
+                            <i class="fas fa-plus-circle"></i>
+                            <span class="d-none d-lg-inline ms-1">Nova Ordem</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    <!-- User Dropdown -->
+                    <li class="navbar-item dropdown">
+                        <button class="navbar-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                            <div class="user-avatar">
+                                <i class="fas fa-user"></i>
+                            </div>
+                            <span class="d-none d-md-inline">{{ session.user_name }}</span>
+                            {% if session.current_role %}
+                                <span class="badge-modern badge-primary ms-1">{{ session.current_role|capitalize }}</span>
+                            {% endif %}
+                        </button>
+                        
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <div class="dropdown-header">
+                                <strong>{{ session.user_name }}</strong>
+                                <small class="text-muted d-block">{{ session.user_email }}</small>
+                            </div>
+                            
+                            <hr class="dropdown-divider">
+                            
+                            <a class="dropdown-item" href="{{ url_for('dashboard') }}">
+                                <i class="fas fa-tachometer-alt me-2"></i>Minha Conta
+                            </a>
+                            
+                            {% if session.user_type == 'dual' %}
+                                <hr class="dropdown-divider">
+                                <h6 class="dropdown-header">Alternar Papel</h6>
+                                {% if session.current_role == 'prestador' %}
+                                    <a class="dropdown-item" href="{{ url_for('switch_role', role='cliente') }}">
+                                        <i class="fas fa-shopping-cart me-2 text-info"></i>Modo Cliente
+                                    </a>
+                                {% else %}
+                                    <a class="dropdown-item" href="{{ url_for('switch_role', role='prestador') }}">
+                                        <i class="fas fa-tools me-2 text-success"></i>Modo Prestador
+                                    </a>
+                                {% endif %}
+                            {% endif %}
+                            
+                            <hr class="dropdown-divider">
+                            
+                            <a class="dropdown-item text-danger" href="{{ url_for('logout') }}">
+                                <i class="fas fa-sign-out-alt me-2"></i>Sair
+                            </a>
+                        </div>
+                    </li>
+                    
+                {% elif session.admin_id %}
+                    <!-- Admin Navigation -->
+                    <li class="navbar-item">
+                        <a class="navbar-link {{ 'active' if 'admin_dashboard' in request.endpoint }}" href="{{ url_for('admin_dashboard') }}">
+                            <i class="fas fa-chart-line"></i>
+                            <span class="d-none d-lg-inline ms-1">Dashboard</span>
+                        </a>
+                    </li>
+                    
+                    <li class="navbar-item">
+                        <a class="navbar-link {{ 'active' if 'admin_users' in request.endpoint }}" href="{{ url_for('admin_users') }}">
+                            <i class="fas fa-users"></i>
+                            <span class="d-none d-lg-inline ms-1">Usuários</span>
+                        </a>
+                    </li>
+                    
+                    <li class="navbar-item">
+                        <a class="navbar-link {{ 'active' if 'wallets' in request.endpoint }}" href="/admin/wallets">
+                            <i class="fas fa-wallet"></i>
+                            <span class="d-none d-lg-inline ms-1">Carteiras</span>
+                        </a>
+                    </li>
+                    
+                    <li class="navbar-item dropdown">
+                        <button class="navbar-link dropdown-toggle" data-bs-toggle="dropdown">
+                            <div class="user-avatar admin">
+                                <i class="fas fa-user-shield"></i>
+                            </div>
+                            <span class="d-none d-md-inline">Admin</span>
+                        </button>
+                        
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <a class="dropdown-item" href="{{ url_for('admin_configuracoes') }}">
+                                <i class="fas fa-cog me-2"></i>Configurações
+                            </a>
+                            <a class="dropdown-item" href="/admin/escrow">
+                                <i class="fas fa-lock me-2"></i>Escrow
+                            </a>
+                            <hr class="dropdown-divider">
+                            <a class="dropdown-item text-danger" href="{{ url_for('logout') }}">
+                                <i class="fas fa-sign-out-alt me-2"></i>Sair
+                            </a>
+                        </div>
+                    </li>
+                    
+                {% else %}
+                    <!-- Guest Navigation -->
+                    <li class="navbar-item">
+                        <a class="navbar-link" href="{{ url_for('login') }}">
+                            <i class="fas fa-sign-in-alt"></i>
+                            <span class="d-none d-sm-inline ms-1">Entrar</span>
+                        </a>
+                    </li>
+                    <li class="navbar-item">
+                        <a class="btn-modern btn-primary-modern" href="{{ url_for('register') }}">
+                            <i class="fas fa-user-plus"></i>
+                            <span>Cadastrar</span>
+                        </a>
+                    </li>
+                {% endif %}
+            </ul>
+        </div>
+    </nav>
+    
+    <!-- Toast Container for Notifications -->
+    <div class="toast-container" aria-live="polite" aria-atomic="true"></div>
+    
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                    {% for category, message in messages %}
+                        CombinadeSystem.showNotification(
+                            "{{ message|safe }}", 
+                            "{{ 'error' if category == 'error' else 'success' if category == 'success' else 'info' }}"
+                        );
+                    {% endfor %}
+                });
+            </script>
+        {% endif %}
+    {% endwith %}
+    
+    <!-- Main Content Area -->
+    <main id="main-content" class="fade-in">
+        {% block content %}{% endblock %}
+    </main>
+    
+    <!-- Modern Footer -->
+    <footer class="footer-modern">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-brand">
+                    <h5>
+                        <i class="fas fa-handshake"></i>
+                        <span>Combinado</span>
+                    </h5>
+                    <p>Plataforma segura de garantia de pagamentos com blockchain e escrow inteligente</p>
+                    <div class="footer-badges">
+                        <span class="badge-modern badge-primary">
+                            <i class="fas fa-shield-alt"></i> Seguro
+                        </span>
+                        <span class="badge-modern badge-success">
+                            <i class="fas fa-lock"></i> Criptografado
+                        </span>
+                        <span class="badge-modern badge-info">
+                            <i class="fas fa-cube"></i> Blockchain
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="footer-links">
+                    <h6>Links Rápidos</h6>
+                    <ul>
+                        <li><a href="#como-funciona">Como Funciona</a></li>
+                        <li><a href="#seguranca">Segurança</a></li>
+                        <li><a href="#termos">Termos de Uso</a></li>
+                        <li><a href="#privacidade">Privacidade</a></li>
+                    </ul>
+                </div>
+                
+                <div class="footer-contact">
+                    <h6>Contato</h6>
+                    <p>
+                        <i class="fas fa-user-tie me-2"></i>W-Jr.
+                    </p>
+                    <p>
+                        <i class="fas fa-phone me-2"></i>(89) 98137-5841
+                    </p>
+                    <p>
+                        <i class="fas fa-envelope me-2"></i>contato@combinado.com.br
+                    </p>
+                </div>
+                
+                <div class="footer-info">
+                    <h6>Sistema</h6>
+                    <p>
+                        <i class="fas fa-code-branch me-2"></i>
+                        Versão {{ system_version|default('1.1') }}
+                    </p>
+                    <p>
+                        <i class="fas fa-server me-2"></i>
+                        Status: <span class="status-dot online"></span> Online
+                    </p>
+                    <p class="text-muted">
+                        &copy; 2025 Combinado. Todos os direitos reservados.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+    
+    <!-- Floating Action Button (if needed) -->
+    {% if session.user_id and session.current_role == 'prestador' %}
+    <button class="btn-float" onclick="window.location.href='{{ url_for('criar_os') }}'">
+        <i class="fas fa-plus"></i>
+    </button>
+    {% endif %}
+    
+    <!-- Theme Toggle Button -->
+    <button class="theme-toggle" aria-label="Alternar tema">
+        <i class="fas fa-moon"></i>
+    </button>
+    
+    <!-- Modern JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/modern.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    
+    <!-- Page Specific Scripts -->
+    {% block scripts %}{% endblock %}
+    
+    <!-- PWA Support -->
+    <script>
+        // Register service worker for offline support
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            });
+        }
+    </script>
+    
+    <!-- Performance Monitoring -->
+    <script>
+        // Log performance metrics
+        window.addEventListener('load', () => {
+            const perfData = window.performance.timing;
+            const pageLoadTime = perfData.loadEventEnd - perfData.navigationStart;
+            console.log('Page load time:', pageLoadTime + 'ms');
+        });
+    </script>
+    
+    <style>
+        /* Quick inline styles for immediate rendering */
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--gradient-primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 14px;
+            margin-right: 8px;
+        }
+        
+        .user-avatar.admin {
+            background: var(--gradient-danger);
+        }
+        
+        .footer-modern {
+            background: var(--gradient-dark);
+            color: white;
+            padding: 3rem 0 2rem;
+            margin-top: auto;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .footer-modern::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+        }
+        
+        .footer-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+        }
+        
+        .footer-badges {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            flex-wrap: wrap;
+        }
+        
+        .footer-links ul {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .footer-links a {
+            color: rgba(255,255,255,0.8);
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+        
+        .footer-links a:hover {
+            color: white;
+        }
+        
+        .status-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-dot.online {
+            background: #10b981;
+        }
+        
+        @media (max-width: 768px) {
+            .footer-content {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+            
+            .footer-badges {
+                justify-content: center;
+            }
+        }
+    </style>
+</body>
+</html>
