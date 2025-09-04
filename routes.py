@@ -695,6 +695,18 @@ def prestador():
     total_servicos = len([o for o in orders if o.status == 'finalizado'])
     total_faturamento = sum([float(o.valor) for o in orders if o.status == 'finalizado'])
     total_taxas_pagas = sum([float(o.taxa_paga or 0) for o in orders if o.status == 'finalizado'])
+    
+    # Adicionar penalidades de cancelamento pagas por este prestador
+    from wallet_models import WalletTransaction
+    prestador_wallet = WalletService.get_user_wallet(user_id)
+    if prestador_wallet:
+        penalidades_pagas = db.session.query(db.func.sum(WalletTransaction.amount)).filter(
+            WalletTransaction.from_wallet_id == prestador_wallet.id,
+            WalletTransaction.description.like('%Penalidade por cancelamento%'),
+            WalletTransaction.transaction_type == 'transfer_from_guarantee'
+        ).scalar() or 0
+        total_taxas_pagas += float(penalidades_pagas)
+    
     total_recebido = sum([float(o.valor_recebido or 0) for o in orders if o.status == 'finalizado'])
     
     financial_data = {
