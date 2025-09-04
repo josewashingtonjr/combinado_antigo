@@ -251,11 +251,12 @@
             box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
         }
 
-        /* Responsive */
+        /* Responsive - Corrigido para funcionar corretamente */
         @media (max-width: 991.98px) {
             .admin-sidebar {
                 transform: translateX(-100%);
                 transition: transform 0.3s ease;
+                z-index: 1055; /* Maior que qualquer overlay */
             }
             
             .admin-sidebar.show {
@@ -264,6 +265,18 @@
             
             .admin-content {
                 margin-left: 0;
+            }
+            
+            /* Garantir que links sejam clicáveis */
+            .admin-sidebar .sidebar-nav-link {
+                position: relative;
+                z-index: 1060;
+                pointer-events: all;
+            }
+            
+            /* Corrigir overlay do offcanvas */
+            .offcanvas-backdrop {
+                z-index: 1050;
             }
         }
 
@@ -358,7 +371,7 @@
     </header>
 
     <!-- Admin Sidebar -->
-    <aside class="admin-sidebar offcanvas-lg offcanvas-start" id="adminSidebar">
+    <aside class="admin-sidebar offcanvas-lg offcanvas-start" id="adminSidebar" tabindex="-1">
         <!-- Dashboard -->
         <div class="sidebar-section">
             <h6 class="sidebar-title">Dashboard</h6>
@@ -478,16 +491,43 @@
             const sidebarLinks = document.querySelectorAll('.sidebar-nav-link');
             const sidebar = document.getElementById('adminSidebar');
             
+            // Forçar links clicáveis - CORREÇÃO PRINCIPAL
             sidebarLinks.forEach(link => {
-                link.addEventListener('click', function() {
+                link.style.pointerEvents = 'all';
+                link.style.position = 'relative';
+                link.style.zIndex = '1060';
+                
+                link.addEventListener('click', function(e) {
+                    // Garantir que o clique seja processado
+                    e.stopPropagation();
+                    
+                    // Esconder sidebar em mobile após navegação
                     if (window.innerWidth < 992) {
-                        const bsOffcanvas = bootstrap.Offcanvas.getInstance(sidebar);
-                        if (bsOffcanvas) {
-                            bsOffcanvas.hide();
-                        }
+                        setTimeout(() => {
+                            const bsOffcanvas = bootstrap.Offcanvas.getInstance(sidebar);
+                            if (bsOffcanvas) {
+                                bsOffcanvas.hide();
+                            }
+                        }, 100);
                     }
                 });
             });
+            
+            // Debug para identificar problemas de clique
+            sidebar.addEventListener('click', function(e) {
+                console.log('Clique no sidebar:', e.target);
+            });
+        });
+        
+        // Verificar estado do menu no resize
+        window.addEventListener('resize', function() {
+            const sidebar = document.getElementById('adminSidebar');
+            if (window.innerWidth >= 992) {
+                const bsOffcanvas = bootstrap.Offcanvas.getInstance(sidebar);
+                if (bsOffcanvas) {
+                    bsOffcanvas.hide();
+                }
+            }
         });
     </script>
 
