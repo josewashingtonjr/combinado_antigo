@@ -284,6 +284,16 @@ def register():
             flash('Telefone é obrigatório', 'error')
             return render_template('register.html')
         
+        # Validar força da senha
+        if not password or len(password) < 8:
+            flash('Senha deve ter pelo menos 8 caracteres', 'error')
+            return render_template('register.html')
+        
+        # Verificar se senha tem pelo menos um número e uma letra
+        if not any(c.isdigit() for c in password) or not any(c.isalpha() for c in password):
+            flash('Senha deve conter pelo menos uma letra e um número', 'error')
+            return render_template('register.html')
+        
         # Validate CPF
         if not cpf:
             flash('CPF é obrigatório para criar sua carteira digital', 'error')
@@ -1470,8 +1480,16 @@ def finalizar_servico():
             # Finalização pelo prestador registrada no histórico
             logging.info(f'Prestador finalizou ordem {ordem.id} - aguardando confirmação do cliente')
             
-            # TODO: Aqui seria enviada notificação para o cliente confirmar/avaliar
-            # messaging_service.send_confirmation_request(ordem)
+            # Enviar notificação para o cliente confirmar/avaliar
+            try:
+                from messaging_service import WhatsAppService
+                cliente = User.query.get(ordem.cliente_id)
+                if cliente and cliente.phone:
+                    WhatsAppService.send_service_completion_notification(cliente.phone, ordem)
+                    logging.info(f'Notificação de conclusão enviada para cliente {cliente.id} sobre ordem {ordem.id}')
+            except Exception as e:
+                logging.error(f'Erro ao enviar notificação: {e}')
+                # Não falhar a operação se a notificação falhar
             
             db.session.commit()
             flash('Serviço marcado como concluído! O cliente receberá uma notificação para confirmar e avaliar o serviço. Seus tokens serão liberados após a confirmação.', 'info')
@@ -1634,6 +1652,15 @@ def contestar_servico():
         # Registrar contestação como transação
         # Contestação registrada no histórico da ordem
         logging.info(f'Serviço contestado - Ordem {ordem.id}: {motivo_contestacao[:100]}')
+        
+        # Notificar administradores sobre nova disputa
+        try:
+            admins = AdminUser.query.filter_by(active=True).all()
+            for admin in admins:
+                # Aqui poderia enviar email ou notificação push
+                logging.info(f'Nova disputa na ordem {ordem.id} - Admin {admin.email} deve ser notificado')
+        except Exception as e:
+            logging.error(f'Erro ao notificar admins: {e}')
         
         db.session.commit()
         
