@@ -1,0 +1,321 @@
+/* Wallet Section - Design Padronizado */
+
+.wallet-section {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 20px;
+    padding: 2rem;
+    margin: 2rem 0;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+}
+
+.wallet-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid rgba(255,255,255,0.2);
+}
+
+.wallet-title {
+    color: white;
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.wallet-title i {
+    font-size: 1.75rem;
+    color: #ffd700;
+}
+
+/* Cards de Saldo */
+.wallet-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.wallet-card {
+    background: rgba(255,255,255,0.95);
+    border-radius: 15px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+.wallet-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+}
+
+.wallet-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #667eea, #764ba2);
+}
+
+.wallet-card.available::before {
+    background: linear-gradient(90deg, #00b09b, #96c93d);
+}
+
+.wallet-card.blocked::before {
+    background: linear-gradient(90deg, #f093fb, #f5576c);
+}
+
+.wallet-card.pending::before {
+    background: linear-gradient(90deg, #fa709a, #fee140);
+}
+
+.wallet-card-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1rem;
+    font-size: 1.5rem;
+}
+
+.wallet-card.available .wallet-card-icon {
+    background: linear-gradient(135deg, #00b09b, #96c93d);
+    color: white;
+}
+
+.wallet-card.blocked .wallet-card-icon {
+    background: linear-gradient(135deg, #f093fb, #f5576c);
+    color: white;
+}
+
+.wallet-card.pending .wallet-card-icon {
+    background: linear-gradient(135deg, #fa709a, #fee140);
+    color: white;
+}
+
+.wallet-card.conversion .wallet-card-icon {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+}
+
+.wallet-card-value {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #2c3e50;
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.wallet-card-value small {
+    font-size: 1rem;
+    font-weight: 400;
+    color: #7f8c8d;
+}
+
+.wallet-card-label {
+    font-size: 0.9rem;
+    color: #7f8c8d;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 0.5rem;
+}
+
+.wallet-card-info {
+    font-size: 0.85rem;
+    color: #95a5a6;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.wallet-card-info i {
+    font-size: 0.75rem;
+}
+
+/* Botões de Ação */
+.wallet-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+}
+
+.wallet-action-btn {
+    padding: 1rem 1.5rem;
+    border-radius: 12px;
+    border: none;
+    font-weight: 600;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    transition: all 0.3s ease;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.wallet-action-btn i {
+    font-size: 1.25rem;
+}
+
+.wallet-action-btn.primary {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: white;
+}
+
+.wallet-action-btn.primary:hover {
+    background: linear-gradient(135deg, #5a67d8, #6b46b3);
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(102,126,234,0.4);
+}
+
+.wallet-action-btn.success {
+    background: linear-gradient(135deg, #00b09b, #96c93d);
+    color: white;
+}
+
+.wallet-action-btn.success:hover {
+    background: linear-gradient(135deg, #00a08b, #86b92d);
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(0,176,155,0.4);
+}
+
+.wallet-action-btn.warning {
+    background: linear-gradient(135deg, #f093fb, #f5576c);
+    color: white;
+}
+
+.wallet-action-btn.warning:hover {
+    background: linear-gradient(135deg, #e083eb, #e5475c);
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(240,147,251,0.4);
+}
+
+.wallet-action-btn.info {
+    background: linear-gradient(135deg, #4facfe, #00f2fe);
+    color: white;
+}
+
+.wallet-action-btn.info:hover {
+    background: linear-gradient(135deg, #3f9cee, #00e2ee);
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(79,172,254,0.4);
+}
+
+.wallet-action-btn.outline {
+    background: white;
+    color: #667eea;
+    border: 2px solid #667eea;
+}
+
+.wallet-action-btn.outline:hover {
+    background: #667eea;
+    color: white;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(102,126,234,0.4);
+}
+
+/* Informações Adicionais */
+.wallet-info-box {
+    background: rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-top: 2rem;
+    border: 1px solid rgba(255,255,255,0.2);
+}
+
+.wallet-info-box h5 {
+    color: white;
+    font-size: 1.1rem;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.wallet-info-box p {
+    color: rgba(255,255,255,0.9);
+    font-size: 0.95rem;
+    margin-bottom: 0.5rem;
+    padding-left: 1.5rem;
+}
+
+.wallet-info-box i {
+    color: #ffd700;
+}
+
+/* Responsividade */
+@media (max-width: 768px) {
+    .wallet-section {
+        padding: 1.5rem;
+        margin: 1rem 0;
+    }
+    
+    .wallet-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1rem;
+    }
+    
+    .wallet-cards {
+        grid-template-columns: 1fr;
+    }
+    
+    .wallet-actions {
+        grid-template-columns: 1fr;
+    }
+    
+    .wallet-card-value {
+        font-size: 1.75rem;
+    }
+}
+
+/* Animações */
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.05);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+.wallet-card-icon {
+    animation: pulse 2s infinite;
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+    .wallet-card {
+        background: rgba(30,30,30,0.95);
+    }
+    
+    .wallet-card-value {
+        color: #ecf0f1;
+    }
+    
+    .wallet-card-label {
+        color: #bdc3c7;
+    }
+    
+    .wallet-action-btn.outline {
+        background: #2c3e50;
+        color: #ecf0f1;
+        border-color: #667eea;
+    }
+}

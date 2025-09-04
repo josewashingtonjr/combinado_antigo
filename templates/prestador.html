@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/wallet-section.css') }}">
+{% endblock %}
+
 {% block title %}Área do Prestador - Combinado{% endblock %}
 
 {% block content %}
@@ -159,84 +163,95 @@
     </div>
     
     <!-- Modern Wallet Section -->
-    <div class="quick-actions">
-        <h4><i class="fas fa-coins me-2"></i>Carteira de Tokens</h4>
+    <div class="wallet-section">
+        <div class="wallet-header">
+            <h4 class="wallet-title">
+                <i class="fas fa-coins"></i>
+                Carteira de Tokens
+            </h4>
+        </div>
         
-        <div class="row g-4 mb-4">
-            <div class="col-md-3">
-                <div class="modern-stat-card">
-                    <div class="stat-icon-modern">
-                        <i class="fas fa-wallet"></i>
-                    </div>
-                    <div class="stat-value">{{ "%.2f"|format(saldo_tokens) }}</div>
-                    <div class="stat-label">Disponíveis</div>
-                    <div class="stat-change positive">
-                        <i class="fas fa-coins me-1"></i>Para saque
-                    </div>
+        <div class="wallet-cards">
+            <div class="wallet-card available">
+                <div class="wallet-card-icon">
+                    <i class="fas fa-wallet"></i>
+                </div>
+                <div class="wallet-card-value">
+                    {{ "%.2f"|format(saldo_tokens) }}
+                    <small>tokens</small>
+                </div>
+                <div class="wallet-card-label">Saldo Disponível</div>
+                <div class="wallet-card-info">
+                    <i class="fas fa-check-circle"></i> Prontos para uso
                 </div>
             </div>
             
-            <div class="col-md-3">
-                <div class="modern-stat-card">
-                    <div class="stat-icon-modern">
-                        <i class="fas fa-lock"></i>
-                    </div>
-                    <div class="stat-value">{{ "%.2f"|format(saldo_garantia) }}</div>
-                    <div class="stat-label">Bloqueados</div>
-                    <div class="stat-change positive">
-                        <i class="fas fa-shield-alt me-1"></i>Em garantia
-                    </div>
+            <div class="wallet-card blocked">
+                <div class="wallet-card-icon">
+                    <i class="fas fa-lock"></i>
+                </div>
+                <div class="wallet-card-value">
+                    {{ "%.2f"|format(saldo_garantia) }}
+                    <small>tokens</small>
+                </div>
+                <div class="wallet-card-label">Em Garantia</div>
+                <div class="wallet-card-info">
+                    <i class="fas fa-shield-alt"></i> Bloqueados temporariamente
                 </div>
             </div>
             
-            <div class="col-md-3">
-                <div class="modern-stat-card">
-                    <div class="stat-icon-modern">
-                        <i class="fas fa-calculator"></i>
-                    </div>
-                    <div class="stat-value">{{ "%.2f"|format(total_tokens) }}</div>
-                    <div class="stat-label">Total</div>
-                    <div class="stat-change positive">
-                        <i class="fas fa-plus me-1"></i>Patrimônio
-                    </div>
+            <div class="wallet-card pending">
+                <div class="wallet-card-icon">
+                    <i class="fas fa-calculator"></i>
+                </div>
+                <div class="wallet-card-value">
+                    {{ "%.2f"|format(total_tokens) }}
+                    <small>tokens</small>
+                </div>
+                <div class="wallet-card-label">Total Acumulado</div>
+                <div class="wallet-card-info">
+                    <i class="fas fa-chart-line"></i> Patrimônio total
                 </div>
             </div>
             
-            <div class="col-md-3">
-                <div class="modern-stat-card">
-                    <div class="stat-icon-modern">
-                        <i class="fas fa-exchange-alt"></i>
-                    </div>
-                    <div class="stat-value">1:1</div>
-                    <div class="stat-label">Conversão</div>
-                    <div class="stat-change positive">
-                        <i class="fas fa-equals me-1"></i>1 Token = R$ 1,00
-                    </div>
+            <div class="wallet-card conversion">
+                <div class="wallet-card-icon">
+                    <i class="fas fa-exchange-alt"></i>
+                </div>
+                <div class="wallet-card-value">
+                    1:1
+                </div>
+                <div class="wallet-card-label">Taxa de Conversão</div>
+                <div class="wallet-card-info">
+                    <i class="fas fa-equals"></i> 1 Token = R$ 1,00
                 </div>
             </div>
         </div>
         
-        <div class="row g-3">
-            <div class="col-md-3">
-                <button class="btn btn-success w-100" data-bs-toggle="modal" data-bs-target="#buyTokensModal">
-                    <i class="fas fa-plus me-2"></i>Comprar Tokens
-                </button>
-            </div>
-            <div class="col-md-3">
-                <button class="btn btn-warning w-100" data-bs-toggle="modal" data-bs-target="#withdrawTokensModal">
-                    <i class="fas fa-money-bill-wave me-2"></i>Sacar Tokens
-                </button>
-            </div>
-            <div class="col-md-3">
-                <button class="btn btn-info w-100" data-bs-toggle="modal" data-bs-target="#tokenHistoryModal">
-                    <i class="fas fa-history me-2"></i>Histórico
-                </button>
-            </div>
-            <div class="col-md-3">
-                <button class="btn btn-outline-secondary w-100" onclick="alert('Em desenvolvimento')">
-                    <i class="fas fa-chart-line me-2"></i>Relatórios
-                </button>
-            </div>
+        <div class="wallet-actions">
+            <button class="wallet-action-btn success" data-bs-toggle="modal" data-bs-target="#buyTokensModal">
+                <i class="fas fa-plus-circle"></i>
+                Comprar Tokens
+            </button>
+            <button class="wallet-action-btn warning" data-bs-toggle="modal" data-bs-target="#withdrawTokensModal">
+                <i class="fas fa-money-bill-wave"></i>
+                Sacar Tokens
+            </button>
+            <button class="wallet-action-btn info" data-bs-toggle="modal" data-bs-target="#tokenHistoryModal">
+                <i class="fas fa-history"></i>
+                Histórico
+            </button>
+            <button class="wallet-action-btn outline" onclick="alert('Em desenvolvimento')">
+                <i class="fas fa-chart-line"></i>
+                Relatórios
+            </button>
+        </div>
+        
+        <div class="wallet-info-box">
+            <h5><i class="fas fa-info-circle"></i> Como funcionam os tokens?</h5>
+            <p><i class="fas fa-check"></i> Tokens disponíveis podem ser usados para garantir serviços</p>
+            <p><i class="fas fa-check"></i> Tokens bloqueados são liberados após conclusão do serviço</p>
+            <p><i class="fas fa-check"></i> Você pode sacar tokens a qualquer momento via PIX</p>
         </div>
     </div>
     
