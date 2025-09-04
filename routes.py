@@ -11,6 +11,7 @@ from escrow_models import EscrowWallet
 from services.wallet_service import WalletService
 from services.escrow_service import EscrowService
 from services.transaction_processor import TransactionProcessor
+from auth.decorators import require_login, require_prestador, require_cliente, admin_required
 from functools import wraps
 from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -41,53 +42,7 @@ class SessionManager:
         session['last_activity'] = datetime.now().isoformat()
         return True
 
-# Decorators
-def require_login(f):
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
-        if not SessionManager.check_session_timeout():
-            flash('Sua sessão expirou. Por favor, faça login novamente.', 'warning')
-            return redirect(url_for('login'))
-        if 'user_id' not in session:
-            flash('Por favor, faça login primeiro', 'error')
-            return redirect(url_for('login'))
-        return f(*args, **kwargs)
-    return decorated_function
-
-def require_prestador(f):
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
-        user = SessionManager.get_current_user()
-        if not user:
-            flash('Por favor, faça login primeiro', 'error')
-            return redirect(url_for('login'))
-        if user.user_type not in ['prestador', 'dual']:
-            flash('Acesso negado. Esta área é exclusiva para prestadores.', 'error')
-            return redirect(url_for('dashboard'))
-        return f(*args, **kwargs)
-    return decorated_function
-
-def require_cliente(f):
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
-        user = SessionManager.get_current_user()
-        if not user:
-            flash('Por favor, faça login primeiro', 'error')
-            return redirect(url_for('login'))
-        if user.user_type not in ['cliente', 'dual']:
-            flash('Acesso negado. Esta área é exclusiva para clientes.', 'error')
-            return redirect(url_for('dashboard'))
-        return f(*args, **kwargs)
-    return decorated_function
-
-def admin_required(f):
-    @wraps(f)
-    def decorated_function(*args, **kwargs):
-        if 'admin_id' not in session:
-            flash('Acesso negado. Login de administrador necessário.', 'error')
-            return redirect(url_for('admin_login'))
-        return f(*args, **kwargs)
-    return decorated_function
+# Decorators moved to auth/decorators.py - Using imported versions
 
 # Public Routes
 @app.route('/')
