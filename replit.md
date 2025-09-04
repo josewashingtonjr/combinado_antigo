@@ -62,6 +62,24 @@ Authentication uses Flask sessions with Werkzeug for password hashing. Separate 
 
 # Recent Changes
 
+## Setembro 2025 - Versão 1.8 (Restauração Completa do Sistema)
+- **CORRUPÇÃO CRÍTICA DETECTADA**: Arquivo routes.py foi corrompido perdendo múltiplas rotas essenciais
+- **DIAGNÓSTICO SISTEMÁTICO**: Análise de templates revelou 15+ rotas inexistentes causando erros 500
+- **RESTAURAÇÃO COMPLETA EXECUTADA**: Reconstrução total do routes.py consultando toda estrutura do projeto
+- **ROTAS CRÍTICAS RESTAURADAS**: 
+  * Wallet: `wallet_view`, `wallet_buy_tokens`, `wallet_sell_tokens`
+  * Cliente: `cliente_criar_convite`, `cliente_listar_convites`, `cliente_ver_convite`
+  * Ordens: `editar_os`, `excluir_os`, `cancelar_ordem`, `recusar_os`, `contestar_servico`
+  * Admin: `admin_tokens`, `admin_auditoria`, `admin_disputas`, `admin_wallets`, `admin_logs_rebalanceamento`
+  * Geral: `visualizar_os`, `delete_prestador_account`
+- **PROCEDIMENTO DE RECUPERAÇÃO DOCUMENTADO**:
+  1. Identificar rotas faltantes via análise de templates (`grep url_for templates/`)
+  2. Consultar estrutura completa do projeto para entender arquitetura
+  3. Reconstruir rotas baseado em funcionalidades existentes
+  4. Testar sistematicamente todas as páginas principais
+- **SISTEMA 100% RESTAURADO**: Todas as 7 páginas principais funcionando perfeitamente
+- **INTEGRIDADE VALIDADA**: Cliente, Prestador, Admin e sistema de convites operacionais
+
 ## Setembro 2025 - Versão 1.7 (Correção Crítica de Race Condition)
 - **VULNERABILIDADE CRÍTICA DETECTADA**: Compra simultânea de tokens criava tokens fantasma
 - **TESTE DE CONCORRÊNCIA CRIADO**: test_race_condition.py prova a vulnerabilidade
