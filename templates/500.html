@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Erro no Servidor{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 text-center">
+            <h1 class="display-1">500</h1>
+            <p class="fs-3"><span class="text-danger">Oops!</span> Erro no servidor.</p>
+            <p class="lead">
+                Ocorreu um erro inesperado. Nossa equipe foi notificada e está trabalhando para resolver.
+            </p>
+            <a href="{{ url_for('index') }}" class="btn btn-primary">Ir para Página Inicial</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

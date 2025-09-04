@@ -48,11 +48,11 @@
                         {% if session.user_type == 'dual' %}
                             <li class="nav-item d-md-none me-2">
                                 {% if session.current_role == 'prestador' %}
-                                    <a class="btn btn-outline-light btn-sm" href="{{ url_for('switch_role', role='cliente') }}">
+                                    <a class="btn btn-outline-light btn-sm" href="{{ url_for('dashboard') }}">
                                         <i class="fas fa-shopping-cart"></i>
                                     </a>
                                 {% else %}
-                                    <a class="btn btn-outline-light btn-sm" href="{{ url_for('switch_role', role='prestador') }}">
+                                    <a class="btn btn-outline-light btn-sm" href="{{ url_for('dashboard') }}">
                                         <i class="fas fa-tools"></i>
                                     </a>
                                 {% endif %}
@@ -76,15 +76,15 @@
                                     <li><hr class="dropdown-divider"></li>
                                     <li><h6 class="dropdown-header text-primary">Alternar Papel:</h6></li>
                                     {% if session.current_role == 'prestador' %}
-                                        <li><a class="dropdown-item switch-role-item" href="{{ url_for('switch_role', role='cliente') }}">
+                                        <li><a class="dropdown-item switch-role-item" href="{{ url_for('cliente') }}">
                                             <i class="fas fa-shopping-cart me-2 text-info"></i>Virar Cliente
                                         </a></li>
                                     {% else %}
-                                        <li><a class="dropdown-item switch-role-item" href="{{ url_for('switch_role', role='prestador') }}">
+                                        <li><a class="dropdown-item switch-role-item" href="{{ url_for('prestador') }}">
                                             <i class="fas fa-tools me-2 text-success"></i>Virar Prestador
                                         </a></li>
                                     {% endif %}
-                                    <li><a class="dropdown-item" href="{{ url_for('select_role') }}">
+                                    <li><a class="dropdown-item" href="{{ url_for('dashboard') }}">
                                         <i class="fas fa-user-friends me-2 text-warning"></i>Selecionar Papel
                                     </a></li>
                                 {% endif %}
