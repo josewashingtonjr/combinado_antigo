@@ -6,8 +6,7 @@ Sistema de visualização e transferências
 from flask import render_template, request, redirect, url_for, session, flash, jsonify
 from app import app, db
 from models import User
-from wallet_models import Wallet, WalletTransaction
-from escrow_models import EscrowWallet
+from wallet_models import Wallet, WalletTransaction, WalletType  # RF007: migrado de escrow_models
 from services.wallet_service import WalletService
 from services.escrow_service import EscrowService
 from auth.decorators import require_login, admin_required

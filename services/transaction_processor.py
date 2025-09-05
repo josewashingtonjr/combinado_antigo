@@ -8,8 +8,7 @@ from app import db
 from models import User, OrdemServico, AdminUser, Configuracao
 from services.wallet_service import WalletService
 from services.tax_calculator import TaxCalculator
-from escrow_models import EscrowWallet, EscrowType
-from wallet_models import Wallet, WalletTransaction
+from wallet_models import Wallet, WalletTransaction, WalletType, EscrowType  # RF007: migrado de escrow_models
 
 @dataclass
 class TransactionResult:
@@ -84,15 +83,22 @@ class TransactionProcessor:
                     {'saldo_atual': saldo_cliente, 'necessario': valor_total_bloqueio_cliente}
                 )
             
-            # BLOQUEIO 1: Bloquear tokens do cliente (valor + taxa contestação)
-            novo_saldo = cliente.block_tokens_guarantee(
+            # RF005: BLOQUEAR tokens do cliente diretamente via WalletService
+            cliente_wallet = WalletService.get_user_wallet(cliente_id)
+            if not cliente_wallet:
+                return TransactionResult(False, "Carteira do cliente não encontrada")
+            
+            success_bloqueio, msg_bloqueio = WalletService.lock_funds(
+                cliente_wallet,
                 valor_total_bloqueio_cliente,
                 f'Pagamento + taxa contestação garantido - OS #{ordem.id}',
                 ordem.id
             )
             
-            if novo_saldo is False:
-                return TransactionResult(False, "Erro ao bloquear tokens do cliente")
+            if not success_bloqueio:
+                return TransactionResult(False, f"Erro ao bloquear tokens do cliente: {msg_bloqueio}")
+            
+            novo_saldo = cliente_wallet.balance_available
             
             logging.info(f"Tokens bloqueados: {valor_total_bloqueio_cliente} TC na carteira {WalletService.get_user_wallet(cliente_id).wallet_address}")
             logging.info(f"TokenService.block_tokens_guarantee: {valor_total_bloqueio_cliente} tokens bloqueados para usuário {cliente_id}. Saldo disponível: {novo_saldo:.2f}")

@@ -1,0 +1,87 @@
+Você é um engenheiro de software sênior com vasta experiência em refatoração de sistemas legados, arquitetura de software e sistemas financeiros baseados em tokens. Sua tarefa é refatorar o sistema Combinado, seguindo as diretrizes e soluções propostas no PDR de Refatoração. O objetivo é aumentar a robustez, segurança, manutenibilidade e integridade financeira do sistema.
+
+Contexto do Projeto:
+
+O sistema Combinado é uma plataforma que gerencia ordens de serviço e transações de tokens internos (1 token = 1 real). Ele possui funcionalidades de escrow para garantir pagamentos e taxas. Recentemente, foram identificadas inconsistências críticas no balanço de tokens, rastreabilidade de transações e duplicação de código.
+
+PDR de Refatoração - Soluções Propostas:
+
+Siga rigorosamente as seguintes diretrizes e implemente as soluções propostas no PDR:
+
+1. Refatoração da Lógica de Escrow e Transações:
+
+RF001: Unificação dos Modelos de Escrow e Wallet
+
+•
+Ação: Elimine escrow_models.py. Use exclusivamente wallet_models.py. A classe Wallet deve ser a única a representar carteiras, e WalletType.ESCROW deve ser usado para identificar carteiras de escrow. Certifique-se de que todos os campos e funcionalidades relevantes de EscrowWallet sejam migrados para Wallet se ainda não existirem.
+
+RF002: Refatoração do EscrowService
+
+•
+Ação: Refatore services/escrow_service.py. Este serviço deve atuar como uma camada de orquestração. Ele NÃO deve manipular diretamente os saldos das carteiras. Em vez disso, deve utilizar EXCLUSIVAMENTE os métodos transacionais do WalletService (e.g., lock_funds, unlock_funds, transfer_from_locked, transfer, burn_tokens) para todas as movimentações de tokens relacionadas a escrow. Garanta que cada operação de escrow resulte em uma WalletTransaction rastreável.
+
+RF003: Unificação do Sistema de Transações
+
+•
+Ação: Elimine o modelo EscrowTransaction de escrow_models.py. Use exclusivamente WalletTransaction de wallet_models.py para registrar TODAS as movimentações de tokens, incluindo as de escrow. O campo transaction_type em WalletTransaction deve ser estendido e utilizado para diferenciar os tipos de transação de escrow (e.g., escrow_lock, escrow_release, escrow_penalty).
+
+RF004: Correção do Uso de mint_tokens
+
+•
+Ação: Revise todo o código para garantir que o método mint_tokens (em WalletService) seja usado APENAS para a criação de novos tokens pelo Admin. Qualquer outra movimentação de tokens (transferências entre usuários, desbloqueios de garantia, devoluções de fundos) deve usar os métodos apropriados do WalletService (e.g., transfer, unlock_funds, transfer_from_locked).
+
+2. Refatoração de Código Duplicado e Lixo:
+
+RF005: Unificação da Lógica de Tokens
+
+•
+Ação: Unifique a lógica de compra, venda e saque de tokens. Crie um conjunto coeso de rotas e métodos de serviço que gerenciem todas essas operações de forma consistente. Considere uma rota /tokens com métodos HTTP apropriados (GET para saldo, POST para compra, DELETE para venda/saque) ou um serviço dedicado para essas operações.
+
+RF006: Centralização da Lógica de Saldo
+
+•
+Ação: Revise todo o código que acessa ou calcula saldos de carteira. Garanta que TODAS as consultas e manipulações de saldo chamem os métodos apropriados do WalletService (e.g., get_balance, has_sufficient_balance). Remova quaisquer métodos de conveniência de saldo da classe User em models.py que dupliquem a funcionalidade do WalletService.
+
+RF007: Organização de Arquivos
+
+•
+Ação: Mova todos os arquivos de teste (e.g., test_escrow_complete.py, test_escrow_simple.py, test_wallet_only.py) para um diretório tests/ na raiz do projeto. Arquive ou remova os arquivos de documentação e análise antigos (.md como ANALISE_MUDANCA_STRFTIME.md, CORRECOES_APLICADAS.md, etc.) que não são mais relevantes para o código ativo. Remova todo o código comentado obsoleto em routes.py, services/escrow_service.py e outros arquivos.
+
+RF008: Criação de um Serviço de Configuração
+
+•
+Ação: Crie um novo serviço, por exemplo, services/config_service.py, responsável por gerenciar todas as configurações do sistema. Este serviço deve ser o único ponto de acesso para obter e atualizar configurações do banco de dados (tabela Configuracao). Todas as chamadas diretas a Configuracao.get_config ou Configuracao.query para obter configurações devem ser substituídas por chamadas a este novo serviço.
+
+Plano de Implementação (Sequência Sugerida):
+
+1.
+Backup: Confirme que um backup completo do projeto foi realizado.
+
+2.
+Modelos: Implemente RF001 e RF003 (Unificação de Modelos de Escrow e Transações).
+
+3.
+Serviços Core: Implemente RF002 e RF004 (Refatoração de EscrowService e Correção de mint_tokens).
+
+4.
+Lógica de Negócio: Implemente RF005, RF006 e RF008 (Unificação da Lógica de Tokens, Centralização da Lógica de Saldo e Criação do ConfigService).
+
+5.
+Limpeza: Implemente RF007 (Organização de Arquivos e Limpeza de Código).
+
+6.
+Testes: Realize testes de unidade, integração e sistema completos para garantir a funcionalidade e a integridade financeira após a refatoração.
+
+Considerações Adicionais:
+
+•
+Migração de Banco de Dados: As alterações nos modelos exigirão scripts de migração de banco de dados. Planeje-os cuidadosamente.
+
+•
+Impacto na API: Esteja ciente de que as rotas e a estrutura de dados da API podem ser alteradas. Comunique quaisquer mudanças aos consumidores da API.
+
+•
+Testes Automatizados: Priorize a criação ou atualização de testes automatizados para cobrir todas as funcionalidades críticas, especialmente as transações financeiras e a lógica de escrow.
+
+Seu objetivo é entregar um código limpo, modular, eficiente e, acima de tudo, financeiramente íntegro, onde o balanço de tokens seja sempre preciso e rastreável.
+

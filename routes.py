@@ -11,7 +11,7 @@ from smart_contract_service import smart_contract_service
 from services.wallet_service import WalletService
 from services.transaction_processor import TransactionProcessor
 from services.escrow_service import EscrowService
-from escrow_models import EscrowWallet, EscrowTransaction
+from wallet_models import Wallet, WalletType, EscrowStatus  # RF007: migrado de escrow_models
 
 # Novos imports para sistema unificado de autenticação
 from auth.session_manager import SessionManager
@@ -856,12 +856,25 @@ def gerar_ordem_convite(convite_id):
         db.session.add(nova_ordem)
         db.session.flush()  # Obter ID da ordem sem commit
         
-        # Bloquear tokens como garantia (igual à ordem normal)
-        saldo_apos_bloqueio = user.block_tokens_guarantee(
+        # RF005: Bloquear tokens como garantia usando WalletService
+        from services.wallet_service import WalletService
+        user_wallet = WalletService.get_user_wallet(user.id)
+        if not user_wallet:
+            flash('❌ Carteira do usuário não encontrada', 'error')
+            return redirect(url_for('prestador_dashboard'))
+        
+        success_bloqueio, msg_bloqueio = WalletService.lock_funds(
+            user_wallet,
             tokens_garantia_necessarios,
             f'Garantia para taxas - OS #{nova_ordem.id}',
             nova_ordem.id
         )
+        
+        if not success_bloqueio:
+            flash(f'❌ Erro ao bloquear garantia: {msg_bloqueio}', 'error')
+            return redirect(url_for('prestador_dashboard'))
+        
+        saldo_apos_bloqueio = WalletService.get_balance(user.id)
         
         # Associar ordem ao convite
         convite.ordem_gerada_id = nova_ordem.id
@@ -1179,12 +1192,25 @@ def criar_os():
             db.session.add(ordem)
             db.session.flush()  # Get the order ID without committing
             
-            # Block tokens as guarantee
-            saldo_apos_bloqueio = prestador.block_tokens_guarantee(
+            # RF005: Block tokens as guarantee usando WalletService
+            from services.wallet_service import WalletService
+            prestador_wallet = WalletService.get_user_wallet(prestador.id)
+            if not prestador_wallet:
+                flash('❌ Carteira do prestador não encontrada', 'error')
+                return redirect(url_for('prestador_dashboard'))
+            
+            success_bloqueio, msg_bloqueio = WalletService.lock_funds(
+                prestador_wallet,
                 tokens_garantia_necessarios,
                 f'Garantia para taxas - OS #{ordem.id}',
                 ordem.id
             )
+            
+            if not success_bloqueio:
+                flash(f'❌ Erro ao bloquear garantia: {msg_bloqueio}', 'error')
+                return redirect(url_for('prestador_dashboard'))
+            
+            saldo_apos_bloqueio = WalletService.get_balance(prestador.id)
             
             if saldo_apos_bloqueio is False:
                 db.session.rollback()
@@ -1284,12 +1310,16 @@ def editar_os(id):
                         db.session.rollback()
                         return render_template('editar_os.html', ordem=ordem)
                     
-                    # Bloquear tokens adicionais
-                    prestador.block_tokens_guarantee(
-                        diferenca_garantia,
-                        f'Ajuste de garantia por edição (aumento) - OS #{ordem.id}',
-                        ordem.id
-                    )
+                    # RF005: Bloquear tokens adicionais usando WalletService
+                    from services.wallet_service import WalletService
+                    prestador_wallet = WalletService.get_user_wallet(prestador.id)
+                    if prestador_wallet:
+                        WalletService.lock_funds(
+                            prestador_wallet,
+                            diferenca_garantia,
+                            f'Ajuste de garantia por edição (aumento) - OS #{ordem.id}',
+                            ordem.id
+                        )
                     flash(f'Valor atualizado! {diferenca_garantia:.2f} tokens adicionais bloqueados em garantia.', 'info')
                     
                 elif diferenca_garantia < 0:
@@ -1979,7 +2009,7 @@ def admin_dashboard():
     receitas_totais = float(receitas_taxas) + float(receitas_penalidades)
     
     # ADICIONADO: Estatísticas de Escrow para dashboard principal
-    from escrow_models import EscrowWallet, EscrowStatus
+    # RF007: imports já disponíveis do início do arquivo
     active_escrows = EscrowWallet.query.filter_by(status=EscrowStatus.ATIVA).all()
     total_escrows = len(active_escrows)
     
@@ -2892,7 +2922,7 @@ def admin_disputas():
 def admin_wallets():
     """Dashboard de carteiras para admin - CORRIGIDO"""
     from wallet_models import Wallet, WalletTransaction
-    from escrow_models import EscrowWallet, EscrowStatus
+    # RF007: imports já disponíveis do início do arquivo
     
     # Buscar todas as carteiras (com proteção para created_at NULL)
     wallets = Wallet.query.order_by(db.desc(db.func.coalesce(Wallet.created_at, db.func.now()))).all()
@@ -3401,10 +3431,21 @@ def withdraw_tokens():
             flash('Saldo insuficiente de tokens', 'error')
             return redirect(url_for('prestador'))
         
-        # Remove tokens from user's wallet
-        new_balance = user.remove_tokens(amount, f'Saque de {amount} tokens via PIX')
+        # RF005: Remove tokens using WalletService transfer to admin
+        from services.wallet_service import WalletService
+        user_wallet = WalletService.get_user_wallet(user.id)
+        admin_wallet = WalletService.get_admin_wallet()
         
-        if new_balance is False:
+        if not user_wallet or not admin_wallet:
+            flash('❌ Erro do sistema: carteiras não encontradas', 'error')
+            return redirect(url_for('vender_tokens'))
+        
+        success_transfer, msg_transfer = WalletService.transfer_funds(
+            user_wallet, admin_wallet, amount,
+            f'Saque de {amount} tokens via PIX', None
+        )
+        
+        if not success_transfer:
             flash('Erro ao processar saque. Verifique seu saldo.', 'error')
             return redirect(url_for('prestador'))
         

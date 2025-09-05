@@ -10,7 +10,7 @@ from typing import Optional, Tuple, List
 import hashlib
 
 from app import db
-from wallet_models import Wallet, WalletTransaction, WalletType, EscrowType
+from wallet_models import Wallet, WalletTransaction, WalletType, EscrowType, EscrowStatus, TransactionType, EscrowType
 
 
 class WalletService:
@@ -92,6 +92,36 @@ class WalletService:
             wallet_type=WalletType.ESCROW,
             order_id=order_id
         ).all()
+    
+    @staticmethod
+    def create_escrow_wallet(order_id: int, escrow_type: EscrowType, amount: float = 0) -> Optional[Wallet]:
+        """
+        Cria uma carteira de escrow para uma ordem específica (RF002 - orquestração)
+        
+        Args:
+            order_id: ID da ordem
+            escrow_type: Tipo de escrow
+            amount: Valor inicial para o escrow
+        
+        Returns:
+            Carteira de escrow criada ou None se houver erro
+        """
+        try:
+            wallet = Wallet.create_escrow_wallet(order_id, escrow_type)
+            wallet.amount = Decimal(str(amount))
+            wallet.escrow_status = EscrowStatus.ATIVA
+            wallet.transaction_hash = wallet.calculate_hash()
+            
+            db.session.add(wallet)
+            db.session.commit()
+            
+            logging.info(f"Carteira escrow criada: {wallet.wallet_address} com {amount:.2f} TC")
+            return wallet
+            
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"Erro ao criar carteira de escrow: {e}")
+            return None
     
     @staticmethod
     def mint_tokens(admin_wallet: Wallet, amount: float, description: str = "Token emission") -> Tuple[bool, str]:
@@ -384,7 +414,7 @@ class WalletService:
                 to_wallet_id=to_wallet.id,
                 amount=amount,
                 description=f"ESCROW RELEASE: {description}",
-                transaction_type='escrow_release',
+                transaction_type=TransactionType.ESCROW_RELEASE,
                 order_id=order_id
             )
             
@@ -426,6 +456,52 @@ class WalletService:
                 WalletTransaction.to_wallet_id == wallet.id
             )
         ).order_by(WalletTransaction.created_at.desc()).limit(limit).all()
+    
+    @staticmethod 
+    def unlock_funds(wallet: Wallet, amount: float, description: str = "Desbloqueio de fundos", order_id: int = None) -> Tuple[bool, str]:
+        """
+        Desbloqueia fundos de uma carteira (RF002 - método para EscrowService)
+        
+        Args:
+            wallet: Carteira para desbloquear fundos
+            amount: Quantidade a desbloquear
+            description: Descrição da operação
+            order_id: ID da ordem relacionada
+        
+        Returns:
+            Tupla (sucesso, mensagem)
+        """
+        try:
+            amount = Decimal(str(amount))
+            
+            # Validar saldo bloqueado
+            if wallet.balance_locked < amount:
+                return False, f"Saldo bloqueado insuficiente. Bloqueado: {wallet.balance_locked}"
+            
+            # Desbloquear os tokens
+            wallet.unlock_balance(amount)
+            
+            # Criar transação de desbloqueio
+            transaction = WalletTransaction(
+                from_wallet_id=wallet.id,
+                to_wallet_id=wallet.id,  # Mesma carteira (apenas desbloqueio)
+                amount=amount,
+                description=f"UNLOCK: {description}",
+                transaction_type=TransactionType.UNLOCK,
+                order_id=order_id
+            )
+            transaction.confirm()
+            
+            db.session.add(transaction)
+            db.session.commit()
+            
+            logging.info(f"Fundos desbloqueados: {amount} TC na carteira {wallet.wallet_address}")
+            return True, f"{amount} fundos desbloqueados com sucesso"
+            
+        except Exception as e:
+            db.session.rollback()
+            logging.error(f"Erro ao desbloquear fundos: {e}")
+            return False, str(e)
     
     @staticmethod
     def release_tokens_guarantee(user_wallet: Wallet, amount: float, description: str = "Liberação de garantia", order_id: int = None) -> Tuple[bool, str]:
@@ -540,6 +616,52 @@ class WalletService:
         if not wallet:
             return 0.0
         return float(wallet.balance_available + wallet.balance_locked)
+    
+    @staticmethod
+    def get_available_balance(user_id: int) -> float:
+        """
+        Obtém saldo disponível de um usuário (RF006 - centralização)
+        
+        Args:
+            user_id: ID do usuário
+            
+        Returns:
+            Saldo disponível em tokens
+        """
+        wallet = WalletService.get_user_wallet(user_id)
+        if wallet:
+            return float(wallet.balance_available)
+        return 0.0
+    
+    @staticmethod
+    def get_locked_balance(user_id: int) -> float:
+        """
+        Obtém saldo bloqueado de um usuário (RF006 - centralização)
+        
+        Args:
+            user_id: ID do usuário
+            
+        Returns:
+            Saldo bloqueado em tokens
+        """
+        wallet = WalletService.get_user_wallet(user_id)
+        if wallet:
+            return float(wallet.balance_locked)
+        return 0.0
+    
+    @staticmethod
+    def has_sufficient_balance(user_id: int, amount: float) -> bool:
+        """
+        Verifica se usuário tem saldo disponível suficiente (RF006 - centralização)
+        
+        Args:
+            user_id: ID do usuário
+            amount: Quantidade necessária
+            
+        Returns:
+            True se tem saldo suficiente
+        """
+        return WalletService.get_available_balance(user_id) >= amount
     
     @staticmethod
     def transfer_tokens(from_user_id: int, to_user_id: int, amount: float, description: str = "") -> Tuple[bool, str]:

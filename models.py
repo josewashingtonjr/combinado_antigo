@@ -86,28 +86,34 @@ class User(db.Model):
         return None
     
     def get_saldo_tokens(self):
-        """Get user's token balance from wallet system only"""
+        """DEPRECATED - RF006: Use WalletService.get_available_balance() instead"""
         from services.wallet_service import WalletService
-        
-        # Buscar carteira do usuário
-        wallet = WalletService.get_user_wallet(self.id)
-        if wallet:
-            return float(wallet.balance_available)
-        return 0.0
+        return WalletService.get_available_balance(self.id)
     
     def add_tokens(self, quantidade, descricao="", ordem_id=None, origem_user_id=None, transacao_origem_id=None):
-        """Add tokens to user's wallet with tracking"""
+        """DEPRECATED - RF005: Use WalletService.transfer_funds() instead"""
         from services.wallet_service import WalletService
-        return WalletService.get_balance(self.id)
+        admin_wallet = WalletService.get_admin_wallet()
+        user_wallet = WalletService.get_user_wallet(self.id)
+        if admin_wallet and user_wallet:
+            success, msg = WalletService.transfer_funds(admin_wallet, user_wallet, quantidade, descricao, ordem_id)
+            return WalletService.get_balance(self.id) if success else False
+        return False
     
     def remove_tokens(self, quantidade, descricao="", ordem_id=None, destino_user_id=None):
-        """Remove tokens from user's wallet with tracking"""
+        """DEPRECATED - RF005: Use WalletService.transfer_funds() instead"""
         from services.wallet_service import WalletService
-        return WalletService.get_balance(self.id)
+        admin_wallet = WalletService.get_admin_wallet()
+        user_wallet = WalletService.get_user_wallet(self.id)
+        if admin_wallet and user_wallet:
+            success, msg = WalletService.transfer_funds(user_wallet, admin_wallet, quantidade, descricao, ordem_id)
+            return WalletService.get_balance(self.id) if success else False
+        return False
     
     def has_sufficient_tokens(self, quantidade):
-        """Check if user has sufficient available token balance"""
-        return self.get_saldo_tokens() >= quantidade
+        """DEPRECATED - RF006: Use WalletService.has_sufficient_balance() instead"""
+        from services.wallet_service import WalletService
+        return WalletService.has_sufficient_balance(self.id, quantidade)
     
     def get_saldo_garantia(self):
         """Get user's tokens in guarantee"""

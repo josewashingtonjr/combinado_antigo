@@ -30,6 +30,15 @@ class EscrowType(Enum):
     PENALTY = "PENALTY"              # Penalidades e multas
 
 
+class EscrowStatus(Enum):
+    """Status da carteira de escrow (migrado de escrow_models)"""
+    ATIVA = "ativa"         # Escrow ativo
+    LIBERADA = "liberada"   # Fundos liberados
+    REVERTIDA = "revertida" # Fundos devolvidos
+    CONTESTADA = "contestada" # Em disputa
+    RESOLVIDA = "resolvida" # Disputa resolvida
+
+
 class Wallet(db.Model):
     """
     Carteira digital para armazenar tokens
@@ -55,6 +64,17 @@ class Wallet(db.Model):
     # Para carteiras de escrow
     order_id = db.Column(db.Integer, db.ForeignKey('ordens_servico.id'), nullable=True)
     escrow_type = db.Column(db.Enum(EscrowType), nullable=True)
+    
+    # Campos de escrow migrados de escrow_models.py
+    escrow_status = db.Column(db.Enum(EscrowStatus), default=EscrowStatus.ATIVA, nullable=True)
+    amount = db.Column(db.Numeric(15, 2), default=0, nullable=True)  # Para carteiras escrow
+    source_wallet = db.Column(db.String(255), nullable=True)  # Carteira de origem
+    destination_wallet = db.Column(db.String(255), nullable=True)  # Carteira de destino
+    released_at = db.Column(db.DateTime, nullable=True)
+    released_by = db.Column(db.Integer, db.ForeignKey('admin_users.id'), nullable=True)
+    release_reason = db.Column(db.Text, nullable=True)
+    transaction_hash = db.Column(db.String(64), nullable=True)
+    previous_hash = db.Column(db.String(64), nullable=True)
     
     # Relationships
     transactions_sent = db.relationship('WalletTransaction', 
@@ -155,14 +175,92 @@ class Wallet(db.Model):
             return True
         return False
     
+    # Métodos de escrow migrados de escrow_models.py
+    def calculate_hash(self):
+        """Calcula hash blockchain único para carteira escrow"""
+        if self.wallet_type == WalletType.ESCROW:
+            data = f"{self.order_id}{self.escrow_type.value if self.escrow_type else ''}{self.amount}{self.source_wallet}{time.time()}"
+            return hashlib.sha256(data.encode()).hexdigest()
+        return None
+    
+    def can_release(self):
+        """Verifica se os fundos podem ser liberados (para escrow)"""
+        return self.wallet_type == WalletType.ESCROW and self.escrow_status == EscrowStatus.ATIVA
+    
+    def can_revert(self):
+        """Verifica se os fundos podem ser revertidos (para escrow)"""
+        return (self.wallet_type == WalletType.ESCROW and 
+                self.escrow_status in [EscrowStatus.ATIVA, EscrowStatus.CONTESTADA])
+    
+    def release_funds(self, destination_wallet, admin_id=None, reason=None):
+        """Libera os fundos para carteira de destino (para escrow)"""
+        if not self.can_release():
+            return False, "Escrow não pode ser liberado no status atual"
+        
+        self.destination_wallet = destination_wallet
+        self.escrow_status = EscrowStatus.LIBERADA
+        self.released_at = datetime.now()
+        self.released_by = admin_id
+        self.release_reason = reason
+        return True, "Fundos liberados com sucesso"
+    
+    def revert_funds(self, admin_id=None, reason=None):
+        """Reverte os fundos para carteira de origem (para escrow)"""
+        if not self.can_revert():
+            return False, "Escrow não pode ser revertido no status atual"
+        
+        self.destination_wallet = self.source_wallet
+        self.escrow_status = EscrowStatus.REVERTIDA
+        self.released_at = datetime.now()
+        self.released_by = admin_id
+        self.release_reason = reason
+        return True, "Fundos revertidos com sucesso"
+    
+    def contest(self):
+        """Marca o escrow como contestado"""
+        if self.wallet_type != WalletType.ESCROW or self.escrow_status != EscrowStatus.ATIVA:
+            return False, "Apenas escrows ativos podem ser contestados"
+        
+        self.escrow_status = EscrowStatus.CONTESTADA
+        return True, "Escrow marcado como contestado"
+    
+    def resolve_contest(self, destination_wallet, admin_id, reason):
+        """Resolve uma contestação"""
+        if self.wallet_type != WalletType.ESCROW or self.escrow_status != EscrowStatus.CONTESTADA:
+            return False, "Apenas escrows contestados podem ser resolvidos"
+        
+        self.destination_wallet = destination_wallet
+        self.escrow_status = EscrowStatus.RESOLVIDA
+        self.released_at = datetime.now()
+        self.released_by = admin_id
+        self.release_reason = f"Contestação resolvida: {reason}"
+        return True, "Contestação resolvida"
+
     def __repr__(self):
+        if self.wallet_type == WalletType.ESCROW:
+            return f'<Wallet {self.wallet_address} [ESCROW-{self.escrow_type.value if self.escrow_type else ""}]: Amount={self.amount}, Status={self.escrow_status.value if self.escrow_status else ""}>'
         return f'<Wallet {self.wallet_address}: Available={self.balance_available}, Locked={self.balance_locked}>'
+
+
+class TransactionType(Enum):
+    """Tipos de transação expandidos para incluir operações de escrow"""
+    TRANSFER = "transfer"             # Transferência normal
+    MINT = "mint"                    # Criação de tokens (apenas admin)
+    BURN = "burn"                    # Destruição de tokens
+    LOCK = "lock"                    # Bloqueio de tokens
+    UNLOCK = "unlock"                # Desbloqueio de tokens
+    # Tipos de escrow (migrado de EscrowTransaction)
+    ESCROW_LOCK = "escrow_lock"       # Bloqueio para escrow
+    ESCROW_RELEASE = "escrow_release" # Liberação de escrow
+    ESCROW_REVERT = "escrow_revert"   # Reversão de escrow
+    ESCROW_PENALTY = "escrow_penalty" # Penalidades de escrow
+    ESCROW_DEPOSIT = "escrow_deposit" # Depósito em escrow
 
 
 class WalletTransaction(db.Model):
     """
-    Transação atômica entre carteiras
-    Cada transação é imutável e rastreável
+    Transação atômica entre carteiras unificada
+    Registra TODAS as movimentações incluindo escrow
     """
     __tablename__ = 'wallet_transactions'
     
@@ -176,7 +274,7 @@ class WalletTransaction(db.Model):
     # Valor e descrição
     amount = db.Column(db.Numeric(15, 2), nullable=False)
     description = db.Column(db.Text)
-    transaction_type = db.Column(db.String(50))  # mint, transfer, burn, lock, unlock
+    transaction_type = db.Column(db.Enum(TransactionType), nullable=False)  # Tipos unificados incluindo escrow
     
     # Hash chain para imutabilidade
     transaction_hash = db.Column(db.String(64), unique=True, nullable=False)

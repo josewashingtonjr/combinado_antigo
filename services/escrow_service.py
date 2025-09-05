@@ -4,8 +4,7 @@ Gerencia a criação, transferência e liberação de fundos em escrow
 """
 
 from app import db
-from escrow_models import EscrowWallet, EscrowTransaction, EscrowType, EscrowStatus
-from wallet_models import Wallet, WalletTransaction
+from wallet_models import Wallet, WalletTransaction, WalletType, EscrowType, EscrowStatus, TransactionType
 from services.wallet_service import WalletService
 from models import OrdemServico, Configuracao
 from decimal import Decimal
@@ -40,62 +39,14 @@ class EscrowService:
             valor_garantia = valor_total * (taxa_garantia / 100)
             valor_principal = valor_total
             
-            # Criar carteira PRINCIPAL (valor do serviço)
-            escrow_principal = EscrowWallet(
-                ordem_id=ordem_id,
-                escrow_type=EscrowType.PRINCIPAL,
-                amount=valor_principal
-            )
-            db.session.add(escrow_principal)
+            # Criar carteiras de escrow usando WalletService (RF002 - orquestração)
+            escrow_principal = WalletService.create_escrow_wallet(ordem_id, EscrowType.PRINCIPAL, valor_principal)
+            escrow_taxa = WalletService.create_escrow_wallet(ordem_id, EscrowType.PLATFORM_FEE, valor_taxa) 
+            escrow_garantia = WalletService.create_escrow_wallet(ordem_id, EscrowType.GUARANTEE, valor_garantia)
             
-            # Criar carteira TAXA (taxa da plataforma)
-            escrow_taxa = EscrowWallet(
-                ordem_id=ordem_id,
-                escrow_type=EscrowType.PLATFORM_FEE,
-                amount=valor_taxa
-            )
-            db.session.add(escrow_taxa)
-            
-            # Criar carteira GARANTIA (garantia do prestador)
-            escrow_garantia = EscrowWallet(
-                ordem_id=ordem_id,
-                escrow_type=EscrowType.GUARANTEE,
-                amount=valor_garantia
-            )
-            db.session.add(escrow_garantia)
-            
-            db.session.commit()
-            
-            # CORREÇÃO: Criar as carteiras Wallet correspondentes aos escrows
-            from wallet_models import WalletType
-            
-            # Criar carteira Wallet para escrow principal
-            wallet_principal = WalletService.create_wallet(
-                WalletType.ESCROW, 
-                order_id=ordem_id, 
-                escrow_type=EscrowType.PRINCIPAL
-            )
-            if wallet_principal:
-                # Atualizar endereço do escrow para coincidir com a carteira criada
-                escrow_principal.wallet_address = wallet_principal.wallet_address
-            
-            # Criar carteira Wallet para escrow taxa
-            wallet_taxa = WalletService.create_wallet(
-                WalletType.ESCROW, 
-                order_id=ordem_id, 
-                escrow_type=EscrowType.PLATFORM_FEE
-            )
-            if wallet_taxa:
-                escrow_taxa.wallet_address = wallet_taxa.wallet_address
-            
-            # Criar carteira Wallet para escrow garantia
-            wallet_garantia = WalletService.create_wallet(
-                WalletType.ESCROW, 
-                order_id=ordem_id, 
-                escrow_type=EscrowType.GUARANTEE
-            )
-            if wallet_garantia:
-                escrow_garantia.wallet_address = wallet_garantia.wallet_address
+            if not all([escrow_principal, escrow_taxa, escrow_garantia]):
+                db.session.rollback()
+                return False, "Erro ao criar carteiras de escrow"
             
             db.session.commit()
             
@@ -146,17 +97,19 @@ class EscrowService:
             if not ordem:
                 return False, "Ordem não encontrada"
             
-            # Buscar todos os escrows ativos desta ordem
-            escrows_ativos = EscrowWallet.query.filter_by(
-                ordem_id=ordem_id, 
-                status=EscrowStatus.ATIVA
+            # Buscar todas as carteiras de escrow ativas desta ordem (modelo unificado)
+            escrows_ativos = Wallet.query.filter_by(
+                wallet_type=WalletType.ESCROW,
+                order_id=ordem_id, 
+                escrow_status=EscrowStatus.ATIVA
             ).all()
             
             if not escrows_ativos:
                 # Verificar se existem escrows já liberados
-                escrows_liberados = EscrowWallet.query.filter_by(
-                    ordem_id=ordem_id, 
-                    status=EscrowStatus.LIBERADA
+                escrows_liberados = Wallet.query.filter_by(
+                    wallet_type=WalletType.ESCROW,
+                    order_id=ordem_id, 
+                    escrow_status=EscrowStatus.LIBERADA
                 ).all()
                 
                 if escrows_liberados:
@@ -174,55 +127,54 @@ class EscrowService:
             if not cliente_wallet or not prestador_wallet:
                 return False, "Carteiras não encontradas"
             
+            # RF002: Usar APENAS métodos do WalletService para manipular saldos
             for escrow in escrows_ativos:
                 if escrow.escrow_type == EscrowType.PRINCIPAL:
-                    # CORRIGIDO: Transferir do saldo bloqueado do cliente
+                    # Transferir do saldo bloqueado do cliente usando WalletService
                     valor_principal = float(escrow.amount)
                     
-                    # Desbloquear do cliente (converter para Decimal)
-                    valor_principal_decimal = Decimal(str(valor_principal))
+                    # 95% para prestador, 5% para admin
+                    valor_prestador = valor_principal * 0.95
+                    valor_admin = valor_principal * 0.05
                     
-                    if cliente_wallet.balance_locked >= valor_principal_decimal:
-                        cliente_wallet.balance_locked -= valor_principal_decimal
-                        
-                        # 95% para prestador
-                        valor_prestador = Decimal(str(valor_principal * 0.95))
-                        prestador_wallet.balance_available += valor_prestador
-                        
-                        # 5% para admin  
-                        valor_admin = Decimal(str(valor_principal * 0.05))
-                        admin_wallet.balance_available += valor_admin
-                        
-                        logger.info(f"PRINCIPAL: {valor_principal:.2f} TC desbloqueado cliente → {valor_prestador:.2f} TC prestador + {valor_admin:.2f} TC admin")
-                    else:
-                        logger.error(f"Saldo bloqueado insuficiente no cliente: {cliente_wallet.balance_locked} < {valor_principal}")
-                        return False, "Saldo bloqueado insuficiente do cliente"
+                    # Usar WalletService.transfer_from_locked (RF002)
+                    sucesso_prestador, msg_prestador = WalletService.transfer_from_locked(
+                        cliente_wallet, prestador_wallet, valor_prestador,
+                        f"Pagamento serviço ordem {ordem_id}", ordem_id
+                    )
                     
-                elif escrow.escrow_type == EscrowType.CONTESTATION:
-                    # CORRIGIDO: Esta taxa não existe no fluxo atual
-                    logger.info(f"CONTESTATION: Escrow não utilizado no fluxo atual")
+                    sucesso_admin, msg_admin = WalletService.transfer_from_locked(
+                        cliente_wallet, admin_wallet, valor_admin,
+                        f"Taxa plataforma ordem {ordem_id}", ordem_id
+                    )
+                    
+                    if not (sucesso_prestador and sucesso_admin):
+                        logger.error(f"Erro transferência PRINCIPAL: {msg_prestador}, {msg_admin}")
+                        return False, "Erro nas transferências do valor principal"
+                        
+                    logger.info(f"PRINCIPAL: {valor_principal:.2f} TC → {valor_prestador:.2f} TC prestador + {valor_admin:.2f} TC admin")
                     
                 elif escrow.escrow_type == EscrowType.GUARANTEE:
-                    # CORRIGIDO: Desbloquear garantia do prestador
+                    # Liberar garantia do prestador usando WalletService
                     valor_garantia = float(escrow.amount)
                     
-                    # Converter para Decimal para compatibilidade
-                    valor_garantia_decimal = Decimal(str(valor_garantia))
+                    sucesso, msg = WalletService.unlock_funds(
+                        prestador_wallet, valor_garantia,
+                        f"Liberação garantia ordem {ordem_id}", ordem_id
+                    )
                     
-                    if prestador_wallet.balance_locked >= valor_garantia_decimal:
-                        prestador_wallet.balance_locked -= valor_garantia_decimal
-                        prestador_wallet.balance_available += valor_garantia_decimal
-                        logger.info(f"GUARANTEE: {valor_garantia:.2f} TC desbloqueado e liberado para prestador")
-                    else:
-                        logger.error(f"Saldo garantia insuficiente no prestador: {prestador_wallet.balance_locked} < {valor_garantia}")
-                        return False, "Saldo garantia insuficiente do prestador"
+                    if not sucesso:
+                        logger.error(f"Erro liberação GUARANTEE: {msg}")
+                        return False, msg
+                        
+                    logger.info(f"GUARANTEE: {valor_garantia:.2f} TC liberado para prestador")
                     
                 elif escrow.escrow_type == EscrowType.PLATFORM_FEE:
-                    # CORRIGIDO: Esta taxa já foi tratada no PRINCIPAL (5%)
+                    # Taxa já processada no PRINCIPAL
                     logger.info(f"PLATFORM_FEE: {escrow.amount:.2f} TC já processado no PRINCIPAL")
                 
-                # Marcar escrow como liberado
-                escrow.status = EscrowStatus.LIBERADA
+                # Marcar escrow como liberado no modelo unificado
+                escrow.escrow_status = EscrowStatus.LIBERADA
                 escrow.released_at = datetime.now()
             
             # CORREÇÃO DEFINITIVA: Após processar escrows, qualquer token residual deve ser liberado
@@ -300,21 +252,31 @@ class EscrowService:
             
             for escrow in escrows:
                 if escrow.escrow_type == EscrowType.PRINCIPAL:
-                    # Valor principal volta 100% para cliente (quem pagou)
-                    WalletService.mint_tokens(
-                        ordem.cliente_id,
-                        float(escrow.amount),
-                        f'Devolução por cancelamento - OS #{ordem_id}'
-                    )
+                    # CORRIGIDO RF004: Transferir da carteira admin para cliente (NÃO mint_tokens)
+                    cliente_wallet = WalletService.get_user_wallet(ordem.cliente_id)
+                    admin_wallet = WalletService.get_admin_wallet()
+                    
+                    if cliente_wallet and admin_wallet:
+                        WalletService.transfer_funds(
+                            admin_wallet, cliente_wallet,
+                            float(escrow.amount),
+                            f'Devolução por cancelamento - OS #{ordem_id}',
+                            ordem_id
+                        )
                     logger.info(f"PRINCIPAL devolvido: {escrow.amount:.2f} TC → cliente")
                     
                 elif escrow.escrow_type == EscrowType.CONTESTATION:
-                    # Taxa de contestação também volta para cliente
-                    WalletService.mint_tokens(
-                        ordem.cliente_id,
-                        float(escrow.amount),
-                        f'Devolução taxa contestação por cancelamento - OS #{ordem_id}'
-                    )
+                    # CORRIGIDO RF004: Transferir da carteira admin para cliente
+                    cliente_wallet = WalletService.get_user_wallet(ordem.cliente_id)
+                    admin_wallet = WalletService.get_admin_wallet()
+                    
+                    if cliente_wallet and admin_wallet:
+                        WalletService.transfer_funds(
+                            admin_wallet, cliente_wallet,
+                            float(escrow.amount),
+                            f'Devolução taxa contestação por cancelamento - OS #{ordem_id}',
+                            ordem_id
+                        )
                     logger.info(f"CONTESTATION_FEE devolvido: {escrow.amount:.2f} TC → cliente")
                     
                 elif escrow.escrow_type == EscrowType.GUARANTEE:
@@ -324,49 +286,59 @@ class EscrowService:
                         penalidade = tax_calculation.penalty_fee
                         
                         if float(escrow.amount) >= penalidade:
-                            # Penalidade para admin
+                            # CORRIGIDO RF004: Penalidade já vai para admin (não precisa mint)
                             admin_wallet = WalletService.get_admin_wallet()
-                            WalletService.mint_tokens(
-                                admin_wallet.owner_id,
-                                penalidade,
-                                f'Penalidade cancelamento prestador - OS #{ordem_id}'
-                            )
+                            # Penalidade = tokens bloqueados ficam com admin
+                            logging.info(f"Penalidade {penalidade:.2f} TC aplicada ao prestador → admin")
                             
                             # Resto da garantia volta para prestador
                             resto = float(escrow.amount) - penalidade
                             if resto > 0:
-                                WalletService.mint_tokens(
-                                    ordem.prestador_id,
-                                    resto,
-                                    f'Devolução parcial garantia após penalidade - OS #{ordem_id}'
-                                )
+                                # CORRIGIDO RF004: Transferir da carteira admin para prestador
+                                prestador_wallet = WalletService.get_user_wallet(ordem.prestador_id)
+                                admin_wallet = WalletService.get_admin_wallet()
+                                
+                                if prestador_wallet and admin_wallet:
+                                    WalletService.transfer_funds(
+                                        admin_wallet, prestador_wallet,
+                                        resto,
+                                        f'Devolução parcial garantia após penalidade - OS #{ordem_id}',
+                                        ordem_id
+                                    )
                             
                             logger.info(f"GUARANTEE: penalidade {penalidade:.2f} TC → admin, resto {resto:.2f} TC → prestador")
                         else:
-                            # Garantia toda vai para admin (penalidade maior que garantia)
+                            # CORRIGIDO RF004: Garantia toda fica com admin (não precisa mint)
                             admin_wallet = WalletService.get_admin_wallet()
-                            WalletService.mint_tokens(
-                                admin_wallet.owner_id,
-                                float(escrow.amount),
-                                f'Penalidade cancelamento prestador - OS #{ordem_id}'
-                            )
+                            # Garantia toda aplicada como penalidade - fica com admin
+                            logging.info(f"Garantia completa {float(escrow.amount):.2f} TC aplicada como penalidade → admin")
                             logger.info(f"GUARANTEE: toda garantia {escrow.amount:.2f} TC → admin (penalidade)")
                     else:
-                        # Sem penalidade: garantia volta toda para prestador
-                        WalletService.mint_tokens(
-                            ordem.prestador_id,
-                            float(escrow.amount),
-                            f'Devolução garantia cancelamento - OS #{ordem_id}'
-                        )
+                        # CORRIGIDO RF004: Transferir da carteira admin para prestador
+                        prestador_wallet = WalletService.get_user_wallet(ordem.prestador_id)
+                        admin_wallet = WalletService.get_admin_wallet()
+                        
+                        if prestador_wallet and admin_wallet:
+                            WalletService.transfer_funds(
+                                admin_wallet, prestador_wallet,
+                                float(escrow.amount),
+                                f'Devolução garantia cancelamento - OS #{ordem_id}',
+                                ordem_id
+                            )
                         logger.info(f"GUARANTEE devolvido: {escrow.amount:.2f} TC → prestador")
                         
                 elif escrow.escrow_type == EscrowType.PLATFORM_FEE:
-                    # Taxa da plataforma volta para cliente
-                    WalletService.mint_tokens(
-                        ordem.cliente_id,
-                        float(escrow.amount),
-                        f'Devolução taxa plataforma por cancelamento - OS #{ordem_id}'
-                    )
+                    # CORRIGIDO RF004: Transferir da carteira admin para cliente
+                    cliente_wallet = WalletService.get_user_wallet(ordem.cliente_id)
+                    admin_wallet = WalletService.get_admin_wallet()
+                    
+                    if cliente_wallet and admin_wallet:
+                        WalletService.transfer_funds(
+                            admin_wallet, cliente_wallet,
+                            float(escrow.amount),
+                            f'Devolução taxa plataforma por cancelamento - OS #{ordem_id}',
+                            ordem_id
+                        )
                     logger.info(f"PLATFORM_FEE devolvido: {escrow.amount:.2f} TC → cliente")
                 
                 # Marcar escrow como liberado
